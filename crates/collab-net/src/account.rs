@@ -23,12 +23,16 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use figcraft_engine::account::{AccountInfo, AccountReq};
+use figcraft_engine::live::{AccountFile, FilesReply, FilesReq};
 use serde_json::{Value, json};
 
 pub use address::ServerUrl;
 use api::{Http, Reply};
 use loopback::Loopback;
 use store::{Store, Stored};
+
+use crate::invite::Endpoint;
+use crate::join::{TokenFailure, TokenSource};
 
 /// The client id the desktop app is registered under.
 pub const CLIENT_ID: &str = "figcraft-desktop";
@@ -68,6 +72,7 @@ struct Conn {
     server: ServerUrl,
     refresh_token: String,
     access: Option<Access>,
+    id: String,
     name: String,
     email: String,
     files: Option<usize>,
@@ -78,8 +83,8 @@ struct Tokens {
     access: String,
     refresh: Option<String>,
     expires_in: Duration,
-    /// Name and email, when the answer carries the account.
-    account: Option<(String, String)>,
+    /// Id, name and email, when the answer carries the account.
+    account: Option<(String, String, String)>,
 }
 
 impl Tokens {
@@ -87,7 +92,9 @@ impl Tokens {
         let text = |v: &Value, k: &str| v.get(k).and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string);
         let access = text(body, "access_token").ok_or("the server's answer has no access token: is that a FigCraft server?")?;
         let secs = body.get("expires_in").and_then(Value::as_u64).unwrap_or(3600).clamp(60, 30 * 24 * 3600);
-        let account = body.get("account").map(|a| (text(a, "name").unwrap_or_default(), text(a, "email").unwrap_or_default()));
+        let account = body
+            .get("account")
+            .map(|a| (text(a, "id").unwrap_or_default(), text(a, "name").unwrap_or_default(), text(a, "email").unwrap_or_default()));
         Ok(Tokens { access, refresh: text(body, "refresh_token"), expires_in: Duration::from_secs(secs), account })
     }
 
@@ -132,7 +139,7 @@ impl Accounts {
         let store = store.map(Store::new);
         let conn = store.as_ref().and_then(Store::load).and_then(|s| {
             let server = ServerUrl::parse(&s.server).ok()?;
-            Some(Conn { server, refresh_token: s.refresh_token, access: None, name: s.name, email: s.email, files: None })
+            Some(Conn { server, refresh_token: s.refresh_token, access: None, id: s.id, name: s.name, email: s.email, files: None })
         });
         let shared =
             Shared { conn: Mutex::new(conn), renewing: Mutex::new(()), flow: AtomicU64::new(0), store, opener, http: Http::new(), browser_wait };
@@ -144,6 +151,7 @@ impl Accounts {
         let c = locked(&self.shared.conn);
         c.as_ref().map(|c| AccountInfo {
             server: c.server.origin().to_string(),
+            id: c.id.clone(),
             name: c.name.clone(),
             email: c.email.clone(),
             files: c.files,
@@ -213,7 +221,7 @@ impl Accounts {
     /// and what is needed to stay signed in is saved.
     fn finish_sign_in(&self, server: ServerUrl, t: Tokens) -> Result<Option<AccountInfo>, String> {
         let refresh_token = t.refresh.clone().ok_or("the server gave this app no way to stay signed in (no refresh token)")?;
-        let (name, email) = match t.account.clone().filter(|(_, e)| !e.is_empty()) {
+        let (id, name, email) = match t.account.clone().filter(|(_, _, e)| !e.is_empty()) {
             Some(a) => a,
             None => {
                 let reply = self.shared.http.get(&server.url("/api/v1/me"), Some(&t.access))?;
@@ -221,10 +229,10 @@ impl Accounts {
                     return Err(reply.problem());
                 }
                 let text = |k: &str| reply.body.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
-                (text("name"), text("email"))
+                (text("id"), text("name"), text("email"))
             }
         };
-        let conn = Conn { server, refresh_token, access: Some(t.access()), name, email, files: None };
+        let conn = Conn { server, refresh_token, access: Some(t.access()), id, name, email, files: None };
         self.save(&conn);
         let old = locked(&self.shared.conn).replace(conn);
         if let Some(old) = old {
@@ -247,6 +255,7 @@ impl Accounts {
         }
         let text = |k: &str| reply.body.get(k).and_then(Value::as_str).map(str::to_string);
         self.update(|c| {
+            c.id = text("id").unwrap_or_else(|| c.id.clone());
             c.name = text("name").unwrap_or_else(|| c.name.clone());
             c.email = text("email").unwrap_or_else(|| c.email.clone());
         });
@@ -263,25 +272,79 @@ impl Accounts {
             return Err(reply.problem());
         }
         let list = reply.body.as_array().ok_or("the server's list of files isn't a list")?;
-        Ok(list
-            .iter()
-            .filter_map(|f| {
-                let text = |k: &str| f.get(k).and_then(Value::as_str).map(str::to_string);
-                Some(RemoteFile {
-                    id: text("id").filter(|id| !id.is_empty())?,
-                    name: text("name").unwrap_or_default(),
-                    bytes: f.get("bytes").and_then(Value::as_u64).unwrap_or(0),
-                    updated: f.get("updated").and_then(|u| u.as_u64().or_else(|| u.as_str()?.parse().ok())),
-                    shared: f.get("shared").and_then(Value::as_bool).unwrap_or(false),
-                })
-            })
-            .collect())
+        Ok(list.iter().filter_map(remote_file).collect())
     }
 
     /// An access token for the account's server (renewed when it ran out), with the server's
     /// address: what opening the account's files over the live protocol needs.
     pub fn access_token(&self) -> Result<(ServerUrl, String), String> {
         self.access()
+    }
+
+    /// What makes the hello token of a file of this account on `server` (a `ws://` or `wss://`
+    /// endpoint), once per connection: the access token as it is now. A file of any other server
+    /// is refused: the token is only ever sent to the server it was made by.
+    pub fn token_source(&self, server: &Endpoint) -> Result<TokenSource, String> {
+        if !locked(&self.shared.conn).as_ref().is_some_and(|c| c.server.is_endpoint(server)) {
+            return Err("this app is signed in to another server (or none): connect to this one in Preferences first".into());
+        }
+        let me = self.clone();
+        Ok(Arc::new(move || match me.access() {
+            Ok((_, token)) => Ok(token),
+            // Signed out (or ended by the server) meanwhile: no connection will do.
+            Err(e) if me.info().is_none() => Err(TokenFailure::Final(e)),
+            Err(e) => Err(TokenFailure::Later(e)),
+        }))
+    }
+
+    /// One request of the engine about the account's files ([`FilesReq`]).
+    pub fn files_request(&self, req: FilesReq) -> Result<FilesReply, String> {
+        const FILES: &str = "/api/v1/files";
+        let one = |reply: Reply| -> Result<FilesReply, String> {
+            if !reply.ok() {
+                return Err(files_problem(&reply));
+            }
+            remote_file(&reply.body).map(|f| FilesReply::File(account_file(f))).ok_or_else(|| "the server's answer isn't a file".to_string())
+        };
+        match req {
+            FilesReq::List => {
+                let files = self.files()?;
+                self.learn_id();
+                Ok(FilesReply::Files(files.into_iter().map(account_file).collect()))
+            }
+            FilesReq::Create { name } => {
+                one(self.authed(|http, server, token| http.post_json(&server.url(FILES), Some(token), &json!({"name": name})))?)
+            }
+            FilesReq::Rename { id, name } => {
+                let path = format!("{FILES}/{}", address::encode(&id));
+                one(self.authed(|http, server, token| http.patch_json(&server.url(&path), Some(token), &json!({"name": name})))?)
+            }
+            FilesReq::Remove { id } => {
+                let path = format!("{FILES}/{}", address::encode(&id));
+                let reply = self.authed(|http, server, token| http.delete(&server.url(&path), Some(token)))?;
+                if reply.ok() { Ok(FilesReply::Done) } else { Err(files_problem(&reply)) }
+            }
+            FilesReq::Import { name, bytes } => {
+                let path = format!("{FILES}?name={}", address::encode(&name));
+                // A large file takes its time: a minute, and a second for each 200 KB more.
+                let within = Duration::from_secs(60 + (bytes.len() / 200_000) as u64);
+                one(self.authed(|http, server, token| http.post_bytes(&server.url(&path), Some(token), SNAPSHOT_TYPE, &bytes, within))?)
+            }
+        }
+    }
+
+    /// The account's id, when a sign-in kept from an older version didn't have it: asked once.
+    fn learn_id(&self) {
+        if !locked(&self.shared.conn).as_ref().is_some_and(|c| c.id.is_empty()) {
+            return;
+        }
+        if let Ok(reply) = self.authed(|http, server, token| http.get(&server.url("/api/v1/me"), Some(token)))
+            && reply.ok()
+            && let Some(id) = reply.body.get("id").and_then(Value::as_str)
+        {
+            self.update(|c| c.id = id.to_string());
+            self.save_current();
+        }
     }
 
     /// Sign out: this computer forgets the tokens at once, then the server is told (if it can't
@@ -338,8 +401,13 @@ impl Accounts {
 
     fn save(&self, c: &Conn) {
         let Some(store) = &self.shared.store else { return };
-        let saved =
-            Stored { server: c.server.origin().to_string(), refresh_token: c.refresh_token.clone(), name: c.name.clone(), email: c.email.clone() };
+        let saved = Stored {
+            server: c.server.origin().to_string(),
+            refresh_token: c.refresh_token.clone(),
+            id: c.id.clone(),
+            name: c.name.clone(),
+            email: c.email.clone(),
+        };
         if let Err(e) = store.save(&saved) {
             log::warn!("server account: couldn't save the sign-in: {e}");
         }
@@ -407,6 +475,36 @@ impl Accounts {
             self.renew()?
         };
         send(&self.shared.http, &server, &token)
+    }
+}
+
+/// What a document being put in the account is sent as: `figcraft_collab::message::encode` of its
+/// snapshot (the changes that build it), which the server keeps as the file's first state.
+pub const SNAPSHOT_TYPE: &str = "application/vnd.figcraft.snapshot";
+
+/// A file as the server's JSON says it (`None`: that isn't a file).
+fn remote_file(f: &Value) -> Option<RemoteFile> {
+    let text = |k: &str| f.get(k).and_then(Value::as_str).map(str::to_string);
+    Some(RemoteFile {
+        id: text("id").filter(|id| !id.is_empty())?,
+        name: text("name").unwrap_or_default(),
+        bytes: f.get("bytes").and_then(Value::as_u64).unwrap_or(0),
+        updated: f.get("updated").and_then(|u| u.as_u64().or_else(|| u.as_str()?.parse().ok())),
+        shared: f.get("shared").and_then(Value::as_bool).unwrap_or(false),
+    })
+}
+
+fn account_file(f: RemoteFile) -> AccountFile {
+    AccountFile { id: f.id, name: f.name, bytes: f.bytes, updated: f.updated.unwrap_or(0) }
+}
+
+/// What to tell the person about a file request the server turned down: its own words.
+fn files_problem(reply: &Reply) -> String {
+    let said = reply.body.get("message").and_then(Value::as_str).map(|s| s.chars().filter(|c| !c.is_control()).take(200).collect::<String>());
+    match (reply.status, said) {
+        (_, Some(m)) if !m.is_empty() => m,
+        (413, _) => "the file is larger than this server keeps".into(),
+        _ => reply.problem(),
     }
 }
 

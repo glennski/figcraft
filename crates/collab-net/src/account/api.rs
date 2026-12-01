@@ -80,6 +80,23 @@ impl Http {
         self.post(url, bearer, "application/json", &body.to_string())
     }
 
+    pub fn patch_json(&self, url: &str, bearer: Option<&str>, body: &Value) -> Result<Reply, String> {
+        let mut r = self.agent.patch(url).header("Content-Type", "application/json");
+        if let Some(t) = bearer {
+            r = r.header("Authorization", format!("Bearer {t}"));
+        }
+        read(r.send(body.to_string()), url)
+    }
+
+    /// `body` as it is (a file being put in the account), with the time a large one may take.
+    pub fn post_bytes(&self, url: &str, bearer: Option<&str>, content_type: &str, body: &[u8], within: Duration) -> Result<Reply, String> {
+        let mut r = self.agent.post(url).config().timeout_global(Some(within)).build().header("Content-Type", content_type);
+        if let Some(t) = bearer {
+            r = r.header("Authorization", format!("Bearer {t}"));
+        }
+        read(r.send(body), url)
+    }
+
     /// `application/x-www-form-urlencoded`, as the OAuth token endpoint takes it.
     pub fn post_form(&self, url: &str, fields: &[(&str, &str)]) -> Result<Reply, String> {
         let body: Vec<String> = fields.iter().map(|(k, v)| format!("{}={}", super::address::encode(k), super::address::encode(v))).collect();

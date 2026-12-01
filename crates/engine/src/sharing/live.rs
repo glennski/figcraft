@@ -67,6 +67,7 @@ mod host;
 mod join;
 mod sync;
 mod types;
+mod unified;
 
 pub(crate) use account::page_status;
 pub use account::{Signed, specs as account_specs};
@@ -80,6 +81,8 @@ pub use types::{
     NO_ACCOUNT_FILES, NO_HOSTING, NO_SESSION, NO_WEB, NetReply, NetRequest, ONLINE_OFF, PEOPLE, PageInfo, PublishOptions, Published, Role, SessionId,
     SessionInfo, Share, Shared, SharedLink, Status, TOO_LARGE_TO_JOIN, Via, WayIn, WebPage, join_target, parse_color,
 };
+pub(crate) use unified::Unified;
+pub use unified::{Draft, Row, SyncState, is_offline};
 
 /// The view a follow last applied: any other view means the user moved.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -299,6 +302,8 @@ pub struct Lives {
     /// The account the page is signed in to, when a `figcraft-server` with accounts serves it
     /// (`account.*`).
     pub account: Option<Signed>,
+    /// The local copies of the connected account's files and the files made without the server.
+    pub(crate) unified: Unified,
 }
 
 impl Lives {

@@ -7,7 +7,7 @@
 //! (`Content-Type: application/json`) and so are answers, errors included:
 //! `{"error": "<code>", "message": "<text>"}`.
 
-use figcraft_collab::same_secret;
+use figcraft_collab::{Change, same_secret};
 use figcraft_collab_net::hub::HttpResponse;
 use serde_json::{Value, json};
 
@@ -245,12 +245,34 @@ fn file(f: &AccountFile) -> Value {
     json!(f)
 }
 
+/// What a document put in the account is sent as: `message::encode` of its snapshot.
+const SNAPSHOT_TYPE: &str = "application/vnd.figcraft.snapshot";
+
 fn create(cx: &Ctx, req: &Req, who: &Asker) -> HttpResponse {
+    if req.http.header("content-type").is_some_and(|k| k.to_ascii_lowercase().starts_with(SNAPSHOT_TYPE)) {
+        return import(cx, req, who);
+    }
     let v = match body(req) {
         Ok(v) => v,
         Err(r) => return r,
     };
     match cx.store.with(|s| s.create_account_file(&who.account.id, text(&v, "name"))) {
+        Ok(f) => answer(201, &file(&f)),
+        Err(e) => refused(e),
+    }
+}
+
+/// `POST /files?name=…` with a snapshot: a new file that starts as that document, ids and all.
+/// The body is read as any client's message is (its size bounded by what the server keeps), and
+/// the file is checked as one published to the server is.
+fn import(cx: &Ctx, req: &Req, who: &Asker) -> HttpResponse {
+    let limit = cx.store.with(|s| usize::try_from(s.max_file_bytes()).unwrap_or(usize::MAX));
+    let snapshot = match figcraft_collab::message::decode::<Vec<Change>>(&req.http.body, limit) {
+        Ok(s) => s,
+        Err(_) => return fail(400, "bad_request", "The body isn't a document snapshot this server can read."),
+    };
+    let name = super::util::Pairs::parse(&req.http.query).get("name").to_string();
+    match cx.store.with(|s| s.create_account_file_from(&who.account.id, &name, Some(&snapshot))) {
         Ok(f) => answer(201, &file(&f)),
         Err(e) => refused(e),
     }

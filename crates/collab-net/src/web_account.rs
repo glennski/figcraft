@@ -93,6 +93,7 @@ pub async fn ticket() -> Result<String, String> {
 /// What the engine asked about the account's files.
 pub async fn files(req: FilesReq) -> Result<FilesReply, String> {
     match req {
+        FilesReq::Import { .. } => Err("putting a file from a computer in your account needs the desktop app".into()),
         FilesReq::List => Ok(FilesReply::Files(account::files(&through(call("GET", "/files", None, None).await?)?)?)),
         FilesReq::Create { name } => {
             let body = serde_json::json!({"name": name}).to_string();

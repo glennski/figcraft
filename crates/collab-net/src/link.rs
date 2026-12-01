@@ -9,8 +9,8 @@ use figcraft_collab::code;
 use figcraft_collab::message::{Access, Admin, AdminReply, ClientMsg, LibraryReply, LibraryReq, PluginReply, PluginReq};
 use figcraft_engine::account::{AccountInfo, AccountReq};
 use figcraft_engine::live::{
-    Bind, Event, HostInfo, HostOptions, LiveLink, NO_ACCOUNT_FILES, NO_SESSION, NetReply, NetRequest, PageInfo, Presence, PublishOptions, Published,
-    Resume, Role, SessionId, SessionInfo, Shared, WayIn, WebPage,
+    Bind, Event, FilesReply, FilesReq, HostInfo, HostOptions, LiveLink, NO_SESSION, NetReply, NetRequest, PageInfo, Presence, PublishOptions,
+    Published, Resume, Role, SessionId, SessionInfo, Shared, WayIn, WebPage,
 };
 
 use crate::account::Accounts;
@@ -247,7 +247,14 @@ impl LiveLink for NetLink {
 
     fn join_resuming(&mut self, session: SessionId, link: &str, name: &str, resume: Option<Resume>) -> Result<(), String> {
         let (invite, lookup) = Invite::parse_join(link)?;
-        let cfg = GuestConfig { resume, ..self.guest_config(invite, lookup, name) };
+        // A file of the signed-in account says hello with the account's access token, made fresh
+        // for each connection; the app that has the file's copy (a `resume`) keeps trying from the
+        // first connection on, so it can work on the copy while the server is out of reach.
+        let (tokens, keep_trying) = match invite.account() {
+            true => (Some(self.accounts.token_source(&invite.server)?), resume.is_some()),
+            false => (None, false),
+        };
+        let cfg = GuestConfig { resume, tokens, keep_trying, ..self.guest_config(invite, lookup, name) };
         let inbox = self.sessions.inbox();
         let guest = Guest::start(cfg, inbox.clone()).map_err(|e| format!("can't start the connection: {e}"))?;
         self.started(session, Active::Guest(guest), inbox);
@@ -296,6 +303,10 @@ impl LiveLink for NetLink {
         self.accounts.handle(req)
     }
 
+    fn account_files(&mut self, req: FilesReq) -> Result<FilesReply, String> {
+        self.accounts.files_request(req)
+    }
+
     fn background(&mut self, job: u64, req: NetRequest) -> bool {
         let (inbox, limits, accounts) = (self.libraries.clone(), self.limits, self.accounts.clone());
         let (failed, failure) = (inbox.clone(), req.failure());
@@ -308,8 +319,7 @@ impl LiveLink for NetLink {
                 NetRequest::Share { server, file, owner, revoke, create } => NetReply::Share(share(&server, &file, &owner, &revoke, create, &limits)),
                 NetRequest::Web { url } => NetReply::Web(crate::fetch::web(&url)),
                 NetRequest::Account(req) => NetReply::Account(accounts.handle(req)),
-                // Only the browser build is signed in to an account of the server that serves it.
-                NetRequest::AccountFiles(_) => NetReply::AccountFiles(Err(NO_ACCOUNT_FILES.into())),
+                NetRequest::AccountFiles(req) => NetReply::AccountFiles(accounts.files_request(req)),
             };
             inbox.push(Event::Net { job, reply: Box::new(reply) });
         });

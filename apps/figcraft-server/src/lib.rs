@@ -209,4 +209,6 @@ mod team_tests;
 #[cfg(test)]
 mod test_util;
 #[cfg(test)]
+mod unified_files_tests;
+#[cfg(test)]
 mod web_tests;

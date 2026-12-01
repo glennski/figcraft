@@ -75,6 +75,10 @@ impl AccountReq {
 pub struct AccountInfo {
     /// The server's address (`https://host[:port]`).
     pub server: String,
+    /// The account's id on that server (empty until the server has told: a sign-in kept from an
+    /// older version). Names the folder of this account's local copies; never shown.
+    #[serde(skip)]
+    pub id: String,
     pub name: String,
     pub email: String,
     /// How many files the account has, once the server was asked.
@@ -103,6 +107,7 @@ fn info_json(s: &Session) -> Value {
         "files": info.and_then(|i| i.files),
         "plainHttp": info.is_some_and(|i| i.plain_http),
         "connecting": s.waiting_for("account.connect"),
+        "unified": s.unified(),
         "problem": v.problem,
     })
 }
@@ -112,12 +117,14 @@ fn settle(s: &mut Session, reply: NetReply) -> Result<()> {
     match reply {
         NetReply::Account(Ok(info)) => {
             s.live.server_account = AccountView { info, problem: None };
+            s.sync_signed_in();
             Ok(())
         }
         NetReply::Account(Err(why)) => {
             // A failure can still have ended the sign-in (the server no longer honours it).
             resync(s);
             s.live.server_account.problem = Some(why.clone());
+            s.sync_signed_in();
             Err(EngineError::Other(why))
         }
         _ => Err(EngineError::Other("the server answered something else".into())),
@@ -133,6 +140,12 @@ fn resync(s: &mut Session) {
     {
         s.live.server_account.info = info;
     }
+}
+
+/// Take in again who this computer remembers is signed in (nothing is asked of a server): the
+/// account's id may have become known since.
+pub(crate) fn refresh_info(s: &mut Session) {
+    resync(s);
 }
 
 fn connect(s: &mut Session, p: &Value) -> Result<Value> {
@@ -162,14 +175,45 @@ fn connect(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(info_json(s))
 }
 
-fn disconnect(s: &mut Session, _p: &Value) -> Result<Value> {
-    if !s.live.available() {
-        s.live.server_account = AccountView::default();
-        return Ok(info_json(s));
+fn disconnect(s: &mut Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "account.disconnect";
+    let flag = |key: &str| match p.get(key) {
+        None => Ok(false),
+        Some(v) => v.as_bool().ok_or_else(|| bad(CMD, format!("`{key}` must be true or false"))),
+    };
+    let (remove, confirm, discard) = (flag("removeLocalCopies")?, flag("confirm")?, flag("discardUnsent")?);
+    let unsent = s.unified_unsent();
+    if remove {
+        if !confirm {
+            return Err(bad(CMD, "removing the copies of your files from this computer can't be undone: pass `confirm: true` to do it"));
+        }
+        if !unsent.is_empty() && !discard {
+            return Err(EngineError::Disabled(
+                CMD.into(),
+                format!(
+                    "{} hold changes that haven't reached your account ({}): sign out without removing the copies to keep them, or pass `discardUnsent: true` to lose them",
+                    unsent.len(),
+                    unsent.join(", ")
+                ),
+            ));
+        }
     }
-    let (reply, _) = s.net(NetRequest::Account(AccountReq::Disconnect))?;
-    settle(s, reply)?;
-    Ok(info_json(s))
+    // What is open is written down first: signing out ends the sessions, not the work.
+    s.replica_flush();
+    if remove {
+        s.unified_forget_all();
+    }
+    if s.live.available() {
+        let (reply, _) = s.net(NetRequest::Account(AccountReq::Disconnect))?;
+        settle(s, reply)?;
+    } else {
+        s.live.server_account = AccountView::default();
+    }
+    s.sync_signed_in();
+    let mut out = info_json(s);
+    out["unsent"] = json!(if remove { 0 } else { unsent.len() });
+    out["copiesKept"] = json!(!remove);
+    Ok(out)
 }
 
 fn status(s: &mut Session, p: &Value) -> Result<Value> {
@@ -186,6 +230,7 @@ fn status(s: &mut Session, p: &Value) -> Result<Value> {
         settle(s, reply)?;
     } else {
         resync(s);
+        s.sync_signed_in();
     }
     Ok(info_json(s))
 }
@@ -202,7 +247,7 @@ pub fn specs() -> Vec<CommandSpec> {
         spec!(
             "account.disconnect",
             "Disconnect server account",
-            "{} → {connected: false, …}: signs out (the server forgets this session), forgets the tokens kept on this computer and gives up a browser sign-in that is still waiting",
+            "{removeLocalCopies? (also remove the copies of the account's files kept on this computer), confirm? (required with removeLocalCopies: it can't be undone), discardUnsent? (removeLocalCopies is refused while files hold changes the server doesn't have, unless this is true)} → {connected: false, …, unsent (files that still hold changes the server doesn't have: they stay on this computer and are sent when you sign in to the same account again), copiesKept}: signs out (the server forgets this session), forgets the tokens kept on this computer and gives up a browser sign-in that is still waiting. The account's files stay on this computer as copies unless removeLocalCopies says otherwise; open files stay open as unsaved copies",
             false,
             disconnect
         ),

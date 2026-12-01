@@ -674,7 +674,13 @@ fn signing_in_again_ends_the_earlier_session() {
 fn no_debug_output_of_a_request_or_the_saved_state_carries_a_secret() {
     let req = password("https://x.test", PASSWORD);
     assert!(!format!("{req:?}").contains(PASSWORD));
-    let stored = super::Stored { server: "https://x.test".into(), refresh_token: "fcr_secret".into(), name: "Ada".into(), email: EMAIL.into() };
+    let stored = super::Stored {
+        server: "https://x.test".into(),
+        refresh_token: "fcr_secret".into(),
+        id: "acct-ada".into(),
+        name: "Ada".into(),
+        email: EMAIL.into(),
+    };
     assert!(!format!("{stored:?}").contains("fcr_secret"));
 }
 

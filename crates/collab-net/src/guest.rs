@@ -9,6 +9,7 @@
 //! Publishing ([`Guest::publish`]) first uploads the document to a server over a managing
 //! connection, then joins the new file with its edit link on the same thread.
 
+use std::borrow::Cow;
 use std::io;
 use std::net::TcpStream;
 use std::sync::Arc;
@@ -25,7 +26,7 @@ use tungstenite::{Bytes, Message};
 
 use crate::inbox::Inbox;
 use crate::invite::{Endpoint, Invite};
-pub use crate::join::GuestConfig;
+pub use crate::join::{GuestConfig, TokenFailure, TokenSource};
 use crate::join::{Next, Outcome, Resuming, Seen, Taken, after, closed, hello, resolved, take, too_large, unresolved};
 use crate::manage;
 use crate::net::{Duplex, NetLimits, config, open, shutdown};
@@ -211,6 +212,21 @@ fn connect(cfg: &GuestConfig) -> Result<Conn, String> {
     Ok(Conn { reader, writer, sock })
 }
 
+/// `cfg` as the next connection joins with it: a file of the account says hello with a token made
+/// for the moment (the access token runs out and is renewed); anything else with its own.
+fn renewed(cfg: &GuestConfig) -> Result<Cow<'_, GuestConfig>, Outcome> {
+    let Some(source) = &cfg.tokens else { return Ok(Cow::Borrowed(cfg)) };
+    match source() {
+        Ok(token) => {
+            let mut now = cfg.clone();
+            now.invite.token = format!("{}{token}", crate::invite::ACCOUNT_TOKEN);
+            Ok(Cow::Owned(now))
+        }
+        Err(TokenFailure::Later(why)) => Err(Outcome::Retry(why)),
+        Err(TokenFailure::Final(why)) => Err(Outcome::Failed(why)),
+    }
+}
+
 fn supervise(cfg: &GuestConfig, inbox: &Inbox, rx: &Receiver<Cmd>, me: &Sender<Cmd>) {
     let resume: Arc<Resuming> = Arc::new(std::sync::Mutex::new(cfg.resume));
     let mut attempt = 0u32;
@@ -220,9 +236,12 @@ fn supervise(cfg: &GuestConfig, inbox: &Inbox, rx: &Receiver<Cmd>, me: &Sender<C
     inbox.push(Event::Status(Status::Connecting));
     loop {
         epoch += 1;
-        let outcome = match connect(cfg) {
-            Ok(c) => session(c, cfg, inbox, rx, me, epoch, &resume, &mut pending, &mut was_live, &mut attempt),
-            Err(e) => Outcome::Retry(e),
+        let outcome = match renewed(cfg) {
+            Ok(now) => match connect(&now) {
+                Ok(c) => session(c, &now, inbox, rx, me, epoch, &resume, &mut pending, &mut was_live, &mut attempt),
+                Err(e) => Outcome::Retry(e),
+            },
+            Err(outcome) => outcome,
         };
         match after(outcome, cfg, was_live, &mut attempt, inbox) {
             Next::Stop(e) => {

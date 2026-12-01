@@ -371,6 +371,13 @@ pub enum FilesReq {
     Remove {
         id: String,
     },
+    /// A new file that starts as this document: `bytes` is the encoded snapshot
+    /// (`figcraft_collab::message::encode` of `Replica::snapshot`), kept as the file's first state
+    /// with the ids it has. A file from this computer, or an offline draft, goes up this way.
+    Import {
+        name: String,
+        bytes: Vec<u8>,
+    },
 }
 
 /// The answer to a [`FilesReq`].
@@ -384,7 +391,8 @@ pub enum FilesReply {
 }
 
 /// What a session that can't ask a server for an account's files says.
-pub const NO_ACCOUNT_FILES: &str = "account files need the browser build signed in to a figcraft-server";
+pub const NO_ACCOUNT_FILES: &str =
+    "account files need the desktop app connected to a server account, or the browser build signed in to a figcraft-server";
 
 impl NetRequest {
     /// What a session without the network says.

@@ -156,6 +156,16 @@ impl HttpService for WebService {
         1 << 20
     }
 
+    /// A document put in an account (`POST /api/v1/files` with a snapshot) may be as large as a file
+    /// the server keeps; every other request is small.
+    fn max_body_for(&self, method: &str, path: &str) -> usize {
+        if method == "POST" && path.trim_end_matches('/') == "/api/v1/files" {
+            let file = usize::try_from(self.cx.store.with(|s| s.max_file_bytes())).unwrap_or(usize::MAX);
+            return self.max_body().max(file.saturating_add(self.max_body()));
+        }
+        self.max_body()
+    }
+
     fn handle(&self, req: HttpRequest) -> HttpResponse {
         let mut r = self.route(req);
         for (name, value) in [("X-Frame-Options", "DENY"), ("Referrer-Policy", "no-referrer"), ("Cache-Control", "no-store")] {
