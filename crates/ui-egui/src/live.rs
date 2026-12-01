@@ -29,6 +29,7 @@ use crate::theme::{ACCENT, Tokens, regular, semibold};
 use crate::widgets;
 
 pub mod agent;
+pub mod swarm;
 
 /// In the browser: what joining needs (a page can't host, and https pages can't reach `ws://`).
 const BROWSER_NOTE: &str = tr_noop(
@@ -151,6 +152,8 @@ pub struct LiveUi {
     chat_seen: BTreeMap<u32, (String, f64)>,
     /// Your cursor chat (open when `Some`).
     pub chat: Option<ChatBox>,
+    /// The cursors that glide to where an agent or another person changes the file.
+    pub swarm: swarm::SwarmUi,
 }
 
 /// What the Publish to server dialog asks for.
@@ -1561,6 +1564,7 @@ pub fn inspect(app: &FigApp) -> serde_json::Value {
         "chats": l.chats,
         "chatBox": app.ui.live.chat.as_ref().map(|c| json!({"text": c.text, "editing": c.editing})),
         "cursorsShown": app.ui.live.shown(),
+        "agentCursors": swarm::inspect(app),
         "joinDialog": app.ui.live.join.is_some(),
         "joinField": app.ui.live.code,
         "code": l.share.as_ref().and_then(Share::code),

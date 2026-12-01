@@ -939,6 +939,16 @@ pub fn status(resp: &Response, label: &str, description: &str) {
     });
 }
 
+/// A status a screen reader announces when it appears (who is making changes, say), with what it
+/// means.
+pub fn announced(resp: &Response, label: &str, description: &str) {
+    node(resp, label, |n| {
+        n.set_role(Role::Status);
+        n.set_description(description);
+        n.set_live(accesskit::Live::Polite);
+    });
+}
+
 /// A tab, selected when it's the one shown.
 pub fn tab(resp: &Response, label: &str, selected: bool) {
     node(resp, label, |n| {
