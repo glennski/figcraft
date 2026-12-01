@@ -156,8 +156,14 @@ No alpha blockers: the alpha gate in [`roadmap.md`](roadmap.md#alpha-gate) passe
   proxy, and releases ship it with a deployment guide (`docs/server.md`); server message limits
   follow `max_file_mb`, so files above 64 MiB publish and open (#705), a damaged generation field
   no longer drops a log's flushed edits (#687), and the browser build joins from a `#join=` link
-  (#712: unit-tested, not run in a browser). But there are no accounts (a link is the access)
-  (`docs/collab-protocol.md`).
+  (#712: unit-tested, not run in a browser). On a `figcraft-server` with accounts
+  (`docs/server-accounts.md`) a file can belong to an account instead of being reached by a
+  link: its JSON API lists, makes, renames and removes the account's files and hands out
+  single-use tickets, a connection stays good only while its credential and the file do, and the
+  browser build, served by such a server, lists the account's files on its home screen and saves
+  into them as you edit (no dialog, no download), unit-tested and not yet run against a real
+  server in a browser. Without accounts a link is the access (`docs/collab-protocol.md`); teams,
+  per-person permissions on a file, and the desktop app's account connection are not built.
 - **Impact:** Figma's defining feature; most teams use it every day. Solo designers can work
   without it.
 - **Estimate:** 42–84 h: accounts, teams and per-person permissions, shared comments and versions
@@ -710,6 +716,7 @@ No alpha blockers: the alpha gate in [`roadmap.md`](roadmap.md#alpha-gate) passe
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-01 | minor | Gap 2: files belong to accounts on a `figcraft-server` with accounts (a JSON API for an account's files and for tokens, single-use tickets that open a file over the WebSocket, connections cut when their sign-in or file ends) and the browser build served by such a server lists the account's files on its home screen and saves into them as you edit (`docs/server-accounts.md`). Teams, per-person permissions and the desktop app's account connection are what is left; hours unchanged |
 | 2026-12-01 | minor | Gap 6, part of #2752: a plugin panel can dock in the left sidebar: `"placement": "sidebar"` in its spec shows it under a Plugins tab on the rail (there only while such a panel is open; a newly docked panel opens it), several plugins' panels stacked, each with a close button that ends its session, its fields as wide as the sidebar allows. `floating` stays the default; `plugin.ui` reports the placement. Letting a plugin enable the libraries it ships with is not done yet. Estimate unchanged. Tests: `placement_tests`, `docked_panel_tests` |
 | 2026-11-29 | minor | Gap 7: an edit inside a layer whose shadows are cast from its outline redraws the edited layer only (a frame after an edit close up 113 → 19 ms), and a layer whose only effect is such shadows, blended normally, draws without a layer of its own (#2734). Numbers unchanged |
 | 2026-11-28 | minor | Gap 1: connector labels without a saved snapshot get a stand-in background pill; table cells snap to their table's grid. Gap 3: a `.fig` fidelity and pixel-diff harness with a built-in round-trip corpus and a local real-file runner (not yet run on real files). Estimates unchanged |

@@ -53,8 +53,17 @@ Releases also ship it ready-built for Linux (`figcraft-server-<version>-linux-x8
 Set `web_dir` (`--web-dir DIR`: the folder of a web build, with its `index.html`) or
 `accounts = true` and the same port also answers plain HTTP: a sign-in page, the first-run setup
 and the web editor. Without either, none of this exists and the server behaves as described in the
-rest of this page. The design (what comes next: the API, OAuth, MCP over HTTP, files that belong
-to accounts) is in [`server-accounts.md`](server-accounts.md); this is what runs today.
+rest of this page. The design (what comes next: OAuth and MCP over HTTP) is in
+[`server-accounts.md`](server-accounts.md); this is what runs today.
+
+- **Files that belong to accounts**: an account makes, renames and deletes its files through the
+  JSON API (`/api/v1/files`) or the web editor's home screen, and opens them over the WebSocket
+  with a single-use ticket (`/api/v1/ws-ticket`) or an access token (`/api/v1/session`): the
+  hello's token is `acct.<ticket or token>`. Only that account gets in (no share links are made
+  for such a file), a file is never deleted for lack of use, and anyone connected is
+  disconnected within a few seconds of signing out, a new password, or the account or the file
+  going; `max_account_files` caps how many one account keeps. Files that were published the usual
+  way have no account and work exactly as this page describes.
 
 - **The first account.** While there is none, every page leads to `/setup`. The server logs a
   line (`no account yet: open … and enter the setup token …`) and keeps the token in `setup.token`
@@ -396,6 +405,7 @@ are errors):
 | `max_files` | 1000 | Most files kept |
 | `max_file_mb` | 64 (16 when open) | Largest file (its snapshot), in MiB; a welcome carries the whole file, so messages may be as large as a file and 1 MiB (at least 64 MiB on a private server). The app opens files of up to 1023 MiB; above 64 with `open_publish` the server warns |
 | `max_links` | 100 | Most share links per file |
+| `max_account_files` | 1000 | Most files one [account](#accounts-and-the-web-client) keeps (`max_files` counts them too) |
 | `max_connections` | 512 | Most open connections |
 | `max_people` | 256 | Most people in one file at once (a value above 4096 is lowered to it, with a warning at startup: clients keep track of no more) |
 | `compact_after` | 1000 | Compact a file's log into a new snapshot after this many entries… |
@@ -442,7 +452,8 @@ behaves as before (blocked addresses, report rates and the limits on
 <data>/accounts.json           the accounts (accounts mode): id, name, email, Argon2id hash of the password
 <data>/sessions.json           sessions and tokens of accounts, as SHA-256 hashes only
 <data>/setup.token             the first-run setup token, until the first account exists
-<data>/files/<id>/meta.json    the file's name, when it was created and last changed
+<data>/files/<id>/meta.json    the file's name, when it was created and last changed, and for an
+                               account's file that account's id
 <data>/files/<id>/links.json   its links: id, access, label, created, SHA-256 of the token, for
                                a link with a join code its stretched hash and the wrapped token,
                                and for a team link its token

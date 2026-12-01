@@ -43,7 +43,7 @@ embedding is wanted), `Referrer-Policy: no-referrer` and, unless a handler says 
 `Cache-Control: no-store`. The server answers at the root of its host name: its links are
 absolute paths (`/login`), so it can't live under a path prefix of another site.
 
-Status: `setup`, `login` and `assets` are built; `api`, `oauth` and `mcp` are not yet.
+Status: `setup`, `login`, `assets` and `api` are built; `oauth` and `mcp` are not yet.
 
 ## Accounts
 
@@ -78,7 +78,8 @@ The cookie is `__Host-figcraft` only when the server knows it is behind TLS (a `
 30 days when it is used more than an hour after it was last extended. A credential also stops
 working when its account is removed or its password changed (it remembers which password it was
 made under), even if that happened through the `user` command in another process. A used refresh
-token is gone; presenting an already-rotated one just fails (no family-wide revocation yet).
+token is gone; presenting an already-rotated one just fails (no family-wide revocation yet). A
+refresh keeps the pair's family id, which is what an open connection hangs on (below).
 
 Only SHA-256 hashes of tokens are stored (`sessions.json`: `{"credentials": [...]}`, each with the
 hash, kind, account, times and a family id tying an access token to its refresh token); nothing
@@ -86,29 +87,58 @@ secret is logged except the setup token, deliberately, until it is used. A brows
 can't hand its `HttpOnly` cookie to a WebSocket hello, so a signed-in page asks
 `GET /api/v1/ws-ticket` (cookie-authenticated) and sends the ticket. Native clients send their
 access token as `acct.fct_…`. The store's `admit` resolves an `acct.` token to an account and
-admits it to the files that account owns (full access).
+admits it to the files that account owns (full access); a web session's own token is never taken
+in a hello.
+
+A ticket remembers what it was made from, its **origin**: the web session, or the family of the
+access token. A ticket whose origin was signed out before it is used is refused.
 
 ## Files belong to accounts
 
-A file's metadata gets `account: Option<id>`; a file with an account is admitted only to that
-account's tokens (and to share links the owner made, as today). Files without one keep working
-unchanged (server key, owner tokens, public mode). `docs/server.md` stays true for them.
+A file's `meta.json` gets `account: <id>` (absent in files from before, which load unchanged and
+behave exactly as they did). A file with an account is admitted only to that account's
+credentials (and to share links its owner made, as today; a file made through the API starts with
+none); it isn't expired unopened like a file published without the key. Files without an account
+keep working unchanged (server key, owner tokens, public mode). `docs/server.md` stays true for
+them. A hello for a file that isn't the account's, or isn't there, is refused with the same words
+(`this file isn't on the server`), so nobody learns which ids exist.
+
+An admitted connection is known by its origin. The hub asks the store every few seconds (3 s;
+`Backend::recheck_every` / `still_valid`, which the server answers for every link, share links
+included) whether it still stands: its web session or the access token's refresh token lives and
+its account exists with the password the credential was made under, and the file is still there
+and still the account's. When it doesn't (signed out, expired, a new password, the account or the
+file removed) the connection is closed with the reason and the client doesn't retry; what the
+person did stays in their copy. A refresh doesn't end a connection.
+
+Quotas: `max_account_files` (default 1000) per account on top of `max_files`; a file's size and
+the free-disk limits are the store's, as for any file (a change over them is refused with the reason
+and not kept).
 
 ## JSON API (`/api/v1`)
 
-Auth: session cookie or bearer access token (cookie-authenticated `POST`/`DELETE` also need the
-`X-CSRF` header). Errors are `{"error": "<code>", "message": "<text>"}`.
+Auth: the session cookie, or a bearer access token (`Authorization: Bearer fct_…`). Every request
+signed in by the cookie that isn't a `GET` also needs the `X-CSRF` header (`GET /me` gives its
+value as `csrf`), and any cookie-signed request a browser says another site started
+(`Sec-Fetch-Site` other than `same-origin`/`none`) is refused. Bodies are JSON
+(`Content-Type: application/json`, else `415`). Errors are `{"error": "<code>", "message":
+"<text>"}`: `unauthorized` (401, a bearer token also gets `WWW-Authenticate: Bearer
+error="invalid_token"`), `forbidden`/`csrf` (403), `not_found` (404; also for another account's
+file), `method_not_allowed` (405), `unsupported_media_type` (415), `bad_request` (400),
+`invalid_credentials` (401), `invalid_grant` (401), `too_many_attempts` (429), `limit_reached`
+(409, the account's file count), `refused` (400, the reason in `message`), `server_error` (500).
 
 | Request | Answer |
 |---|---|
-| `GET /me` | `{id, name, email, admin}` |
-| `POST /session` `{email, password, client?}` | `{access_token, refresh_token, expires_in, account}` for first-party clients (the desktop app's "server URL + email + password" sign-in) |
-| `POST /session/refresh` `{refresh_token}` | a new pair |
-| `DELETE /session` | revokes the presented credential |
+| `GET /me` | `{id, name, email, admin, csrf?}` (`csrf`: for the cookie only) |
+| `POST /session` `{email, password, client?}` | `{access_token, refresh_token, token_type: "Bearer", expires_in, account: {id, name, email, admin}}` for first-party clients (the desktop app's "server URL + email + password" sign-in). Rate-limited with the sign-in page's counters (10 failures an address, 5 an account in 15 minutes) |
+| `POST /session/refresh` `{refresh_token}` | a new pair, as above without `account` (30 failed refreshes an address in 15 minutes lock that address out) |
+| `DELETE /session` | `204`; revokes the presented credential (a bearer token ends its whole pair; the cookie's session also clears the cookie) |
 | `GET /ws-ticket` | `{ticket, expires_in}` |
-| `GET /files` | `[{id, name, bytes, updated, shared}]` of the account |
-| `POST /files` `{name}` | creates an empty file: `{id}` |
-| `PATCH /files/{id}` `{name}` / `DELETE /files/{id}` | rename / remove |
+| `GET /files` | `[{id, name, bytes, updated, shared}]` of the account, the last changed first |
+| `POST /files` `{name?}` | `201` with the new file as above (empty, named `Untitled` without a name); the document is an empty one with a first page the engine opens like any |
+| `PATCH /files/{id}` `{name}` | `200`, the file; renames it in the list (the document inside keeps its own name) |
+| `DELETE /files/{id}` | `204`; deletes it for good, and whoever is in it is disconnected |
 
 A file's content never goes over this API: clients open its id over the WebSocket like any live
 session (snapshot + log, resume, merge).
@@ -136,8 +166,26 @@ refused); exports come back as data. (`figcraft-cli mcp` keeps requiring both au
 
 ## Desktop and web clients
 
-- **Web**: the editor is served after sign-in. It lists the account's files on its home screen,
-  opens one over the WebSocket with a ticket, and every edit is live-synced: no save dialog.
+- **Web** (built): the editor is served after sign-in. At start the page asks `GET /api/v1/me` on
+  its own origin; an answer that is an account (any other server, or none, answers nothing like
+  it) puts the page in account mode, and a page served any other way is what it always was.
+  The home screen then starts on **Your files** (name, size, changed), fed by `/api/v1/files`.
+  *New file* makes one through the API and opens it; a row opens its file, and its menu renames
+  or deletes it (confirmed). Opening a file joins its live session on the page origin's WebSocket
+  (`ws(s)://` the same host): the join link is `figcraft://join?server=wss://host/&file=<id>&account=1`,
+  which holds no secret, and each connection, a reconnect too, asks `GET /api/v1/ws-ticket` and
+  says hello with `acct.<ticket>`. Every edit syncs live; the tab has nothing unsaved once the
+  server has what it sent, File ▸ Save only says so (no dialog, no download), and the account's
+  files live nowhere in the browser (the crash-recovery copy of unsaved local files stays). A `401`
+  from any request, a ticket included, takes the page to `/login?next=<where it was>`.
+  Everything the UI does is a registered command: `account.status` and
+  `account.files.list|create|open|rename|delete`. The ones that ask the server (all but `open`
+  and `status`) run in the app's background, since a page can't wait for `fetch`: a script
+  that waits for the answer (the control channel) is told so, and `account.files.list
+  {refresh: false}` reads what the page last learned; `account.files.open {id}` joins at once.
+  The headless engine (CLI, MCP) has no browser to ask with and says so. A ticket is good once:
+  team-library requests, which open their own connection with a link's token, aren't made for
+  a file of the account yet.
 - **Desktop**: Preferences ▸ Server account. *Connect* opens the browser at `/oauth/authorize`
   (code + PKCE, loopback redirect, client `figcraft-desktop`); if the person is signed in there
   it is one click. *Server URL + email + password* uses `POST /api/v1/session`. Only the refresh
