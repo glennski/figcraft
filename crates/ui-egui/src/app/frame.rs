@@ -375,7 +375,7 @@ impl FigApp {
             .order(egui::Order::Tooltip)
             .show(ctx, |ui| {
                 egui::Frame::NONE
-                    .fill(egui::Color32::from_rgb(0x1E, 0x1E, 0x1E))
+                    .fill(crate::palette::GRAY_900)
                     .corner_radius(egui::CornerRadius::same(8))
                     .inner_margin(egui::Margin::symmetric(14, 10))
                     .show(ui, |ui| {
