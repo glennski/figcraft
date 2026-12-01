@@ -145,3 +145,39 @@ fn the_environment_overrides_the_config_file_and_flags_override_it() {
     assert_eq!(parse_env(&args(&["--help"]), bad).unwrap().command, Command::Help);
     assert_eq!(parse_env(&args(&["--version"]), bad).unwrap().command, Command::Version);
 }
+
+#[test]
+fn user_commands_manage_the_accounts_and_take_no_password_from_the_arguments() {
+    use crate::accounts::Accounts;
+    use crate::cli::{UserCmd, user};
+
+    let c = parse(&args(&["user", "add", "ada@example.com", "--admin", "--name", "Ada", "--password-stdin"])).unwrap();
+    assert_eq!(c.command, Command::User(UserCmd::Add { email: "ada@example.com".into(), name: Some("Ada".into()), admin: true, stdin: true }));
+    assert_eq!(parse(&args(&["user", "list"])).unwrap().command, Command::User(UserCmd::List));
+    for bad in [&["user", "add"][..], &["user", "add", "a@b.c", "--password", "hunter2"], &["user", "frobnicate", "a@b.c"]] {
+        assert!(parse(&args(bad)).is_err(), "{bad:?}");
+    }
+
+    let dir = TempDir::new("cli-users");
+    let cfg = config(dir.path());
+    let pw = |p: &'static str| move || Ok::<_, String>(p.to_string());
+    let no_pw = || Err::<String, _>("asked for a password".to_string());
+    assert!(user(&cfg, &UserCmd::List, no_pw).unwrap().contains("No accounts"));
+    let add = |email: &str, admin| UserCmd::Add { email: email.into(), name: None, admin, stdin: true };
+    assert!(user(&cfg, &add("Ada@Example.com", true), pw("correct horse battery")).unwrap().contains("administrator"));
+    user(&cfg, &add("bo@example.com", false), pw("another long password")).unwrap();
+    assert!(user(&cfg, &add("ADA@example.com", false), pw("correct horse battery")).unwrap_err().contains("already"));
+    assert!(user(&cfg, &add("cy@example.com", false), pw("short")).unwrap_err().contains("at least"));
+    let list = user(&cfg, &UserCmd::List, no_pw).unwrap();
+    assert!(list.contains("ada@example.com") && list.contains("admin") && list.contains("bo@example.com") && !list.contains("cy@"), "{list}");
+    // The password is kept as a hash, and changing it changes who can sign in.
+    let passwd = UserCmd::Passwd { email: "bo@example.com".into(), stdin: true };
+    user(&cfg, &passwd, pw("a different passphrase")).unwrap();
+    let accounts = Accounts::open(dir.path()).unwrap();
+    assert!(accounts.verify("bo@example.com", "another long password").is_none());
+    assert!(accounts.verify("bo@example.com", "a different passphrase").is_some());
+    user(&cfg, &UserCmd::Remove { email: "bo@example.com".into() }, no_pw).unwrap();
+    assert!(user(&cfg, &UserCmd::Remove { email: "bo@example.com".into() }, no_pw).is_err());
+    assert!(!user(&cfg, &UserCmd::List, no_pw).unwrap().contains("bo@example.com"));
+    assert!(user(&cfg, &passwd, pw("whatever it takes")).is_err(), "no such account");
+}

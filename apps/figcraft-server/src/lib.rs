@@ -5,23 +5,29 @@
 //! edit or only view, and serves their live sessions through the same hub the desktop app hosts
 //! with ([`figcraft_collab_net::hub`]). Files persist as a snapshot plus an append-only log of what
 //! changed ([`disk`]), compacted into a new snapshot from time to time, so a restart loses nothing
-//! that was confirmed and clients resume where they were. There are no user accounts yet: share
-//! links are the access, and the server key manages files.
+//! that was confirmed and clients resume where they were. Share links are the access to a file, and
+//! the server key manages files; with `accounts` or `web_dir` set it also has accounts, a sign-in
+//! and a web client ([`accounts`], [`web`]; `docs/server-accounts.md`).
 
 pub mod abuse;
+pub mod accounts;
 pub mod cli;
 pub mod codes;
 pub mod config;
 pub mod directory;
 pub mod disk;
 pub mod store;
+pub mod web;
 
 use std::net::{SocketAddr, TcpListener};
+use std::sync::Arc;
 
 use figcraft_collab_net::hub::Hosting;
 
+use crate::accounts::Accounts;
 use crate::config::Config;
 use crate::store::Store;
+use crate::web::WebService;
 
 /// A running server. Dropping it stops it: open files are saved, everyone is told the server is
 /// restarting (their apps reconnect once it is back).
@@ -56,6 +62,20 @@ impl Running {
     }
 }
 
+/// While there is no account, tell the operator where to make the first one and with what. Like
+/// the server key, the setup token is the operator's to read (here and in `setup.token`).
+fn announce_setup(accounts: &Accounts, cfg: &Config, listen: SocketAddr) -> Result<(), String> {
+    let Some(token) = accounts.setup_token()? else { return Ok(()) };
+    // The address people use (`public_url`), else the one this machine listens on.
+    let base = match cfg.public()? {
+        Some(e) => format!("{}://{}", if e.secure { "https" } else { "http" }, e.host),
+        None if listen.ip().is_unspecified() => format!("http://localhost:{}", listen.port()),
+        None => format!("http://{listen}"),
+    };
+    log::warn!("no account yet: open {base}/setup and enter the setup token {token} (or run `figcraft-server user add EMAIL --admin`)");
+    Ok(())
+}
+
 /// Start serving `cfg.data` on `cfg.listen`. Files that can't be read are skipped and logged.
 pub fn start(cfg: &Config) -> Result<Running, String> {
     cfg.check()?;
@@ -72,7 +92,15 @@ pub fn start(cfg: &Config) -> Result<Running, String> {
     let addr = listener.local_addr().map_err(|e| e.to_string())?;
     cli::write_running(&cfg.data, addr)?;
     let public = cli::public_endpoint(cfg, addr)?;
-    let hosting = Hosting::serve(listener, store, cfg.net()).map_err(|e| format!("can't start serving: {e}"))?;
+    let hosting = if cfg.accounts_enabled() {
+        let accounts = Arc::new(Accounts::open(&cfg.data)?);
+        announce_setup(&accounts, cfg, addr)?;
+        let web = WebService::new(accounts, cfg.web_dir.clone(), public.secure);
+        Hosting::serve_with_http(listener, store, cfg.net(), Arc::new(web))
+    } else {
+        Hosting::serve(listener, store, cfg.net())
+    }
+    .map_err(|e| format!("can't start serving: {e}"))?;
     log::info!(
         "figcraft-server {}: {files} file{} in {}; listening on {addr}; links name {}",
         env!("CARGO_PKG_VERSION"),
@@ -86,6 +114,8 @@ pub fn start(cfg: &Config) -> Result<Running, String> {
     Ok(Running { hosting })
 }
 
+#[cfg(test)]
+mod accounts_tests;
 #[cfg(test)]
 mod admin_budget_tests;
 #[cfg(test)]
@@ -128,3 +158,5 @@ mod team_library_tests;
 mod team_tests;
 #[cfg(test)]
 mod test_util;
+#[cfg(test)]
+mod web_tests;

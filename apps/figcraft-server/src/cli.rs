@@ -12,6 +12,7 @@ use figcraft_collab_net::hub::Backend;
 use figcraft_collab_net::{Endpoint, Invite, manage};
 use serde::{Deserialize, Serialize};
 
+use crate::accounts::Accounts;
 use crate::config::Config;
 use crate::disk;
 use crate::store::{self, KEY, Store};
@@ -37,14 +38,19 @@ Usage:
   figcraft-server block-ip IP                    refuse an address (an IPv6 address: its /64) and drop its connections
   figcraft-server unblock-ip IP                  accept an address again
   figcraft-server blocked                        the blocked addresses
+  figcraft-server user list                      the accounts (used when `accounts` or `web_dir` is set; docs/server-accounts.md)
+  figcraft-server user add EMAIL [--name NAME] [--admin] [--password-stdin]
+  figcraft-server user passwd EMAIL [--password-stdin]
+  figcraft-server user remove EMAIL
 
 Options (also keys of the --config TOML file):
   --listen ADDR       where to listen (default 127.0.0.1:47900; 0.0.0.0:47900 for every network)
   --data DIR          the data directory (default ./figcraft-data)
   --public-url URL    how links name the server behind a reverse proxy (wss://host/path/)
+  --web-dir DIR       the web client's files, served after sign-in (turns accounts on)
   --config FILE       settings: listen, data, public_url, max_files, max_file_mb, max_links,
                       max_connections, max_people, compact_after, compact_mb, max_log_mb,
-                      max_plugins, max_plugin_mb, max_plugins_mb, team_files, web_url;
+                      max_plugins, max_plugin_mb, max_plugins_mb, team_files, web_url, web_dir, accounts;
                       for a public server: open_publish,
                       operator_contact, terms_url, trusted_proxy, idle_days, max_total_mb,
                       max_files_per_ip, max_mb_per_ip, max_connections_per_ip,
@@ -87,8 +93,19 @@ pub enum Command {
     Block { ip: String },
     Unblock { ip: String },
     Blocked,
+    User(UserCmd),
     Help,
     Version,
+}
+
+/// What `user` does. The password is never an argument: it comes from a prompt, or from standard
+/// input with `--password-stdin`.
+#[derive(Clone, Debug, PartialEq)]
+pub enum UserCmd {
+    List,
+    Add { email: String, name: Option<String>, admin: bool, stdin: bool },
+    Passwd { email: String, stdin: bool },
+    Remove { email: String },
 }
 
 /// A parsed command line.
@@ -118,6 +135,9 @@ pub fn parse_env(args: &[String], var: impl Fn(&str) -> Option<String>) -> Resul
     let mut rotate = false;
     let mut version = None;
     let mut sort = Sort::Id;
+    let mut name = None;
+    let mut admin = false;
+    let mut stdin = false;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         let mut value = |name: &str| it.next().cloned().ok_or_else(|| format!("{name} needs a value"));
@@ -135,6 +155,10 @@ pub fn parse_env(args: &[String], var: impl Fn(&str) -> Option<String>) -> Resul
             "--access" => access = Some(Access::parse(&value("--access")?).ok_or("--access must be edit, comment or view")?),
             "--label" => label = value("--label")?,
             "--rotate" => rotate = true,
+            "--web-dir" => config.web_dir = Some(PathBuf::from(value("--web-dir")?)),
+            "--name" => name = Some(value("--name")?),
+            "--admin" => admin = true,
+            "--password-stdin" => stdin = true,
             "--sort" => {
                 sort = match value("--sort")?.as_str() {
                     "size" => Sort::Size,
@@ -166,6 +190,10 @@ pub fn parse_env(args: &[String], var: impl Fn(&str) -> Option<String>) -> Resul
         ["block-ip", ip] => Command::Block { ip: ip.to_string() },
         ["unblock-ip", ip] => Command::Unblock { ip: ip.to_string() },
         ["blocked"] => Command::Blocked,
+        ["user", "list"] => Command::User(UserCmd::List),
+        ["user", "add", email] => Command::User(UserCmd::Add { email: email.to_string(), name, admin, stdin }),
+        ["user", "passwd", email] => Command::User(UserCmd::Passwd { email: email.to_string(), stdin }),
+        ["user", "remove", email] => Command::User(UserCmd::Remove { email: email.to_string() }),
         _ => return Err(format!("unknown command `{}`", words.join(" "))),
     };
     config.check()?;
@@ -232,6 +260,7 @@ pub fn run(cli: &Cli) -> Result<String, String> {
             AdminReply::Done => Ok(format!("Unblocked {ip}.\n")),
             other => unexpected(other),
         },
+        Command::User(u) => user(cfg, u, || read_password(matches!(u, UserCmd::Add { stdin: true, .. } | UserCmd::Passwd { stdin: true, .. }))),
         Command::Blocked => match admin(cfg, Admin::Blocked)? {
             AdminReply::Blocked(list) if list.is_empty() => Ok("No addresses are blocked.\n".into()),
             AdminReply::Blocked(list) => Ok(list.iter().map(|ip| format!("{ip}\n")).collect()),
@@ -263,6 +292,55 @@ pub fn run(cli: &Cli) -> Result<String, String> {
             PluginReply::Removed(versions) => Ok(format!("Unpublished {id} {}.\n", versions.join(", "))),
             other => unexpected_plugins(other),
         },
+    }
+}
+
+/// A password from standard input (one line) or, with a terminal, asked for twice without echo.
+fn read_password(stdin: bool) -> Result<String, String> {
+    if stdin {
+        let mut line = String::new();
+        std::io::stdin().read_line(&mut line).map_err(|e| format!("can't read the password: {e}"))?;
+        return Ok(line.trim_end_matches(['\r', '\n']).to_string());
+    }
+    let first = rpassword::prompt_password("Password: ").map_err(|e| format!("can't read the password: {e}"))?;
+    let again = rpassword::prompt_password("Password again: ").map_err(|e| format!("can't read the password: {e}"))?;
+    if first != again {
+        return Err("the two passwords differ".into());
+    }
+    Ok(first)
+}
+
+/// Manage accounts in the data directory. A running server notices the change by itself.
+pub fn user(cfg: &Config, cmd: &UserCmd, password: impl FnOnce() -> Result<String, String>) -> Result<String, String> {
+    // Makes the directory (owner-only) if it isn't there; whether a server holds it doesn't matter.
+    store::lock(&cfg.data)?;
+    let accounts = Accounts::open(&cfg.data)?;
+    match cmd {
+        UserCmd::List => {
+            let list = accounts.list();
+            if list.is_empty() {
+                return Ok("No accounts yet (`figcraft-server user add EMAIL --admin`).\n".into());
+            }
+            let mut out = String::from("EMAIL                             NAME                  ROLE   CREATED\n");
+            for a in &list {
+                let role = if a.admin { "admin" } else { "user" };
+                let _ = writeln!(out, "{:<32}  {:<20}  {:<5}  {}", elide(&a.email, 32), elide(&a.name, 20), role, day(a.created));
+            }
+            Ok(out)
+        }
+        UserCmd::Add { email, name, admin, .. } => {
+            let name = name.clone().unwrap_or_else(|| email.split('@').next().unwrap_or_default().to_string());
+            let a = accounts.add(&name, email, &password()?, *admin, store::now())?;
+            Ok(format!("Added {} ({}).\n", a.email, if a.admin { "administrator" } else { "user" }))
+        }
+        UserCmd::Passwd { email, .. } => {
+            accounts.set_password(email, &password()?)?;
+            Ok(format!("Changed the password of {email}: everyone signed in as them has to sign in again.\n"))
+        }
+        UserCmd::Remove { email } => {
+            accounts.remove(email)?;
+            Ok(format!("Removed {email}: whoever was signed in as them is signed out.\n"))
+        }
     }
 }
 

@@ -29,11 +29,18 @@ chrono = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
+# Account passwords: Argon2id, stored as PHC strings (docs/server-accounts.md).
+argon2 = "0.6"
+# Random tokens and salts from the operating system.
+getrandom = "0.4"
+base64 = { workspace = true }
 crc32fast = { workspace = true }
 toml = "1"
 env_logger = { version = "0.11", default-features = false, features = ["humantime"] }
 # Stopping gracefully on SIGTERM/SIGINT/SIGHUP (systemd, Docker, Ctrl+C) and Ctrl+C/close on Windows.
 ctrlc = { version = "3", features = ["termination"] }
+# `figcraft-server user add` asks for a password without echoing it.
+rpassword = "7.5.5"
 
 # Free space on the data directory's disk (statvfs, without unsafe code of our own).
 [target.'cfg(unix)'.dependencies]

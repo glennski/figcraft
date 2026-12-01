@@ -80,6 +80,10 @@ pub struct Config {
     /// Where the browser build is served for this server (`https://figcraft.example.com/app/`): the
     /// team list's browser links point there. Empty: none.
     pub web_url: String,
+    /// Accounts and sign-in (`docs/server-accounts.md`); on too when `web_dir` is set.
+    pub accounts: bool,
+    /// The web client's files, served to signed-in people (turns accounts on).
+    pub web_dir: Option<PathBuf>,
 }
 
 impl Default for Config {
@@ -113,6 +117,8 @@ impl Default for Config {
             messages_per_second: 200,
             team_files: String::new(),
             web_url: String::new(),
+            accounts: false,
+            web_dir: None,
         }
     }
 }
@@ -134,10 +140,7 @@ impl Config {
                 // Every key and no `..`: a key left out of the list below doesn't compile here.
                 let Config { $($key),+ } = self;
                 $(
-                    let name = concat!("FIGCRAFT_SERVER_", stringify!($key)).to_ascii_uppercase();
-                    if let Some(value) = var(&name).filter(|v| !v.trim().is_empty()) {
-                        EnvValue::set($key, value.trim()).map_err(|what| format!("`{name}` must be {what}, not `{value}`"))?;
-                    }
+                    from_var(&var, &concat!("FIGCRAFT_SERVER_", stringify!($key)).to_ascii_uppercase(), $key)?;
                 )+
             }};
         }
@@ -170,6 +173,8 @@ impl Config {
             messages_per_second,
             team_files,
             web_url,
+            accounts,
+            web_dir,
         );
         Ok(())
     }
@@ -273,9 +278,20 @@ impl Config {
             .ok_or_else(|| "`trusted_proxy` must be an IP address, like 127.0.0.1, or a range of them, like 10.0.0.0/8".to_string())
     }
 
+    /// Whether the server has accounts: asked for, or implied by a web client to protect. Without
+    /// them it behaves as it always did.
+    pub fn accounts_enabled(&self) -> bool {
+        self.accounts || self.web_dir.is_some()
+    }
+
     /// Check everything (before starting).
     pub fn check(&self) -> Result<(), String> {
         self.addr()?;
+        if let Some(d) = &self.web_dir
+            && !d.join("index.html").is_file()
+        {
+            return Err(format!("`web_dir` ({}) must be a directory with the web client's index.html in it", d.display()));
+        }
         self.public()?;
         self.proxy()?;
         self.team()?;
@@ -424,6 +440,14 @@ impl Config {
             ..base
         }
     }
+}
+
+/// Set `slot` from the environment variable `name` when it is set and not empty.
+fn from_var<T: EnvValue>(var: &impl Fn(&str) -> Option<String>, name: &str, slot: &mut T) -> Result<(), String> {
+    if let Some(value) = var(name).filter(|v| !v.trim().is_empty()) {
+        slot.set(value.trim()).map_err(|what| format!("`{name}` must be {what}, not `{value}`"))?;
+    }
+    Ok(())
 }
 
 /// A setting read from an environment variable: what it must be, when the text isn't one.
