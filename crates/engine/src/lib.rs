@@ -85,6 +85,7 @@ pub use selection::selection_colors;
 pub use selection::selection_reorder;
 pub use selection::selection_spacing;
 pub use selection::tidy;
+pub use sharing::account;
 pub use sharing::agent;
 pub use sharing::background;
 pub use sharing::branches;
@@ -185,6 +186,8 @@ impl Default for Session {
 
 #[cfg(test)]
 mod a11y_keys_tests;
+#[cfg(test)]
+mod account_tests;
 #[cfg(test)]
 mod agent_presence_tests;
 #[cfg(test)]

@@ -1,6 +1,6 @@
 use super::{
-    Access, Admin, AdminReply, Arc, ClientMsg, Code, Document, HostInfo, IpAddr, LibraryReply, LibraryReq, NO_TEAM_LIBRARIES, Peer, PluginReply,
-    PluginReq, Presence, Resume, Serialize, ServerMsg, Signal, code,
+    Access, AccountInfo, AccountReq, Admin, AdminReply, Arc, ClientMsg, Code, Document, HostInfo, IpAddr, LibraryReply, LibraryReq,
+    NO_TEAM_LIBRARIES, Peer, PluginReply, PluginReq, Presence, Resume, Serialize, ServerMsg, Signal, code,
 };
 
 /// The server files are shared through online unless Preferences name another: the only place
@@ -337,6 +337,8 @@ pub enum NetRequest {
     /// A web page or picture at `url` (`http` or `https`), for a link card's preview
     /// ([`LiveLink::web`]).
     Web { url: String },
+    /// Sign in to, ask about or sign out of the server account ([`LiveLink::account`]).
+    Account(AccountReq),
 }
 
 impl NetRequest {
@@ -347,6 +349,7 @@ impl NetRequest {
             NetRequest::Library { .. } | NetRequest::Upload(_) => NO_TEAM_LIBRARIES,
             NetRequest::Hosting { .. } | NetRequest::Share { .. } => NO_HOSTING,
             NetRequest::Web { .. } => NO_WEB,
+            NetRequest::Account(_) => crate::account::NO_ACCOUNT,
         }
     }
 
@@ -359,6 +362,7 @@ impl NetRequest {
             NetRequest::Hosting { .. } => |why| NetReply::Hosting(Err(why)),
             NetRequest::Share { .. } => |why| NetReply::Share(Err(why)),
             NetRequest::Web { .. } => |why| NetReply::Web(Err(why)),
+            NetRequest::Account(_) => |why| NetReply::Account(Err(why)),
         }
     }
 
@@ -377,6 +381,7 @@ impl NetRequest {
                 a == b && f == g && x == y
             }
             (NetRequest::Web { url: a }, NetRequest::Web { url: b }) => a == b,
+            (NetRequest::Account(a), NetRequest::Account(b)) => std::mem::discriminant(a) == std::mem::discriminant(b) && a.server() == b.server(),
             _ => false,
         }
     }
@@ -393,6 +398,8 @@ pub enum NetReply {
     /// What the server says about its hosting, and its answer to the request, if one was sent.
     Hosting(std::result::Result<(HostInfo, Option<AdminReply>), String>),
     Web(std::result::Result<WebPage, String>),
+    /// Who is signed in now (`None`: nobody), or why the request failed.
+    Account(std::result::Result<Option<AccountInfo>, String>),
 }
 
 /// What a session without the network says about servers' hosting.
@@ -536,6 +543,11 @@ pub trait LiveLink: Send {
     fn share(&mut self, _server: &str, _file: &str, _owner: &str, _revoke: &[String], _create: bool) -> std::result::Result<Option<Shared>, String> {
         Err(NO_HOSTING.into())
     }
+    /// One request about the server account; waits for the server (a browser sign-in for a person,
+    /// minutes at most). Errors never echo a password or a token.
+    fn account(&mut self, _req: AccountReq) -> std::result::Result<Option<AccountInfo>, String> {
+        Err(crate::account::NO_ACCOUNT.into())
+    }
     /// Send `req` and wait for the answer (through the methods above).
     fn request(&mut self, req: NetRequest) -> NetReply {
         match req {
@@ -545,6 +557,7 @@ pub trait LiveLink: Send {
             NetRequest::Upload(o) => NetReply::Upload(self.upload(o)),
             NetRequest::Hosting { server, file, owner, req } => NetReply::Hosting(self.hosting(&server, &file, &owner, req)),
             NetRequest::Web { url } => NetReply::Web(self.web(&url)),
+            NetRequest::Account(req) => NetReply::Account(self.account(req)),
         }
     }
     /// Send `req` on a thread of its own and return at once: the answer arrives as [`Event::Net`]

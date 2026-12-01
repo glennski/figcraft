@@ -65,6 +65,12 @@ impl Session {
         self.run_job(job)
     }
 
+    /// A command is running in the background right now (its requests go out on the link's own
+    /// thread), so one that waits for a person may wait.
+    pub(crate) fn in_background(&self) -> bool {
+        self.background.run.is_some()
+    }
+
     /// Command `id` is waiting for a server.
     pub fn waiting_for(&self, id: &str) -> bool {
         self.background.jobs.iter().any(|j| j.command == id)

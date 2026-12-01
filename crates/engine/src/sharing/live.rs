@@ -53,6 +53,7 @@ use serde_json::{Value, json};
 
 pub use figcraft_collab::message::{Peer, Presence};
 
+use crate::account::{AccountInfo, AccountReq, AccountView};
 use crate::cmd::CommandSpec;
 use crate::collab::EngineRecompute;
 use crate::params::{get, num, req_string, string};
@@ -274,6 +275,9 @@ pub struct Lives {
     pub unsaved: bool,
     /// Servers that couldn't say what became of your files at the last `collab.files {refresh}`.
     pub servers: crate::online::Problems,
+    /// Who the app is signed in as on a server (`account.connect`), and why the last attempt
+    /// failed; the link holds the credentials, this holds only what may be shown.
+    pub account: AccountView,
     /// The team list of the server in Preferences, as it answered at the last `collab.files
     /// {refresh}` ([`crate::team`]).
     pub team: Option<crate::team::Team>,
