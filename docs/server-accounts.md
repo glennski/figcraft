@@ -36,12 +36,28 @@ the session token, so only the cookie's holder can compute it), and, before ther
 `/setup`), the value of a short-lived `figcraft-csrf` cookie sent back as a field (double submit).
 A `POST` a browser says came from another site (`Sec-Fetch-Site` other than `same-origin`/`none`)
 is refused. Pages set `Content-Security-Policy: default-src 'none'` with the one inline style
-sheet pinned by its hash (and `form-action 'self'`, `frame-ancestors 'none'`); the web client's
+sheet pinned by its hash (and `img-src 'self'`, which a browser applies to the page icon, `form-action 'self'`, `frame-ancestors 'none'`); the web client's
 files get a policy that lets its wasm run (`'wasm-unsafe-eval'`, plus `'unsafe-inline'` scripts,
 because trunk's loader is inline). Every response sets `X-Frame-Options: DENY` (except where
 embedding is wanted), `Referrer-Policy: no-referrer` and, unless a handler says otherwise,
 `Cache-Control: no-store`. The server answers at the root of its host name: its links are
 absolute paths (`/login`), so it can't live under a path prefix of another site.
+
+**The look.** Every page is one card on a page-coloured background, the wordmark above its title, in
+the app's colours: Tailwind gray neutrals and the cyan signature colour, mapped as the app maps them
+(`crates/ui-egui/src/theme.rs`): light is white and gray-100 with gray-900 text, cyan-600 buttons under
+gray-950 ink and cyan-700 links and focus ring; dark is gray-800 and gray-900 with gray-50 text and cyan-400
+buttons under gray-950 ink. The page follows `prefers-color-scheme`. The values live in one place,
+`apps/figcraft-server/src/web/theme.rs` (`LIGHT` and `DARK`), which generates the CSS custom
+properties; the rules only ever say `var(--name)`. A test measures the pairs (text 4.5:1, outlines,
+focus ring and logo 3:1) so a changed value that stops reading fails there. The style sheet is
+that file's, system fonts only (a page can't load a font under the policy), 16 px gutters, controls at
+least 44 px high; errors and notes carry a mark (a circled "!" or "i") besides their colour, links stay
+underlined and the focus ring is 3 px. The wordmark is the inline SVG of `docs/reissbrett_brand`, drawn
+in `currentColor` so the one copy is dark ink on a light page and bright ink on a dark one, with an
+accessible name. The product's name, as pages say it, is `PRODUCT_NAME` in the same file.
+`GET /favicon.svg` serves the app icon without a session (public, cached for a day, its own policy);
+the pages link it.
 
 Status: all of it is built: `setup`, `login`, `assets`, `api`, `oauth` and `mcp`.
 
