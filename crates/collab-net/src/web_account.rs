@@ -5,12 +5,12 @@
 //! server gave for the session. A `401` means the sign-in is over: the page goes to `/login` and
 //! comes back to where it was.
 
-use figcraft_engine::live::{AccountReply, AccountReq};
+use figcraft_engine::live::{FilesReply, FilesReq};
 use wasm_bindgen::{JsCast as _, JsValue};
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{Headers, RequestCache, RequestCredentials, RequestInit, RequestMode, Response};
 
-use crate::account::{self, SIGNED_OUT};
+use crate::account_api::{self as account, SIGNED_OUT};
 
 /// Where the API lives on the page's own server.
 const API: &str = "/api/v1";
@@ -91,23 +91,23 @@ pub async fn ticket() -> Result<String, String> {
 }
 
 /// What the engine asked about the account's files.
-pub async fn files(req: AccountReq) -> Result<AccountReply, String> {
+pub async fn files(req: FilesReq) -> Result<FilesReply, String> {
     match req {
-        AccountReq::List => Ok(AccountReply::Files(account::files(&through(call("GET", "/files", None, None).await?)?)?)),
-        AccountReq::Create { name } => {
+        FilesReq::List => Ok(FilesReply::Files(account::files(&through(call("GET", "/files", None, None).await?)?)?)),
+        FilesReq::Create { name } => {
             let body = serde_json::json!({"name": name}).to_string();
             let token = csrf().await?;
-            Ok(AccountReply::File(account::one(&through(call("POST", "/files", Some(body), Some(&token)).await?)?)?))
+            Ok(FilesReply::File(account::one(&through(call("POST", "/files", Some(body), Some(&token)).await?)?)?))
         }
-        AccountReq::Rename { id, name } => {
+        FilesReq::Rename { id, name } => {
             let body = serde_json::json!({"name": name}).to_string();
             let token = csrf().await?;
-            Ok(AccountReply::File(account::one(&through(call("PATCH", &format!("/files/{id}"), Some(body), Some(&token)).await?)?)?))
+            Ok(FilesReply::File(account::one(&through(call("PATCH", &format!("/files/{id}"), Some(body), Some(&token)).await?)?)?))
         }
-        AccountReq::Remove { id } => {
+        FilesReq::Remove { id } => {
             let token = csrf().await?;
             through(call("DELETE", &format!("/files/{id}"), None, Some(&token)).await?)?;
-            Ok(AccountReply::Done)
+            Ok(FilesReply::Done)
         }
     }
 }

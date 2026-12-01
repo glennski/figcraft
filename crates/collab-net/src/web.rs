@@ -22,7 +22,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use figcraft_collab::message::{ClientMsg, LibraryReq, Presence};
 use figcraft_engine::live::{
-    AccountReply, AccountReq, Event, HostOptions, LiveLink, NO_SESSION, NetReply, NetRequest, PublishOptions, SessionId, SessionInfo,
+    Event, FilesReply, FilesReq, HostOptions, LiveLink, NO_SESSION, NetReply, NetRequest, PublishOptions, SessionId, SessionInfo,
 };
 use wasm_bindgen::JsCast as _;
 use wasm_bindgen::closure::Closure;
@@ -257,16 +257,16 @@ impl LiveLink for NetLink {
         Ok(())
     }
 
-    fn account(&mut self, _req: AccountReq) -> Result<AccountReply, String> {
+    fn account_files(&mut self, _req: FilesReq) -> Result<FilesReply, String> {
         Err("the browser asks its server for the account's files in the background (the home screen does); `account.files.list {refresh: false}` reads what it learned".into())
     }
 
     fn background(&mut self, job: u64, req: NetRequest) -> bool {
         // The account's files are the page's own server's JSON API, not a managing connection.
-        if let NetRequest::Account(req) = req {
+        if let NetRequest::AccountFiles(req) = req {
             let inbox = self.background.clone();
             wasm_bindgen_futures::spawn_local(async move {
-                let reply = NetReply::Account(crate::web_account::files(req).await);
+                let reply = NetReply::AccountFiles(crate::web_account::files(req).await);
                 inbox.push(Event::Net { job, reply: Box::new(reply) });
             });
             return true;

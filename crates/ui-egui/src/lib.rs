@@ -34,6 +34,7 @@ mod packed;
 pub mod pending_open;
 pub mod popover;
 pub mod present;
+pub mod server_account;
 pub mod shortcuts;
 pub mod tabs;
 pub mod theme;
@@ -330,6 +331,8 @@ mod select_all_tests;
 mod selection_colors_picker_tests;
 #[cfg(test)]
 mod selection_colors_tests;
+#[cfg(test)]
+mod server_account_tests;
 #[cfg(test)]
 mod server_files_tests;
 #[cfg(test)]
@@ -759,6 +762,8 @@ pub struct UiState {
     pub live: live::LiveUi,
     /// Home ▸ Online.
     pub online: online::OnlineUi,
+    /// Preferences ▸ Server account: the address and email typed.
+    pub account: server_account::AccountForm,
     /// The window was asked to close with unsaved changes: the question shows.
     pub confirm_close: bool,
     /// A tab was asked to close with unsaved changes: the question for it, then its save.
@@ -899,6 +904,7 @@ impl Default for UiState {
             docked_plugins: Vec::new(),
             live: live::LiveUi::default(),
             online: online::OnlineUi::default(),
+            account: server_account::AccountForm::default(),
             confirm_close: false,
             close_tab: None,
             close_after_save_as: None,

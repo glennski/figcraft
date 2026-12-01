@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use egui::{Shape, pos2};
 use figcraft_engine::figcraft_collab::message::ClientMsg;
 use figcraft_engine::live::{
-    AccountFile, AccountReply, AccountReq, Event as LiveEvent, HostOptions, LiveLink, NetReply, NetRequest, Presence, SessionInfo,
+    AccountFile, Event as LiveEvent, FilesReply, FilesReq, HostOptions, LiveLink, NetReply, NetRequest, Presence, SessionInfo,
 };
 use serde_json::json;
 
@@ -20,7 +20,7 @@ const SERVER: &str = "wss://figcraft.test/";
 #[derive(Default)]
 struct Script {
     files: Vec<AccountFile>,
-    asked: Vec<AccountReq>,
+    asked: Vec<FilesReq>,
     joined: Vec<String>,
     answers: Vec<LiveEvent>,
     offline: bool,
@@ -45,27 +45,27 @@ impl LiveLink for Link {
         s.joined.push(link.to_string());
         Ok(())
     }
-    fn account(&mut self, req: AccountReq) -> Result<AccountReply, String> {
+    fn account_files(&mut self, req: FilesReq) -> Result<FilesReply, String> {
         let mut s = self.0.lock().unwrap();
         s.asked.push(req.clone());
         if s.offline {
             return Err("no answer from the server".into());
         }
         Ok(match req {
-            AccountReq::List => AccountReply::Files(s.files.clone()),
-            AccountReq::Create { name } => {
+            FilesReq::List => FilesReply::Files(s.files.clone()),
+            FilesReq::Create { name } => {
                 let made = file(&format!("n{}", s.files.len() + 1), &name);
                 s.files.insert(0, made.clone());
-                AccountReply::File(made)
+                FilesReply::File(made)
             }
-            AccountReq::Rename { id, name } => {
+            FilesReq::Rename { id, name } => {
                 let f = s.files.iter_mut().find(|f| f.id == id).ok_or("no such file")?;
                 f.name = name;
-                AccountReply::File(f.clone())
+                FilesReply::File(f.clone())
             }
-            AccountReq::Remove { id } => {
+            FilesReq::Remove { id } => {
                 s.files.retain(|f| f.id != id);
-                AccountReply::Done
+                FilesReply::Done
             }
         })
     }
@@ -119,7 +119,7 @@ fn a_signed_in_page_starts_on_its_files_and_asks_the_server_once() {
     for t in ["Your files", "Mood board", "Icons", "2 KB · Changed 2026-10-12"] {
         assert!(has_text(&shapes, t), "the home screen shows {t:?}: {:?}", names(&shapes));
     }
-    assert_eq!(script.lock().unwrap().asked, [AccountReq::List]);
+    assert_eq!(script.lock().unwrap().asked, [FilesReq::List]);
     let a = &h.app.inspect()["account"];
     assert_eq!((&a["signedIn"], &a["open"], &a["files"][1]["name"]), (&json!(true), &json!(true), &json!("Icons")));
     // Staying asks nothing more.
@@ -151,7 +151,7 @@ fn new_file_makes_one_on_the_server_and_opens_it() {
     let (mut h, script) = harness(vec![file("f1", "Mood board")]);
     let shapes = h.frames(1);
     let shapes = click(&mut h, &shapes, "New file");
-    assert_eq!(script.lock().unwrap().asked.last(), Some(&AccountReq::Create { name: "Untitled".into() }));
+    assert_eq!(script.lock().unwrap().asked.last(), Some(&FilesReq::Create { name: "Untitled".into() }));
     assert_eq!(script.lock().unwrap().joined, ["figcraft://join?server=wss://figcraft.test/&file=n2&account=1"]);
     assert!(has_text(&shapes, "Joining…"), "{:?}", names(&shapes));
 }
@@ -172,7 +172,7 @@ fn the_row_menu_deletes_after_asking() {
     let shapes = menu(&mut h, "Mood board");
     let shapes = click(&mut h, &shapes, "Delete…");
     let shapes = click(&mut h, &shapes, "Delete");
-    assert_eq!(script.lock().unwrap().asked.last(), Some(&AccountReq::Remove { id: "f1".into() }));
+    assert_eq!(script.lock().unwrap().asked.last(), Some(&FilesReq::Remove { id: "f1".into() }));
     assert!(!has_text(&shapes, "Mood board") && has_text(&shapes, "Icons"), "{:?}", names(&shapes));
     assert_eq!(h.app.ui.toast.as_ref().map(|t| t.0.clone()).unwrap_or_default(), "Mood board was deleted");
 }

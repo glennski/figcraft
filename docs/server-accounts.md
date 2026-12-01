@@ -245,6 +245,30 @@ starts a new session.
   it is one click. *Server URL + email + password* uses `POST /api/v1/session`. Only the refresh
   token is kept (in the settings folder, owner-readable). Commands `account.connect {url}` /
   `account.disconnect` / `account.status` exist in the engine, so automation does the same.
+  Built: see [`connect-account.md`](connect-account.md). The client is tested against this server,
+  not a stand-in (`desktop_client_tests.rs`: password sign-in, the browser flow with a person's
+  browser played by the test, a restart that renews with a rotated refresh token, the file list,
+  sign-out, and the sign-in ended at the server). What the client does where this file was
+  silent, which the server must therefore accept (and does):
+  - The loopback redirect URI is `http://127.0.0.1:<port>/callback`; the authorize request carries
+    `response_type=code`, `client_id=figcraft-desktop`, `scope=files mcp`, `state` and the S256
+    `code_challenge`.
+  - `POST /oauth/token` is **form-encoded** (RFC 6749): `grant_type=authorization_code`, `code`,
+    `redirect_uri`, `client_id`, `code_verifier`. Its answer needs `access_token`, `refresh_token`
+    (the app keeps no sign-in without one) and `expires_in`; it doesn't need to name the account
+    (the app asks `GET /api/v1/me`).
+  - The refresh token the token endpoint issues is renewed at `POST /api/v1/session/refresh
+    {refresh_token}` like the one `POST /api/v1/session` issues: one refresh credential, rotated on
+    use. A `400`, `401` or `403` there ends the sign-in on the desktop; anything else (or no answer)
+    leaves it for later.
+  - Any `401` on a bearer request makes the app renew once and repeat the request.
+  - `GET /api/v1/files` entries: `id` (string), `name`, `bytes`, `updated` (seconds since 1970, a
+    number or numeric string; absent is fine), `shared` (bool).
+  - Redirects are never followed (`3xx` is an error that says to use the final address): a server
+    behind an `http` to `https` redirect is addressed as `https://…`.
+  - `account.connect {url}` without credentials, from automation, only *requests* the window: the
+    browser flow is started by the Connect button (it waits for a person), so scripts get
+    `requested: "ui"`; `account.connect {url, email, password}` signs in at once.
 - **One file list**: connected, the home screen shows the account's files only (no *Local* /
   *Online* split). Each open file has a local replica (the engine's recovery folder machinery) so
   it opens fast and edits made offline are sent on reconnect; the collab protocol merges

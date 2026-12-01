@@ -355,7 +355,7 @@ pub(crate) fn background(job: u64, req: NetRequest) -> Option<Next> {
                 )
             }
         },
-        // Answered by the browser's own requests (`web.rs`), or not at all.
-        NetRequest::Upload(_) | NetRequest::Web { .. } | NetRequest::Account(_) => return None,
+        // Answered by the browser's own requests (`web.rs`), the app's sign-in (`link.rs`), or not at all.
+        NetRequest::Upload(_) | NetRequest::Web { .. } | NetRequest::Account(_) | NetRequest::AccountFiles(_) => return None,
     })
 }

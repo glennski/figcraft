@@ -53,6 +53,7 @@ use serde_json::{Value, json};
 
 pub use figcraft_collab::message::{Peer, Presence};
 
+use crate::account::{AccountInfo, AccountReq, AccountView};
 use crate::cmd::CommandSpec;
 use crate::collab::EngineRecompute;
 use crate::params::{get, num, req_string, string};
@@ -67,6 +68,7 @@ mod join;
 mod sync;
 mod types;
 
+pub(crate) use account::page_status;
 pub use account::{Signed, specs as account_specs};
 use host::unavailable;
 pub use host::{MAX_REPORT, hosting_json, with_key};
@@ -74,8 +76,8 @@ pub(crate) use host::{clean_shared, share_answer};
 pub(crate) use join::start_join;
 pub use join::{can_remove_people, specs};
 pub use types::{
-    AccountFile, AccountReply, AccountReq, Bind, DEFAULT_SERVER, Event, HostOptions, LiveLink, MAX_NAME, MAX_PEERS, MAX_SELECTION, MAX_WEB_BYTES,
-    NO_ACCOUNT, NO_HOSTING, NO_SESSION, NO_WEB, NetReply, NetRequest, ONLINE_OFF, PEOPLE, PageInfo, PublishOptions, Published, Role, SessionId,
+    AccountFile, Bind, DEFAULT_SERVER, Event, FilesReply, FilesReq, HostOptions, LiveLink, MAX_NAME, MAX_PEERS, MAX_SELECTION, MAX_WEB_BYTES,
+    NO_ACCOUNT_FILES, NO_HOSTING, NO_SESSION, NO_WEB, NetReply, NetRequest, ONLINE_OFF, PEOPLE, PageInfo, PublishOptions, Published, Role, SessionId,
     SessionInfo, Share, Shared, SharedLink, Status, TOO_LARGE_TO_JOIN, Via, WayIn, WebPage, join_target, parse_color,
 };
 
@@ -285,6 +287,9 @@ pub struct Lives {
     pub unsaved: bool,
     /// Servers that couldn't say what became of your files at the last `collab.files {refresh}`.
     pub servers: crate::online::Problems,
+    /// Who the app is signed in as on a server (`account.connect`), and why the last attempt
+    /// failed; the link holds the credentials, this holds only what may be shown.
+    pub server_account: AccountView,
     /// The team list of the server in Preferences, as it answered at the last `collab.files
     /// {refresh}` ([`crate::team`]).
     pub team: Option<crate::team::Team>,

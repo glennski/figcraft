@@ -10,7 +10,7 @@ use figcraft_collab::{Client, Limits, Outgoing, Server};
 use figcraft_doc::Document;
 use figcraft_engine::live::Status;
 
-use crate::account::{self, SIGNED_OUT};
+use crate::account_api::{self as account, SIGNED_OUT};
 use crate::driver::{Driver, Socket};
 use crate::guest::GuestConfig;
 use crate::inbox::Inbox;

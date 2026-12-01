@@ -1,81 +1,427 @@
-//! What the server's JSON API (`/api/v1`, `docs/server-accounts.md`) says about the signed-in
-//! account's files, read into the engine's types. The browser build asks over `fetch` (`web.rs`);
-//! this file is the part that doesn't need a browser: what to ask and how to read the answers.
+//! The desktop side of a server account (`docs/server-accounts.md`): sign in to a `figcraft-server`
+//! with an email and password, or in the system browser (OAuth authorization code with PKCE and a
+//! loopback redirect, client `figcraft-desktop`), keep the sign-in alive, list the account's files
+//! and sign out.
+//!
+//! Only the refresh token, the server and who it is stay on this computer ([`store`]); the access
+//! token lives in memory and is renewed when it runs out (the refresh token is replaced each time:
+//! the server rotates it). A password is sent once and forgotten. Nothing here logs or returns a
+//! token or a password.
+//!
+//! The engine's `account.*` commands reach this through [`NetLink`](crate::NetLink), which holds one
+//! [`Accounts`].
 
-use figcraft_engine::live::AccountFile;
-use serde_json::Value;
+mod address;
+mod api;
+mod loopback;
+mod pkce;
+mod store;
 
-/// What the server says when the sign-in is over (a `401`): the page goes to the sign-in again.
-pub const SIGNED_OUT: &str = "Your sign-in ended: sign in again";
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
 
-/// The address of the sign-in page that comes back to `here` (the page's path, query and
-/// fragment) once the person is signed in.
-pub fn login_url(here: &str) -> String {
-    let mut next = String::new();
-    for b in here.bytes() {
-        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
-            next.push(char::from(b));
-        } else {
-            next.push_str(&format!("%{b:02X}"));
+use figcraft_engine::account::{AccountInfo, AccountReq};
+use serde_json::{Value, json};
+
+pub use address::ServerUrl;
+use api::{Http, Reply};
+use loopback::Loopback;
+use store::{Store, Stored};
+
+/// The client id the desktop app is registered under.
+pub const CLIENT_ID: &str = "figcraft-desktop";
+
+/// What the app asks to be allowed to do.
+pub const SCOPE: &str = "files mcp";
+
+/// How long a browser sign-in waits for the person.
+const BROWSER_WAIT: Duration = Duration::from_secs(300);
+
+/// An access token is renewed this long before it runs out.
+const RENEW_BEFORE: Duration = Duration::from_secs(30);
+
+/// Opens `url` in the system browser; false when it couldn't. The app gives its own way of
+/// opening links (`Services::open_url`).
+pub type Opener = Arc<dyn Fn(&str) -> bool + Send + Sync>;
+
+/// One of the account's files, as the server lists them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RemoteFile {
+    pub id: String,
+    pub name: String,
+    pub bytes: u64,
+    /// When it last changed (seconds since 1970), if the server says.
+    pub updated: Option<u64>,
+    /// Someone other than the owner can open it through a link.
+    pub shared: bool,
+}
+
+struct Access {
+    token: String,
+    until: Instant,
+}
+
+/// A signed-in account. Never printed: it holds the tokens.
+struct Conn {
+    server: ServerUrl,
+    refresh_token: String,
+    access: Option<Access>,
+    name: String,
+    email: String,
+    files: Option<usize>,
+}
+
+/// What a sign-in or a renewal brought back.
+struct Tokens {
+    access: String,
+    refresh: Option<String>,
+    expires_in: Duration,
+    /// Name and email, when the answer carries the account.
+    account: Option<(String, String)>,
+}
+
+impl Tokens {
+    fn parse(body: &Value) -> Result<Tokens, String> {
+        let text = |v: &Value, k: &str| v.get(k).and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string);
+        let access = text(body, "access_token").ok_or("the server's answer has no access token: is that a FigCraft server?")?;
+        let secs = body.get("expires_in").and_then(Value::as_u64).unwrap_or(3600).clamp(60, 30 * 24 * 3600);
+        let account = body.get("account").map(|a| (text(a, "name").unwrap_or_default(), text(a, "email").unwrap_or_default()));
+        Ok(Tokens { access, refresh: text(body, "refresh_token"), expires_in: Duration::from_secs(secs), account })
+    }
+
+    fn access(&self) -> Access {
+        Access { token: self.access.clone(), until: Instant::now() + self.expires_in }
+    }
+}
+
+struct Shared {
+    conn: Mutex<Option<Conn>>,
+    /// Held while a renewal is on its way: the refresh token is single use, so two at once would
+    /// have the second one refused.
+    renewing: Mutex<()>,
+    /// Counts sign-in attempts; a browser sign-in whose number is no longer current has been
+    /// cancelled (by a disconnect or a newer sign-in).
+    flow: AtomicU64,
+    store: Option<Store>,
+    opener: Option<Opener>,
+    http: Http,
+    browser_wait: Duration,
+}
+
+/// The server account this app is signed in to, if any. Cheap to clone: threads share it.
+#[derive(Clone)]
+pub struct Accounts {
+    shared: Arc<Shared>,
+}
+
+fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Accounts {
+    /// Signed out, or signed in again from what `store` (a file in the settings folder) kept.
+    /// `opener` opens the browser; without one only the email and password sign-in works.
+    pub fn new(store: Option<PathBuf>, opener: Option<Opener>) -> Self {
+        Self::with_wait(store, opener, BROWSER_WAIT)
+    }
+
+    /// [`new`](Self::new) with another time to wait for the browser.
+    pub fn with_wait(store: Option<PathBuf>, opener: Option<Opener>, browser_wait: Duration) -> Self {
+        let store = store.map(Store::new);
+        let conn = store.as_ref().and_then(Store::load).and_then(|s| {
+            let server = ServerUrl::parse(&s.server).ok()?;
+            Some(Conn { server, refresh_token: s.refresh_token, access: None, name: s.name, email: s.email, files: None })
+        });
+        let shared =
+            Shared { conn: Mutex::new(conn), renewing: Mutex::new(()), flow: AtomicU64::new(0), store, opener, http: Http::new(), browser_wait };
+        Accounts { shared: Arc::new(shared) }
+    }
+
+    /// Who is signed in, as far as this computer knows (no request).
+    pub fn info(&self) -> Option<AccountInfo> {
+        let c = locked(&self.shared.conn);
+        c.as_ref().map(|c| AccountInfo {
+            server: c.server.origin().to_string(),
+            name: c.name.clone(),
+            email: c.email.clone(),
+            files: c.files,
+            plain_http: c.server.is_plain_http(),
+        })
+    }
+
+    /// Answer one request of the engine (see [`AccountReq`]). Blocks: a browser sign-in until the
+    /// person has answered.
+    pub fn handle(&self, req: AccountReq) -> Result<Option<AccountInfo>, String> {
+        match req {
+            AccountReq::Password { server, email, password } => self.sign_in_password(&server, &email, password.expose()),
+            AccountReq::Browser { server } => self.sign_in_browser(&server),
+            AccountReq::Status { refresh } => self.status(refresh),
+            AccountReq::Disconnect => Ok(self.disconnect()),
         }
     }
-    format!("/login?next={next}")
-}
 
-/// A name as a person reads it: no control characters, at most 256 characters.
-fn clean_name(s: &str) -> String {
-    s.trim().chars().filter(|c| !c.is_control()).take(256).collect()
-}
-
-/// A file as the API gives it (`{id, name, bytes, updated, shared}`).
-pub fn file(v: &Value) -> Result<AccountFile, String> {
-    let id = v.get("id").and_then(Value::as_str).filter(|id| (1..=64).contains(&id.len())).ok_or("the server listed a file without an id")?;
-    Ok(AccountFile {
-        id: id.to_string(),
-        name: clean_name(v.get("name").and_then(Value::as_str).unwrap_or_default()),
-        bytes: v.get("bytes").and_then(Value::as_u64).unwrap_or(0),
-        updated: v.get("updated").and_then(Value::as_u64).unwrap_or(0),
-    })
-}
-
-/// The answer to `GET /files`: an array of files.
-pub fn files(body: &str) -> Result<Vec<AccountFile>, String> {
-    let v: Value = serde_json::from_str(body).map_err(|_| "the server's list of files couldn't be read")?;
-    v.as_array().ok_or("the server's list of files isn't a list")?.iter().map(file).collect()
-}
-
-/// One file in an answer's body.
-pub fn one(body: &str) -> Result<AccountFile, String> {
-    file(&serde_json::from_str::<Value>(body).map_err(|_| "the server's answer couldn't be read")?)
-}
-
-/// The id a `ws-ticket` answer carries.
-pub fn ticket(body: &str) -> Result<String, String> {
-    let v: Value = serde_json::from_str(body).map_err(|_| "the server's ticket couldn't be read")?;
-    v.get("ticket")
-        .and_then(Value::as_str)
-        .filter(|t| !t.is_empty() && t.len() <= 200)
-        .map(str::to_string)
-        .ok_or_else(|| "the server made no ticket".into())
-}
-
-/// The csrf value a `me` answer carries.
-pub fn csrf(body: &str) -> Result<String, String> {
-    let v: Value = serde_json::from_str(body).map_err(|_| "the server's answer couldn't be read")?;
-    v.get("csrf")
-        .and_then(Value::as_str)
-        .filter(|t| !t.is_empty() && t.len() <= 200)
-        .map(str::to_string)
-        .ok_or_else(|| "the server gave no CSRF value".into())
-}
-
-/// What the page is told when the server answered `status` with `body` and that isn't success: the
-/// server's own words when it gave some, else the status.
-pub fn failure(status: u16, body: &str) -> String {
-    if status == 401 {
-        return SIGNED_OUT.to_string();
+    fn sign_in_password(&self, server: &str, email: &str, password: &str) -> Result<Option<AccountInfo>, String> {
+        let server = ServerUrl::parse(server)?;
+        self.shared.flow.fetch_add(1, Ordering::SeqCst);
+        let body = json!({"email": email, "password": password, "client": "FigCraft desktop"});
+        let reply = self.shared.http.post_json(&server.url("/api/v1/session"), None, &body)?;
+        if !reply.ok() {
+            return Err(match reply.status {
+                401 | 403 => format!("{} (check the email and password)", reply.problem()),
+                _ => reply.problem(),
+            });
+        }
+        self.finish_sign_in(server, Tokens::parse(&reply.body)?)
     }
-    let said =
-        serde_json::from_str::<Value>(body).ok().and_then(|v| v.get("message").and_then(Value::as_str).map(clean_name)).filter(|m| !m.is_empty());
-    said.unwrap_or_else(|| format!("the server answered {status}"))
+
+    fn sign_in_browser(&self, server: &str) -> Result<Option<AccountInfo>, String> {
+        let server = ServerUrl::parse(server)?;
+        let opener = self.shared.opener.clone().ok_or("opening the browser needs the desktop app: sign in with an email and password instead")?;
+        let mine = self.shared.flow.fetch_add(1, Ordering::SeqCst) + 1;
+        let listener = Loopback::bind()?;
+        let (verifier, state) = (pkce::verifier()?, pkce::state()?);
+        let redirect = listener.redirect_uri();
+        let url = authorize_url(&server, &redirect, &state, &pkce::challenge(&verifier));
+        if !opener(&url) {
+            return Err("couldn't open the browser".into());
+        }
+        let code = listener.wait(&state, self.shared.browser_wait, || self.shared.flow.load(Ordering::SeqCst) != mine)?;
+        let fields = [
+            ("grant_type", "authorization_code"),
+            ("code", &code),
+            ("redirect_uri", &redirect),
+            ("client_id", CLIENT_ID),
+            ("code_verifier", &verifier),
+        ];
+        let reply = self.shared.http.post_form(&server.url("/oauth/token"), &fields)?;
+        if !reply.ok() {
+            return Err(reply.problem());
+        }
+        let tokens = Tokens::parse(&reply.body)?;
+        if tokens.refresh.is_none() {
+            return Err("the server gave this app no way to stay signed in (no refresh token)".into());
+        }
+        if self.shared.flow.load(Ordering::SeqCst) != mine {
+            return Err("sign-in cancelled".into());
+        }
+        self.finish_sign_in(server, tokens)
+    }
+
+    /// Keep what a sign-in brought: it replaces an earlier one (which the server is told to end),
+    /// and what is needed to stay signed in is saved.
+    fn finish_sign_in(&self, server: ServerUrl, t: Tokens) -> Result<Option<AccountInfo>, String> {
+        let refresh_token = t.refresh.clone().ok_or("the server gave this app no way to stay signed in (no refresh token)")?;
+        let (name, email) = match t.account.clone().filter(|(_, e)| !e.is_empty()) {
+            Some(a) => a,
+            None => {
+                let reply = self.shared.http.get(&server.url("/api/v1/me"), Some(&t.access))?;
+                if !reply.ok() {
+                    return Err(reply.problem());
+                }
+                let text = |k: &str| reply.body.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
+                (text("name"), text("email"))
+            }
+        };
+        let conn = Conn { server, refresh_token, access: Some(t.access()), name, email, files: None };
+        self.save(&conn);
+        let old = locked(&self.shared.conn).replace(conn);
+        if let Some(old) = old {
+            self.revoke(old);
+        }
+        // The count is a courtesy: a failure here doesn't undo the sign-in.
+        if let Ok(files) = self.files() {
+            self.update(|c| c.files = Some(files.len()));
+        }
+        Ok(self.info())
+    }
+
+    fn status(&self, refresh: bool) -> Result<Option<AccountInfo>, String> {
+        if !refresh || locked(&self.shared.conn).is_none() {
+            return Ok(self.info());
+        }
+        let reply = self.authed(|http, server, token| http.get(&server.url("/api/v1/me"), Some(token)))?;
+        if !reply.ok() {
+            return Err(reply.problem());
+        }
+        let text = |k: &str| reply.body.get(k).and_then(Value::as_str).map(str::to_string);
+        self.update(|c| {
+            c.name = text("name").unwrap_or_else(|| c.name.clone());
+            c.email = text("email").unwrap_or_else(|| c.email.clone());
+        });
+        let files = self.files()?;
+        self.update(|c| c.files = Some(files.len()));
+        self.save_current();
+        Ok(self.info())
+    }
+
+    /// The account's files, as the server lists them. Renews the sign-in when it has run out.
+    pub fn files(&self) -> Result<Vec<RemoteFile>, String> {
+        let reply = self.authed(|http, server, token| http.get(&server.url("/api/v1/files"), Some(token)))?;
+        if !reply.ok() {
+            return Err(reply.problem());
+        }
+        let list = reply.body.as_array().ok_or("the server's list of files isn't a list")?;
+        Ok(list
+            .iter()
+            .filter_map(|f| {
+                let text = |k: &str| f.get(k).and_then(Value::as_str).map(str::to_string);
+                Some(RemoteFile {
+                    id: text("id").filter(|id| !id.is_empty())?,
+                    name: text("name").unwrap_or_default(),
+                    bytes: f.get("bytes").and_then(Value::as_u64).unwrap_or(0),
+                    updated: f.get("updated").and_then(|u| u.as_u64().or_else(|| u.as_str()?.parse().ok())),
+                    shared: f.get("shared").and_then(Value::as_bool).unwrap_or(false),
+                })
+            })
+            .collect())
+    }
+
+    /// An access token for the account's server (renewed when it ran out), with the server's
+    /// address: what opening the account's files over the live protocol needs.
+    pub fn access_token(&self) -> Result<(ServerUrl, String), String> {
+        self.access()
+    }
+
+    /// Sign out: this computer forgets the tokens at once, then the server is told (if it can't
+    /// be reached, the session ends there on its own in time). A browser sign-in still waiting is
+    /// given up.
+    pub fn disconnect(&self) -> Option<AccountInfo> {
+        self.shared.flow.fetch_add(1, Ordering::SeqCst);
+        if let Some(old) = self.forget() {
+            self.revoke(old);
+        }
+        None
+    }
+
+    /// Drop the sign-in from memory and from the settings folder; the account it was, if any.
+    fn forget(&self) -> Option<Conn> {
+        let old = locked(&self.shared.conn).take();
+        if let Some(store) = &self.shared.store {
+            store.clear();
+        }
+        old
+    }
+
+    /// Tell the server to end `conn`'s session. Best effort: nothing waits on the answer.
+    fn revoke(&self, conn: Conn) {
+        let token = match conn.access.filter(|a| a.until > Instant::now() + RENEW_BEFORE) {
+            Some(a) => Some(a.token),
+            None => self
+                .shared
+                .http
+                .post_json(&conn.server.url("/api/v1/session/refresh"), None, &json!({"refresh_token": conn.refresh_token}))
+                .ok()
+                .filter(Reply::ok)
+                .and_then(|r| Tokens::parse(&r.body).ok())
+                .map(|t| t.access),
+        };
+        if let Some(token) = token
+            && let Err(e) = self.shared.http.delete(&conn.server.url("/api/v1/session"), Some(&token))
+        {
+            log::debug!("server account: the sign-out didn't reach {}: {e}", conn.server.host());
+        }
+    }
+
+    fn update(&self, f: impl FnOnce(&mut Conn)) {
+        if let Some(c) = locked(&self.shared.conn).as_mut() {
+            f(c);
+        }
+    }
+
+    fn save_current(&self) {
+        if let Some(c) = locked(&self.shared.conn).as_ref() {
+            self.save(c);
+        }
+    }
+
+    fn save(&self, c: &Conn) {
+        let Some(store) = &self.shared.store else { return };
+        let saved =
+            Stored { server: c.server.origin().to_string(), refresh_token: c.refresh_token.clone(), name: c.name.clone(), email: c.email.clone() };
+        if let Err(e) = store.save(&saved) {
+            log::warn!("server account: couldn't save the sign-in: {e}");
+        }
+    }
+
+    /// The access token in use, renewed when it has run out or is about to.
+    fn access(&self) -> Result<(ServerUrl, String), String> {
+        if let Some(a) = self.current_access() {
+            return Ok(a);
+        }
+        let _renewing = locked(&self.shared.renewing);
+        // Another thread may have renewed it while this one waited.
+        match self.current_access() {
+            Some(a) => Ok(a),
+            None => self.renew(),
+        }
+    }
+
+    fn current_access(&self) -> Option<(ServerUrl, String)> {
+        let c = locked(&self.shared.conn);
+        let c = c.as_ref()?;
+        let a = c.access.as_ref().filter(|a| a.until > Instant::now() + RENEW_BEFORE)?;
+        Some((c.server.clone(), a.token.clone()))
+    }
+
+    /// Swap the refresh token for a new pair. The caller holds `renewing`.
+    fn renew(&self) -> Result<(ServerUrl, String), String> {
+        let (server, used) = match locked(&self.shared.conn).as_ref() {
+            Some(c) => (c.server.clone(), c.refresh_token.clone()),
+            None => return Err("not connected to a server account".into()),
+        };
+        let reply = self.shared.http.post_json(&server.url("/api/v1/session/refresh"), None, &json!({"refresh_token": used}))?;
+        if !reply.ok() {
+            if matches!(reply.status, 400 | 401 | 403) {
+                // The server doesn't honour this sign-in any more (expired, revoked, a newer one
+                // used the token): nothing here can fix it.
+                self.forget();
+                return Err("the server ended this sign-in: connect again".into());
+            }
+            return Err(reply.problem());
+        }
+        let t = Tokens::parse(&reply.body)?;
+        let token = t.access.clone();
+        let mut conn = locked(&self.shared.conn);
+        // Signed out, or in again, while the request was out: this answer is not for the account now.
+        let Some(c) = conn.as_mut().filter(|c| c.refresh_token == used) else { return Err("not connected to a server account".into()) };
+        c.access = Some(t.access());
+        if let Some(next) = t.refresh {
+            c.refresh_token = next;
+        }
+        self.save(c);
+        Ok((server, token))
+    }
+
+    /// Run `send` with the access token; when the server doesn't know it, renew and run it once more.
+    fn authed(&self, send: impl Fn(&Http, &ServerUrl, &str) -> Result<Reply, String>) -> Result<Reply, String> {
+        let (server, token) = self.access()?;
+        let reply = send(&self.shared.http, &server, &token)?;
+        if reply.status != 401 {
+            return Ok(reply);
+        }
+        let (server, token) = {
+            let _renewing = locked(&self.shared.renewing);
+            self.update(|c| c.access = None);
+            self.renew()?
+        };
+        send(&self.shared.http, &server, &token)
+    }
 }
+
+/// Where the browser goes to ask for the sign-in.
+fn authorize_url(server: &ServerUrl, redirect: &str, state: &str, challenge: &str) -> String {
+    use address::encode;
+    format!(
+        "{}?response_type=code&client_id={CLIENT_ID}&redirect_uri={}&scope={}&state={}&code_challenge={}&code_challenge_method=S256",
+        server.url("/oauth/authorize"),
+        encode(redirect),
+        encode(SCOPE),
+        encode(state),
+        encode(challenge)
+    )
+}
+
+#[cfg(test)]
+mod tests;

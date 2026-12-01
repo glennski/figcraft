@@ -4,10 +4,12 @@ use super::{
 };
 
 /// Whether a command, or a batch wrapping one, passes a file as Base64 `data`: an import, or a
-/// capture to compare with the design.
+/// capture to compare with the design. Also one that carries a password (`account.connect`):
+/// the journal keeps the session's commands, and a password must not stay in it.
 fn command_carries_import_bytes(id: &str, params: &Value) -> bool {
     match id {
         "file.import" | "image.replace" | "inspect.compare" => params::get(params, "data").is_some(),
+        "account.connect" => params::get(params, "password").is_some(),
         "command.batch" => params.get("commands").and_then(Value::as_array).is_some_and(|commands| {
             commands.iter().any(|c| {
                 c.get("command").and_then(Value::as_str).zip(c.get("params")).is_some_and(|(id, params)| command_carries_import_bytes(id, params))

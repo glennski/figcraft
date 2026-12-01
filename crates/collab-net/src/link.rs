@@ -7,11 +7,13 @@ use std::time::Duration;
 
 use figcraft_collab::code;
 use figcraft_collab::message::{Access, Admin, AdminReply, ClientMsg, LibraryReply, LibraryReq, PluginReply, PluginReq};
+use figcraft_engine::account::{AccountInfo, AccountReq};
 use figcraft_engine::live::{
-    Bind, Event, HostInfo, HostOptions, LiveLink, NO_ACCOUNT, NO_SESSION, NetReply, NetRequest, PageInfo, Presence, PublishOptions, Published,
+    Bind, Event, HostInfo, HostOptions, LiveLink, NO_ACCOUNT_FILES, NO_SESSION, NetReply, NetRequest, PageInfo, Presence, PublishOptions, Published,
     Resume, Role, SessionId, SessionInfo, Shared, WayIn, WebPage,
 };
 
+use crate::account::Accounts;
 use crate::guest::{Guest, GuestConfig, Publish, upload_file};
 use crate::host::{Host, HostConfig};
 use crate::inbox::{Inbox, Waker};
@@ -53,13 +55,29 @@ pub struct NetLink {
     libraries: Inbox,
     /// Background library requests are out.
     fetching: Arc<AtomicBool>,
+    /// The server account the app is signed in to.
+    accounts: Accounts,
 }
 
 impl NetLink {
     /// `wake` is called (from network threads) whenever something arrives for the UI.
     pub fn new(wake: Waker) -> Self {
         let libraries = Inbox::new(wake.clone());
-        Self { limits: NetLimits::default(), sessions: Sessions::new(wake), guest: |c| c, libraries, fetching: Arc::default() }
+        Self {
+            limits: NetLimits::default(),
+            sessions: Sessions::new(wake),
+            guest: |c| c,
+            libraries,
+            fetching: Arc::default(),
+            accounts: Accounts::new(None, None),
+        }
+    }
+
+    /// With the server account `accounts` (kept in the settings folder, opening the browser the way
+    /// the app does) instead of one that keeps nothing and can't open a browser.
+    pub fn with_accounts(mut self, accounts: Accounts) -> Self {
+        self.accounts = accounts;
+        self
     }
 
     /// With other transport limits.
@@ -274,8 +292,12 @@ impl LiveLink for NetLink {
         crate::fetch::web(url)
     }
 
+    fn account(&mut self, req: AccountReq) -> Result<Option<AccountInfo>, String> {
+        self.accounts.handle(req)
+    }
+
     fn background(&mut self, job: u64, req: NetRequest) -> bool {
-        let (inbox, limits) = (self.libraries.clone(), self.limits);
+        let (inbox, limits, accounts) = (self.libraries.clone(), self.limits, self.accounts.clone());
         let (failed, failure) = (inbox.clone(), req.failure());
         let spawned = std::thread::Builder::new().name("server-request".into()).spawn(move || {
             let reply = match req {
@@ -285,8 +307,9 @@ impl LiveLink for NetLink {
                 NetRequest::Hosting { server, file, owner, req } => NetReply::Hosting(hosting(&server, &file, &owner, req, &limits)),
                 NetRequest::Share { server, file, owner, revoke, create } => NetReply::Share(share(&server, &file, &owner, &revoke, create, &limits)),
                 NetRequest::Web { url } => NetReply::Web(crate::fetch::web(&url)),
+                NetRequest::Account(req) => NetReply::Account(accounts.handle(req)),
                 // Only the browser build is signed in to an account of the server that serves it.
-                NetRequest::Account(_) => NetReply::Account(Err(NO_ACCOUNT.into())),
+                NetRequest::AccountFiles(_) => NetReply::AccountFiles(Err(NO_ACCOUNT_FILES.into())),
             };
             inbox.push(Event::Net { job, reply: Box::new(reply) });
         });

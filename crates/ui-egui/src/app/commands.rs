@@ -154,6 +154,10 @@ impl FigApp {
                     self.ui.about_tab = dialogs::AboutTab::About;
                 }
                 "dialog.preferences" => self.ui.preferences = true,
+                "dialog.account" => {
+                    self.ui.preferences = true;
+                    self.ui.account.requested(r.data.get("url").and_then(Value::as_str).unwrap_or_default());
+                }
                 "dialog.missingFonts" => missing_fonts::request(self),
                 "dialog.createFromColor" => crate::sampled_color::request(self, &r.data),
                 "panel.shortcuts" => self.ui.shortcuts_panel = !self.ui.shortcuts_panel,

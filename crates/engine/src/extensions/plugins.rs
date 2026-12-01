@@ -138,6 +138,8 @@ const DENIED: &[&str] = &[
     "data.fill",
     // Network sessions, online files and their recovery copies on disk.
     "collab.",
+    // Signs the app in to a server account and out of it.
+    "account.",
     // Opens files in new windows.
     "window.",
     "view.theme",

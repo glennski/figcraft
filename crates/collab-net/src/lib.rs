@@ -15,7 +15,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 #[cfg(any(target_arch = "wasm32", test))]
-mod account;
+mod account_api;
 #[cfg(any(target_arch = "wasm32", test))]
 mod driver;
 #[cfg(any(target_arch = "wasm32", test))]
@@ -28,6 +28,8 @@ mod requests;
 mod sessions;
 pub mod throttle;
 
+#[cfg(not(target_arch = "wasm32"))]
+pub mod account;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod cert;
 #[cfg(not(target_arch = "wasm32"))]

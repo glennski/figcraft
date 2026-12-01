@@ -9,7 +9,7 @@ use figcraft_collab::message::ServerMsg;
 use figcraft_doc::Document;
 use serde_json::json;
 
-use crate::live::{AccountFile, AccountReply, AccountReq, Event, NetReply, NetRequest, Role};
+use crate::live::{AccountFile, Event, FilesReply, FilesReq, NetReply, NetRequest, Role};
 use crate::live_tests::{Script, info, push, relay, serve, session};
 use crate::{EngineError, Session};
 
@@ -30,24 +30,27 @@ fn signed_in() -> (Session, Arc<Mutex<Script>>) {
 
 /// Answer the requests the link holds with what `server` says to each, and let the session take
 /// the answers; how many there were.
-fn answer(s: &mut Session, script: &Arc<Mutex<Script>>, server: impl Fn(&AccountReq) -> Result<AccountReply, String>) -> usize {
+fn answer(s: &mut Session, script: &Arc<Mutex<Script>>, server: impl Fn(&FilesReq) -> Result<FilesReply, String>) -> usize {
     let out = std::mem::take(&mut script.lock().unwrap().net);
     for (job, req) in &out {
-        let NetRequest::Account(req) = req else { panic!("not about the account: {req:?}") };
-        push(script, vec![Event::Net { job: *job, reply: Box::new(NetReply::Account(server(req))) }]);
+        let NetRequest::AccountFiles(req) = req else { panic!("not about the account: {req:?}") };
+        push(script, vec![Event::Net { job: *job, reply: Box::new(NetReply::AccountFiles(server(req))) }]);
     }
     s.live_poll();
     out.len()
 }
 
-fn listed(_: &AccountReq) -> Result<AccountReply, String> {
-    Ok(AccountReply::Files(vec![file("f1", "Mood board"), file("f2", "Icons")]))
+fn listed(_: &FilesReq) -> Result<FilesReply, String> {
+    Ok(FilesReply::Files(vec![file("f1", "Mood board"), file("f2", "Icons")]))
 }
 
 #[test]
 fn without_an_account_there_are_no_files_to_ask_about() {
     let (mut s, _) = session();
-    assert_eq!(s.execute("account.status", &json!({})).unwrap(), json!({"signedIn": false}));
+    // `account.status` is the app's server account (desktop) and the page's account (browser) in one
+    // command: signed in to neither, it says so and has nothing else to say.
+    let nobody = json!({"signedIn": false, "connected": false, "connecting": false, "plainHttp": false, "server": null, "name": null, "email": null, "files": null, "problem": null});
+    assert_eq!(s.execute("account.status", &json!({})).unwrap(), nobody);
     for (cmd, p) in [
         ("account.files.list", json!({})),
         ("account.files.create", json!({})),
@@ -65,7 +68,7 @@ fn the_list_is_asked_for_in_the_background_and_kept() {
     let (mut s, script) = signed_in();
     assert_eq!(s.start_background("account.files.list", json!({})).unwrap(), None, "the request is out, nothing waits");
     assert!(s.waiting_for("account.files.list"));
-    assert_eq!(answer(&mut s, &script, |r| if *r == AccountReq::List { listed(r) } else { Err("unexpected".into()) }), 1);
+    assert_eq!(answer(&mut s, &script, |r| if *r == FilesReq::List { listed(r) } else { Err("unexpected".into()) }), 1);
     let (cmd, result) = s.take_background_done().unwrap();
     assert_eq!(cmd, "account.files.list");
     let r = result.unwrap();
@@ -84,9 +87,9 @@ fn the_list_is_asked_for_in_the_background_and_kept() {
 fn a_new_file_is_made_on_the_server_and_opened_as_a_session_of_the_account() {
     let (mut s, script) = signed_in();
     assert_eq!(s.start_background("account.files.create", json!({"name": "  Fresh\n"})).unwrap(), None);
-    let asked = |req: &AccountReq| {
-        assert_eq!(*req, AccountReq::Create { name: "Fresh".into() });
-        Ok(AccountReply::File(file("f9", "Fresh")))
+    let asked = |req: &FilesReq| {
+        assert_eq!(*req, FilesReq::Create { name: "Fresh".into() });
+        Ok(FilesReply::File(file("f9", "Fresh")))
     };
     assert_eq!(answer(&mut s, &script, asked), 1);
     let (_, result) = s.take_background_done().unwrap();
@@ -105,7 +108,7 @@ fn a_new_file_is_made_on_the_server_and_opened_as_a_session_of_the_account() {
     assert!(s.live_summary()["link"].is_null() && s.live_summary()["url"].is_null());
     // Without opening: just the file.
     assert_eq!(s.start_background("account.files.create", json!({"name": "Other", "open": false})).unwrap(), None);
-    answer(&mut s, &script, |_| Ok(AccountReply::File(file("fa", "Other"))));
+    answer(&mut s, &script, |_| Ok(FilesReply::File(file("fa", "Other"))));
     assert_eq!(s.take_background_done().unwrap().1.unwrap()["opened"], json!(null));
     assert_eq!(script.lock().unwrap().joined.len(), 1);
 }
@@ -121,7 +124,7 @@ fn only_the_ids_of_files_are_taken() {
     assert!(script.lock().unwrap().joined.is_empty());
     // A server that answers with something else than a file is not believed.
     assert_eq!(s.start_background("account.files.create", json!({})).unwrap(), None);
-    answer(&mut s, &script, |_| Ok(AccountReply::File(file("a/../b", "Odd"))));
+    answer(&mut s, &script, |_| Ok(FilesReply::File(file("a/../b", "Odd"))));
     assert!(s.take_background_done().unwrap().1.is_err());
     assert!(script.lock().unwrap().joined.is_empty());
 }
@@ -134,8 +137,8 @@ fn renaming_and_deleting_follow_on_the_server_and_in_the_list() {
     s.take_background_done();
     assert_eq!(s.start_background("account.files.rename", json!({"id": "f1", "name": " Moodboard "})).unwrap(), None);
     answer(&mut s, &script, |req| {
-        assert_eq!(*req, AccountReq::Rename { id: "f1".into(), name: "Moodboard".into() });
-        Ok(AccountReply::File(file("f1", "Moodboard")))
+        assert_eq!(*req, FilesReq::Rename { id: "f1".into(), name: "Moodboard".into() });
+        Ok(FilesReply::File(file("f1", "Moodboard")))
     });
     assert_eq!(s.take_background_done().unwrap().1.unwrap()["name"], "Moodboard");
     assert_eq!(s.account().unwrap().files.as_ref().unwrap()[0].name, "Moodboard");
@@ -145,8 +148,8 @@ fn renaming_and_deleting_follow_on_the_server_and_in_the_list() {
     assert!(s.live.get(opened).is_some());
     assert_eq!(s.start_background("account.files.delete", json!({"id": "f2"})).unwrap(), None);
     answer(&mut s, &script, |req| {
-        assert_eq!(*req, AccountReq::Remove { id: "f2".into() });
-        Ok(AccountReply::Done)
+        assert_eq!(*req, FilesReq::Remove { id: "f2".into() });
+        Ok(FilesReply::Done)
     });
     assert_eq!(s.take_background_done().unwrap().1.unwrap()["removed"], true);
     assert!(s.live.get(opened).is_none() && script.lock().unwrap().ended.contains(&opened));

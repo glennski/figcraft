@@ -4,7 +4,7 @@
 //! you edit.
 //!
 //! The page tells the session which account it is signed in to ([`Session::sign_in_account`]); the
-//! server's JSON API is asked through the link ([`NetRequest::Account`]), like any request to a
+//! server's JSON API is asked through the link ([`NetRequest::AccountFiles`]), like any request to a
 //! server, so `account.files.*` run in the background for the UI and are waited for elsewhere. A
 //! file opens as a join of `figcraft://join?server=…&file=…&account=1`: the link signs itself in
 //! with a ticket the page asks the server for at each connection. Such a session is saved on the
@@ -14,7 +14,7 @@
 use std::sync::Arc;
 
 use super::join::start_join;
-use super::types::{AccountFile, AccountReply, AccountReq, NetReply, NetRequest, SessionId, Status};
+use super::types::{AccountFile, FilesReply, FilesReq, NetReply, NetRequest, SessionId, Status};
 use super::{CommandSpec, EngineError, Result, Session, Value, bad, busy, json, req_string, spec, string};
 use crate::online::server_host;
 
@@ -82,15 +82,15 @@ impl Session {
     }
 
     /// Ask the server `req` about the account's files for command `cmd`.
-    fn account_ask(&mut self, req: AccountReq) -> Result<AccountReply> {
-        match self.net(NetRequest::Account(req))?.0 {
-            NetReply::Account(Ok(reply)) => {
+    fn account_ask(&mut self, req: FilesReq) -> Result<FilesReply> {
+        match self.net(NetRequest::AccountFiles(req))?.0 {
+            NetReply::AccountFiles(Ok(reply)) => {
                 if let Some(a) = self.live.account.as_mut() {
                     a.problem = None;
                 }
                 Ok(reply)
             }
-            NetReply::Account(Err(why)) => {
+            NetReply::AccountFiles(Err(why)) => {
                 if let Some(a) = self.live.account.as_mut() {
                     a.problem = Some(why.clone());
                 }
@@ -146,20 +146,18 @@ impl Session {
     }
 }
 
-fn status(s: &mut Session, _: &Value) -> Result<Value> {
-    Ok(match s.account() {
-        None => json!({"signedIn": false}),
-        Some(_) => {
-            let mut v = s.account_json();
-            if let Some(o) = v.as_object_mut() {
-                o.insert("signedIn".into(), json!(true));
-                // The listing is `account.files.list`'s; here only how many.
-                let n = o.get("files").and_then(Value::as_array).map(Vec::len);
-                o.insert("files".into(), json!(n));
-            }
-            v
-        }
-    })
+/// `account.status` when the page is signed in to an account (`None`: it isn't).
+pub(crate) fn page_status(s: &Session) -> Option<Value> {
+    s.account()?;
+    let mut v = s.account_json();
+    if let Some(o) = v.as_object_mut() {
+        o.insert("signedIn".into(), json!(true));
+        o.insert("connected".into(), json!(true));
+        // The listing is `account.files.list`'s; here only how many.
+        let n = o.get("files").and_then(Value::as_array).map(Vec::len);
+        o.insert("files".into(), json!(n));
+    }
+    Some(v)
 }
 
 fn list(s: &mut Session, p: &Value) -> Result<Value> {
@@ -172,7 +170,7 @@ fn list(s: &mut Session, p: &Value) -> Result<Value> {
     if !refresh {
         return Ok(s.account_json());
     }
-    if let AccountReply::Files(files) = s.account_ask(AccountReq::List)? {
+    if let FilesReply::Files(files) = s.account_ask(FilesReq::List)? {
         let files = files.into_iter().filter(|f| valid_id(&f.id)).map(|f| AccountFile { name: clean_name(&f.name), ..f }).collect();
         if let Some(a) = s.live.account.as_mut() {
             a.files = Some(files);
@@ -219,7 +217,7 @@ fn create(s: &mut Session, p: &Value) -> Result<Value> {
         Some(v) => v.as_bool().ok_or_else(|| bad(CMD, "`open` must be true or false"))?,
     };
     let name = string(p, "name").map(|n| clean_name(&n)).filter(|n| !n.is_empty()).unwrap_or_else(|| "Untitled".to_string());
-    let AccountReply::File(file) = s.account_ask(AccountReq::Create { name })? else {
+    let FilesReply::File(file) = s.account_ask(FilesReq::Create { name })? else {
         return Err(EngineError::Other("the server answered something else".into()));
     };
     let file = AccountFile { name: clean_name(&file.name), ..file };
@@ -240,7 +238,7 @@ fn rename(s: &mut Session, p: &Value) -> Result<Value> {
     if !valid_id(&id) || name.is_empty() {
         return Err(bad(CMD, "give the file's `id` and its new `name`"));
     }
-    let AccountReply::File(file) = s.account_ask(AccountReq::Rename { id: id.clone(), name })? else {
+    let FilesReply::File(file) = s.account_ask(FilesReq::Rename { id: id.clone(), name })? else {
         return Err(EngineError::Other("the server answered something else".into()));
     };
     if let Some(a) = s.live.account.as_mut()
@@ -259,7 +257,7 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
     if !valid_id(&id) {
         return Err(bad(CMD, "`id` must be the id of one of your files (`account.files.list`)"));
     }
-    s.account_ask(AccountReq::Remove { id: id.clone() })?;
+    s.account_ask(FilesReq::Remove { id: id.clone() })?;
     // The sessions open on it end here (their copies stay open), before the server's goodbye
     // reads as a failure.
     let open: Vec<SessionId> = s.live.iter().filter(|l| l.account.as_deref() == Some(id.as_str())).map(|l| l.id).collect();
@@ -277,13 +275,6 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
 /// The account commands (`account.*`).
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        spec!(
-            "account.status",
-            "Account status",
-            "{} → {signedIn (false: this page isn't signed in to a server account, the rest is missing), server (its WebSocket address), host, name, email, files (how many were listed, or null: not asked yet), problem (why the server couldn't be asked last time, or null)}: the account the browser build is signed in to when a figcraft-server with accounts serves it",
-            false,
-            status
-        ),
         spec!(
             "account.files.list",
             "Your account's files",
