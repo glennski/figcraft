@@ -63,8 +63,8 @@
     <keyword xml:lang="ru">вайрфрейм</keyword>
   </keywords>
   <branding>
-    <color type="primary" scheme_preference="light">#9fd3ff</color>
-    <color type="primary" scheme_preference="dark">#0b5fa5</color>
+    <color type="primary" scheme_preference="light">#d1d5db</color>
+    <color type="primary" scheme_preference="dark">#1f2937</color>
   </branding>
   <requires>
     <display_length compare="ge">760</display_length>

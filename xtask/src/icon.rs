@@ -1,4 +1,4 @@
-//! The app icon: rasterises the master `assets/app-icon/figcraft.svg` (the chameleon, see
+//! The app icon: rasterises the master `assets/app-icon/figcraft.svg` (the pixel-art blackletter R, see
 //! `assets/app-icon/README.md`) with the `resvg` CLI (`cargo install resvg`). Writes
 //! figcraft-<size>.png (macOS grid), the hicolor theme and figcraft.ico. The outputs are
 //! committed, so building and packaging never need `resvg`.
@@ -6,9 +6,9 @@
 use std::path::Path;
 use std::process::Command;
 
-const VIEW_BOX: &str = r#"viewBox="0 0 512 512""#;
-/// macOS: the 512-unit tile padded onto Apple's 824/1024 icon grid (transparent margin).
-const MAC_VIEW_BOX: &str = r#"viewBox="-62 -62 636 636""#;
+const VIEW_BOX: &str = r#"viewBox="0 0 256 256""#;
+/// macOS: the 256-unit tile padded onto Apple's 824/1024 icon grid (transparent margin: 256 * 1024 / 824 = 318.14 units wide).
+const MAC_VIEW_BOX: &str = r#"viewBox="-31.07 -31.07 318.14 318.14""#;
 
 fn render(svg: &Path, size: u32, out: &Path) -> bool {
     let s = size.to_string();
@@ -70,12 +70,12 @@ pub fn generate(root: &Path) -> bool {
     let ico_path = dir.join("figcraft.ico");
     let _ = std::fs::remove_file(&ico_path);
     ok &= std::fs::write(&ico_path, ico).is_ok();
-    // The lighter trace keeps the scalable theme icon cheap to render.
+    // The master is a few hundred bytes of paths, so it is the scalable theme icon as it is.
     let sd = dir.join("hicolor/scalable/apps");
     let _ = std::fs::create_dir_all(&sd);
     let target = sd.join("ai.storyteller.figcraft.svg");
     let _ = std::fs::remove_file(&target);
-    ok &= std::fs::copy(dir.join("figcraft-small.svg"), &target).is_ok();
+    ok &= std::fs::copy(dir.join("figcraft.svg"), &target).is_ok();
     eprintln!("icon: wrote {}", dir.display());
     ok
 }

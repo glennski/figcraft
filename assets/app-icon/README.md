@@ -1,61 +1,69 @@
-# FigCraft app icon
+# Reissbrett app icon
 
-A **chameleon**: an engraving portrait in profile with a curled tail, in the Crafting Apps'
-owl-template framing (full-bleed field, head and body filling the tile, body running off the edges).
+A pixel-art **blackletter "R"** in near-white on a near-black rounded tile, drawn by the project
+owner. The wordmark that spells the whole name is in
+[`docs/reissbrett_brand/`](../../docs/reissbrett_brand/README.md). (The files and ids still say
+`figcraft`; the product rename is a separate change.)
 
 ## Palette
 
-Exactly three colours:
+Tailwind's gray scale, nothing else:
 
 | Colour | Hex | Used for |
 |---|---|---|
-| Ink | `#0b0b0c` | line work and contours |
-| Paper | `#efe9dc` | the figure |
-| FigCraft green (app colour) | `#02da96` | the full-bleed field |
+| gray-900 | `#111827` | the centre of the field (radial gradient) |
+| gray-950 | `#030712` | the edge of the field |
+| gray-50 | `#f9fafb` | the "R" |
 
 ## Geometry
 
-A 512-unit tile (`viewBox="0 0 512 512"`), rounded square with `rx=112`, no border. The macOS
-renders pad it onto Apple's 824/1024 icon grid; Windows and Linux use the tile edge to edge, with
-its rounded corners, like the other Crafting Apps.
+A 256-unit tile (`viewBox="0 0 256 256"`), rounded square with `rx=56` (22 %, no border). The glyph
+is a 26 x 25 grid of steps of about 7.17 units (a 36th of the tile, not a whole number of pixels at
+the usual icon sizes), so its edges are anti-aliased at every size and the 16 px render reads as a
+light letter-shaped mass rather than a crisp R. The macOS renders pad the tile onto Apple's
+824/1024 icon grid; Windows and Linux use the tile edge to edge, with its rounded corners, like the
+other Crafting Apps.
 
 ## Provenance
 
-The owner's original engraving-style drawing (1500 px, keyed to the palette), supplied for
-FigCraft and vectorised. The source
-image is not kept in this repo. License: see `LICENSE.txt`.
+The owner's original vector drawing (`logo_appicon.svg`, drawn in an illustration tool; one path and
+one gradient, no text, no embedded images). One edit from the supplied file: the field rectangle
+covers the whole tile (it was 0.2 units short on the left and bottom, which left a transparent
+sliver along those edges). License: see `LICENSE.txt`.
 
 ## Files
 
-- `figcraft.svg`: canonical master (traced at 1500 px, the source's size).
-- `figcraft-small.svg`: lighter trace (traced at 1024 px); also the hicolor scalable icon.
-- `figcraft-<size>.png` (16–1024): renders on the macOS grid; `packaging/macos/package.sh` builds
+- `figcraft.svg`: canonical master. It is also the hicolor scalable icon.
+- `figcraft-<size>.png` (16-1024): renders on the macOS grid; `packaging/macos/package.sh` builds
   the `.icns` from them.
-- `figcraft.ico`: Windows icon, 16–256 px, embedded in the `.exe` by `apps/figcraft/build.rs`.
-- `hicolor/<size>/apps/ai.storyteller.figcraft.png` (16–512) and `hicolor/scalable/...svg`:
+- `figcraft.ico`: Windows icon, 16-256 px, embedded in the `.exe` by `apps/figcraft/build.rs`.
+- `hicolor/<size>/apps/ai.storyteller.figcraft.png` (16-512) and `hicolor/scalable/...svg`:
   Linux icon theme; the 256 px one is also the runtime window icon off macOS.
 
 ## Regenerate
 
-Replace `figcraft.svg` (and `figcraft-small.svg`), then run `cargo xtask icon`. It needs `resvg`
-(`cargo install resvg`).
+Replace `figcraft.svg`, then run `cargo xtask icon` (it needs `resvg`: `cargo install resvg`),
+then `python3 packaging/nightly-icons.py` for the Nightly icons below, then
+`python3 packaging/nightly-icon-tests.py`.
 
 ## Nightly icons
 
-The Nightly build ships the same chameleon on a deeper field (`#019668`), so the two icons are
-told apart at 16 px without a badge, crescent or letter. Nothing is upscaled: `figcraft-1024.png`
-is the only input, each frame is an area average of it, and only the field's contribution to each
-pixel moves (ink, paper, shading and alpha are untouched).
+The Nightly build ships the same "R" in cyan on a teal field (Tailwind cyan-300 on cyan-900 shading
+to cyan-950), so the two icons are told apart at 16 px without a badge, crescent or letter: the
+stable icon is a near-black tile with a white letter, the Nightly a visibly teal tile with a cyan
+letter. Nothing is upscaled: `figcraft-1024.png` is the only input, each frame is an area average of
+it, and every pixel is moved from the stable colours to the Nightly ones along its lightness
+(shading and alpha are kept).
 
 - `figcraft-nightly.png`: the 512 px frame the Linux packages use.
-- `figcraft-nightly-<size>.png` (16–1024): the frames; `packaging/macos/nightly.sh` copies the
+- `figcraft-nightly-<size>.png` (16-1024): the frames; `packaging/macos/nightly.sh` copies the
   committed `figcraft-nightly.icns` into the bundle instead of building one on the runner.
-- `figcraft-nightly.ico`: 32bpp DIB frames for 16–128 px and a PNG frame for 256; embedded in the
+- `figcraft-nightly.ico`: 32bpp DIB frames for 16-128 px and a PNG frame for 256; embedded in the
   Nightly `.exe` by `apps/figcraft/build.rs`.
-- `figcraft-nightly.icns`: PNG slots for 16–1024, including the @2x ones.
+- `figcraft-nightly.icns`: PNG slots for 16-1024, including the @2x ones.
 - `nightly-provenance.json`: the input and output hashes, the palette, the method and the
   generator's own hash.
 
-Regenerate with `python3 packaging/nightly-icons.py` (no image tool needed); `--check` reports
-whether the committed files still match. `packaging/nightly-icon-tests.py` checks both containers,
-the PNG CRCs and the provenance record.
+`python3 packaging/nightly-icons.py --check` reports whether the committed files still match.
+`packaging/nightly-icon-tests.py` checks both containers, the PNG CRCs, the provenance record and
+that the two icons differ at 16 px.
