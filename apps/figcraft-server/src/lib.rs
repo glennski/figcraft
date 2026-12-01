@@ -19,7 +19,7 @@ pub mod disk;
 pub mod store;
 pub mod web;
 
-use std::net::{SocketAddr, TcpListener};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener};
 use std::sync::Arc;
 
 use figcraft_collab_net::hub::Hosting;
@@ -28,6 +28,8 @@ use crate::accounts::Accounts;
 use crate::config::Config;
 use crate::store::Store;
 use crate::web::WebService;
+use crate::web::mcp::{AccountFiles, NoFiles};
+use crate::web::oauth::Origin;
 
 /// A running server. Dropping it stops it: open files are saved, everyone is told the server is
 /// restarting (their apps reconnect once it is back).
@@ -76,8 +78,24 @@ fn announce_setup(accounts: &Accounts, cfg: &Config, listen: SocketAddr) -> Resu
     Ok(())
 }
 
+/// How this machine reaches the server that listens on `addr` (an agent's session joins files
+/// through it): the address itself, or this machine's own for "every interface".
+fn loopback(addr: SocketAddr) -> SocketAddr {
+    let ip = match addr.ip() {
+        IpAddr::V4(v4) if v4.is_unspecified() => IpAddr::V4(Ipv4Addr::LOCALHOST),
+        IpAddr::V6(v6) if v6.is_unspecified() => IpAddr::V6(Ipv6Addr::LOCALHOST),
+        ip => ip,
+    };
+    SocketAddr::new(ip, addr.port())
+}
+
 /// Start serving `cfg.data` on `cfg.listen`. Files that can't be read are skipped and logged.
 pub fn start(cfg: &Config) -> Result<Running, String> {
+    start_with(cfg, Arc::new(NoFiles))
+}
+
+/// [`start`] with `agent_files` as the account files MCP agents list, create and open.
+pub fn start_with(cfg: &Config, agent_files: Arc<dyn AccountFiles>) -> Result<Running, String> {
     cfg.check()?;
     let store = Store::open(&cfg.data, cfg.store())?;
     for p in store.problems() {
@@ -95,7 +113,9 @@ pub fn start(cfg: &Config) -> Result<Running, String> {
     let hosting = if cfg.accounts_enabled() {
         let accounts = Arc::new(Accounts::open(&cfg.data)?);
         announce_setup(&accounts, cfg, addr)?;
-        let web = WebService::new(accounts, cfg.web_dir.clone(), public.secure);
+        let scheme = if public.secure { "https" } else { "http" };
+        let origin = Origin::new(cfg.public()?.map(|e| format!("{scheme}://{}", e.host)), format!("{scheme}://{}", public.host), addr);
+        let web = WebService::new(accounts, cfg.web_dir.clone(), public.secure).with_agents(origin, agent_files, loopback(addr));
         Hosting::serve_with_http(listener, store, cfg.net(), Arc::new(web))
     } else {
         Hosting::serve(listener, store, cfg.net())
@@ -144,6 +164,10 @@ mod library_assets_tests;
 mod library_detach_tests;
 #[cfg(test)]
 mod library_tests;
+#[cfg(test)]
+mod mcp_tests;
+#[cfg(test)]
+mod oauth_tests;
 #[cfg(test)]
 mod owned_tests;
 #[cfg(test)]

@@ -166,6 +166,13 @@ form.inline{display:inline}\
 
 /// The one layout. `body` is HTML the caller has escaped; `title` is plain text.
 pub fn page(status: u16, title: &str, body: &str) -> HttpResponse {
+    page_to(status, title, body, "'self'")
+}
+
+/// [`page`] whose forms may also send their answer on to `form_action` (a CSP source list): a
+/// browser checks where a form's redirect leads against it, so a consent page that ends in a
+/// redirect to the client names the client's origin.
+pub fn page_to(status: u16, title: &str, body: &str, form_action: &str) -> HttpResponse {
     let title = escape(title);
     let html = format!(
         "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
@@ -175,7 +182,7 @@ pub fn page(status: u16, title: &str, body: &str) -> HttpResponse {
     let style = base64::engine::general_purpose::STANDARD.encode(Sha256::digest(CSS.as_bytes()));
     HttpResponse::new(status, "text/html; charset=utf-8", html).with("Cache-Control", "no-store").with(
         "Content-Security-Policy",
-        &format!("default-src 'none'; style-src 'sha256-{style}'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"),
+        &format!("default-src 'none'; style-src 'sha256-{style}'; form-action {form_action}; base-uri 'none'; frame-ancestors 'none'"),
     )
 }
 

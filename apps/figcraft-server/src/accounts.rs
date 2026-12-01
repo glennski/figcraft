@@ -106,8 +106,53 @@ struct Cred {
     expires: u64,
     /// An access and refresh token made together share one.
     family: String,
-    /// What asked for it (the client's own name), for the operator's eyes.
+    /// What asked for it: an OAuth client's id, or a first-party client's own name.
     client: String,
+    /// What the credential may do, space-separated (`files mcp`). Empty (a credential from before
+    /// scopes, or a first-party one) is everything.
+    #[serde(default)]
+    scope: String,
+}
+
+/// Every scope there is: `files` (list, open and edit the account's files) and `mcp` (use the
+/// server's MCP tools).
+pub const SCOPES: &[&str] = &["files", "mcp"];
+
+/// The scopes in `text` (space-separated), when every one of them exists; `None` otherwise.
+pub fn parse_scope(text: &str) -> Option<Vec<&'static str>> {
+    let mut out = Vec::new();
+    for word in text.split_whitespace() {
+        let known = SCOPES.iter().find(|s| **s == word)?;
+        if !out.contains(known) {
+            out.push(*known);
+        }
+    }
+    Some(out)
+}
+
+/// An access token's owner and what it may do.
+#[derive(Clone, Debug)]
+pub struct Granted {
+    pub account: Account,
+    /// The scopes, in the order [`SCOPES`] has them.
+    pub scope: Vec<&'static str>,
+    /// What it was issued to (an OAuth client's id).
+    pub client: String,
+}
+
+impl Granted {
+    pub fn allows(&self, scope: &str) -> bool {
+        self.scope.contains(&scope)
+    }
+}
+
+/// What a person has granted a client, for the connections page.
+#[derive(Clone, Debug)]
+pub struct Grant {
+    pub client: String,
+    pub scope: Vec<&'static str>,
+    /// Seconds since 1970.
+    pub created: u64,
 }
 
 /// An access and refresh token, made together.
@@ -117,6 +162,8 @@ pub struct Pair {
     pub refresh: String,
     /// The access token's life, in seconds.
     pub expires_in: u64,
+    /// What ties the two (and whatever a later refresh makes of them) together.
+    pub family: String,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -262,6 +309,11 @@ impl Accounts {
         }
     }
 
+    /// The data directory this keeps its files in.
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
     pub fn is_empty(&self) -> bool {
         self.guard().accounts.is_empty()
     }
@@ -403,7 +455,9 @@ impl Accounts {
         found
     }
 
-    fn mint(&self, g: &mut Inner, account: &Account, kind: Kind, family: &str, client: &str, now: u64) -> Result<String, String> {
+    /// A credential of `kind`; `who` is its family, client and scope.
+    fn mint(&self, g: &mut Inner, account: &Account, kind: Kind, who: (&str, &str, &str), now: u64) -> Result<String, String> {
+        let (family, client, scope) = who;
         let token = format!("{}{}", kind.prefix(), b64(&random_bytes::<32>()?));
         g.creds.retain(|c| c.expires > now);
         g.creds.push(Cred {
@@ -415,6 +469,7 @@ impl Accounts {
             expires: now + kind.life(),
             family: family.to_string(),
             client: client.chars().filter(|c| !c.is_control()).take(100).collect(),
+            scope: scope.to_string(),
         });
         let mine: Vec<usize> = g.creds.iter().enumerate().filter(|(_, c)| c.account == account.id).map(|(i, _)| i).collect();
         if mine.len() > MAX_PER_ACCOUNT
@@ -428,7 +483,7 @@ impl Accounts {
     /// A browser session for `account`: its token (the cookie's value).
     pub fn create_session(&self, account: &Account, now: u64) -> Result<String, String> {
         let mut g = self.guard();
-        let token = self.mint(&mut g, account, Kind::Web, "", "", now)?;
+        let token = self.mint(&mut g, account, Kind::Web, ("", "", ""), now)?;
         self.save_creds(&g);
         Ok(token)
     }
@@ -462,38 +517,123 @@ impl Accounts {
 
     /// An access token and a refresh token for `account`; `client` names what asked.
     pub fn issue(&self, account: &Account, client: &str, now: u64) -> Result<Pair, String> {
+        self.issue_scoped(account, client, "", now)
+    }
+
+    /// [`Accounts::issue`] limited to `scope` (space-separated; empty is everything).
+    pub fn issue_scoped(&self, account: &Account, client: &str, scope: &str, now: u64) -> Result<Pair, String> {
         let mut g = self.guard();
         let family = random_id()?;
-        let access = self.mint(&mut g, account, Kind::Access, &family, client, now)?;
-        let refresh = self.mint(&mut g, account, Kind::Refresh, &family, client, now)?;
+        let access = self.mint(&mut g, account, Kind::Access, (&family, client, scope), now)?;
+        let refresh = self.mint(&mut g, account, Kind::Refresh, (&family, client, scope), now)?;
         self.save_creds(&g);
-        Ok(Pair { access, refresh, expires_in: Kind::Access.life() })
+        Ok(Pair { access, refresh, expires_in: Kind::Access.life(), family })
     }
 
     /// Trade a refresh token for a new pair; the old one (and its access token) stop working.
     pub fn refresh(&self, token: &str, now: u64) -> Result<Option<Pair>, String> {
+        self.refresh_for(token, None, now)
+    }
+
+    /// [`Accounts::refresh`] for the OAuth client `client`: a refresh token made for another
+    /// client trades for nothing (and stays good for its own).
+    pub fn refresh_for(&self, token: &str, client: Option<&str>, now: u64) -> Result<Option<Pair>, String> {
         let mut g = self.guard();
         let Some(rec) = Self::position(&g, token, Kind::Refresh, now).and_then(|i| g.creds.get(i).cloned()) else { return Ok(None) };
+        if client.is_some_and(|c| c != rec.client) {
+            return Ok(None);
+        }
         let Some(account) = Self::owner(&g, &rec) else { return Ok(None) };
         g.creds.retain(|c| c.family != rec.family);
         let family = random_id()?;
-        let access = self.mint(&mut g, &account, Kind::Access, &family, &rec.client, now)?;
-        let refresh = self.mint(&mut g, &account, Kind::Refresh, &family, &rec.client, now)?;
+        let who = (family.as_str(), rec.client.as_str(), rec.scope.as_str());
+        let access = self.mint(&mut g, &account, Kind::Access, who, now)?;
+        let refresh = self.mint(&mut g, &account, Kind::Refresh, who, now)?;
         self.save_creds(&g);
-        Ok(Some(Pair { access, refresh, expires_in: Kind::Access.life() }))
+        Ok(Some(Pair { access, refresh, expires_in: Kind::Access.life(), family }))
     }
 
-    /// The account an access token belongs to.
+    /// The scopes of the live refresh token `token`.
+    pub fn refresh_scope(&self, token: &str, now: u64) -> Option<Vec<&'static str>> {
+        let g = self.guard();
+        let rec = g.creds.get(Self::position(&g, token, Kind::Refresh, now)?)?;
+        Some(Self::scopes_of(rec))
+    }
+
+    fn scopes_of(rec: &Cred) -> Vec<&'static str> {
+        if rec.scope.is_empty() { SCOPES.to_vec() } else { parse_scope(&rec.scope).unwrap_or_default() }
+    }
+
+    /// End every credential of `family` (a code used twice ends what it made).
+    pub fn revoke_family(&self, family: &str) {
+        if family.is_empty() {
+            return;
+        }
+        let mut g = self.guard();
+        let before = g.creds.len();
+        g.creds.retain(|c| c.family != family);
+        if g.creds.len() != before {
+            self.save_creds(&g);
+        }
+    }
+
+    /// What `account_id` has granted: one entry per client.
+    pub fn grants(&self, account_id: &str, now: u64) -> Vec<Grant> {
+        let g = self.guard();
+        let mut out: Vec<Grant> = Vec::new();
+        for c in g.creds.iter().filter(|c| c.account == account_id && c.kind == Kind::Refresh && c.expires > now && !c.client.is_empty()) {
+            let scope = Self::scopes_of(c);
+            match out.iter_mut().find(|o| o.client == c.client) {
+                Some(o) => {
+                    o.created = o.created.min(c.created);
+                    for s in scope {
+                        if !o.scope.contains(&s) {
+                            o.scope.push(s);
+                        }
+                    }
+                }
+                None => out.push(Grant { client: c.client.clone(), scope, created: c.created }),
+            }
+        }
+        out.sort_by(|a, b| a.created.cmp(&b.created).then_with(|| a.client.cmp(&b.client)));
+        out
+    }
+
+    /// Whether any live credential was issued to `client` (by id).
+    pub fn client_in_use(&self, client: &str, now: u64) -> bool {
+        self.guard().creds.iter().any(|c| c.client == client && c.expires > now)
+    }
+
+    /// End every access and refresh token `account_id` gave `client`; how many went.
+    pub fn revoke_client(&self, account_id: &str, client: &str) -> usize {
+        let mut g = self.guard();
+        let before = g.creds.len();
+        g.creds.retain(|c| !(c.account == account_id && c.client == client && matches!(c.kind, Kind::Access | Kind::Refresh)));
+        let gone = before - g.creds.len();
+        if gone > 0 {
+            self.save_creds(&g);
+        }
+        gone
+    }
+
+    /// The account an access token belongs to (whatever its scope: a resource that depends on one
+    /// asks [`Accounts::access_scoped`]).
     pub fn access(&self, token: &str, now: u64) -> Option<Account> {
+        self.access_scoped(token, now).map(|g| g.account)
+    }
+
+    /// The account an access token belongs to, and what it may do.
+    pub fn access_scoped(&self, token: &str, now: u64) -> Option<Granted> {
         let g = self.guard();
         let rec = g.creds.get(Self::position(&g, token, Kind::Access, now)?)?;
-        Self::owner(&g, rec)
+        let account = Self::owner(&g, rec)?;
+        Some(Granted { account, scope: Self::scopes_of(rec), client: rec.client.clone() })
     }
 
     /// A WebSocket ticket: valid for a minute, once.
     pub fn ticket(&self, account: &Account, now: u64) -> Result<String, String> {
         let mut g = self.guard();
-        let token = self.mint(&mut g, account, Kind::Ticket, "", "", now)?;
+        let token = self.mint(&mut g, account, Kind::Ticket, ("", "", ""), now)?;
         self.save_creds(&g);
         Ok(token)
     }
