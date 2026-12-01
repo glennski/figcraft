@@ -10,7 +10,7 @@
 #[cfg(not(target_arch = "wasm32"))]
 pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
     icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.figcraft.png")),
-    accent: Some([0x02, 0xda, 0x96]),
+    accent: Some([palette::CYAN_500.r(), palette::CYAN_500.g(), palette::CYAN_500.b()]),
     ..craft_update::suite::FIGCRAFT
 };
 
@@ -70,6 +70,8 @@ mod emoji_font_tests;
 mod eraser_bar_tests;
 #[cfg(test)]
 mod scrollbar_tests;
+#[cfg(test)]
+mod theme_contrast_tests;
 #[cfg(test)]
 mod theme_startup_tests;
 
