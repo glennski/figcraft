@@ -298,3 +298,36 @@ pub(super) fn save_as(s: &mut Session, p: &Value) -> Result<Value> {
         }
     }
 }
+
+/// `file.saveCopy {path}`: write the shown file to `path` as it is, and change nothing about the tab
+/// (its name, its path, whether it is saved): a copy to keep or send, from a file whose home is
+/// somewhere else (a file of your account is saved on the server as you edit).
+pub(super) fn save_copy(s: &mut Session, p: &Value) -> Result<Value> {
+    let mut path = req_string("file.saveCopy", p, "path")?;
+    if ext(&path).is_empty() {
+        path.push_str(".figcraft");
+    }
+    if ext(&path) == "fig" {
+        return export_fig(s, &json!({"path": path}));
+    }
+    let i = crate::branches::file_tab(s);
+    let ds = s.docs.get_mut(i).ok_or(EngineError::NoDocument)?;
+    refuse_dropping_images(ds, &path)?;
+    let snapshot = FileSnapshot::of(ds);
+    #[cfg(not(target_arch = "wasm32"))]
+    let bytes_len = {
+        let (doc_to_save, thumb) = snapshot.prepared(Some(&path));
+        let live = figcraft_format::collect_live_images(&doc_to_save, &snapshot.versions, &snapshot.branches);
+        let extra_stores = ds.pin_lazy_images_before_replace(&path, &live)?;
+        let written =
+            crate::file_access::save_native_file(&path, &doc_to_save, thumb.as_deref(), &snapshot.versions, &snapshot.branches, &extra_stores)?;
+        usize::try_from(written).unwrap_or(usize::MAX)
+    };
+    #[cfg(target_arch = "wasm32")]
+    let bytes_len = {
+        let bytes = snapshot.encode_at(Some(&path))?;
+        write(&path, &bytes)?;
+        bytes.len()
+    };
+    Ok(json!({"path": path, "bytes": bytes_len, "copy": true}))
+}

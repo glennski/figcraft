@@ -23,9 +23,23 @@ The design stays in [`server-accounts.md`](server-accounts.md); this lists decis
 
 ## Not built / not checked
 
-- The desktop app counts and lists the account's files (`Accounts::files`) but has no "Your files"
-  home and `account.files.*` are refused outside the browser build; opening a file with the
-  access token (`acct.<token>`) works at the server (tested), the app doesn't do it yet.
+- **Closed** (see [`unified-files.md`](unified-files.md)): the desktop app has the one list of the
+  account's files on its home screen, `account.files.*` work natively, a file opens with
+  `acct.<access token>` (renewed at each connection) and every open file has a local copy kept in the
+  settings folder. What remains of that work:
+  - A copy is made when a file is opened while connected: nothing downloads the account's files in the
+    background, so a file never opened on this computer can't be opened offline.
+  - A closed file whose copy holds changes the server doesn't have is sent only when it is opened (the
+    app has no hidden sessions).
+  - The same property edited on two devices while one is apart is not resolved by anyone: one edit
+    is overwritten (the session stayed open) or set aside as an "(offline copy)" tab (a restart); the
+    table in `unified-files.md` has the rules.
+  - Version history and branches are not part of a copy.
+  - The server's `POST /api/v1/files` takes a document snapshot (up to the server's file limit, the one
+    request over 1 MiB); the browser build doesn't use it, so importing a file from a computer is the
+    desktop's alone.
+  - Not run by hand against a released server image; the tests run the real `figcraft-server` in
+    process.
 - The server-rendered pages (sign-in, setup, consent, connected apps) have their own blue-on-black
   styling, not the gray/cyan theme of the editor.
 - The editor's new strings are English only (AGENTS.md rule 16); in a German browser the sidebar

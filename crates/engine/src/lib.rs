@@ -747,6 +747,10 @@ mod tiff_tests;
 #[cfg(test)]
 mod transform_behaviour_tests;
 #[cfg(test)]
+mod unified_background_tests;
+#[cfg(test)]
+mod unified_tests;
+#[cfg(test)]
 mod unknown_params_tests;
 #[cfg(test)]
 mod uno_codegen_tests;

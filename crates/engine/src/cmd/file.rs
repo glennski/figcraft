@@ -43,7 +43,7 @@ pub(crate) use open::open;
 use open::{import, open_recent, revert};
 pub(crate) use save::save_ends_preview;
 pub use save::{FileSnapshot, file_bytes, file_bytes_at, thumbnail};
-use save::{color_profile, mark_saved, save, save_as};
+use save::{color_profile, mark_saved, save, save_as, save_copy};
 pub use version::MAX_AUTOSAVES;
 pub(crate) use version::{add_version, keep_in_history, read_version, unique_id};
 use version::{autosave, restore_version, save_version, version_index, version_json, version_list};
@@ -110,6 +110,13 @@ pub fn specs() -> Vec<CommandSpec> {
             "{path | data: true (no path: returns the file as base64 `data` with its `name`, for a download)} (no extension adds .figcraft); a .fig path writes an experimental export copy of the shown document with `warnings`, keeping the native path, unsaved changes and version preview",
             false,
             save_as
+        ),
+        spec!(
+            "file.saveCopy",
+            "Save a copy",
+            "{path} (no extension adds .figcraft) → {path, bytes, copy: true}: writes the shown file to `path` and changes nothing about the tab (its name, its path, whether it has unsaved changes): a copy to keep or send. For a file of your account, which is saved on the server as you edit, it is how to have a file on this computer. A .fig path writes an experimental export copy",
+            false,
+            save_copy
         ),
         spec!(
             "file.markSaved",
@@ -462,6 +469,11 @@ fn close(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(EngineError::Disabled("file.close".into(), "the document has unsaved changes (pass force: true to discard)".into()));
     }
     let uid = ds.uid;
+    // A file of the connected account (or one made without the server) goes on as its copy on this
+    // computer: written before its tab goes, with the last of what was done in it.
+    if s.kept_as_copy(uid) {
+        s.replica_flush();
+    }
     let active_uid = s.docs.get(s.active).map(|d| d.uid);
     s.remember_view(i);
     s.remove_tabs(|d| d.uid == uid);

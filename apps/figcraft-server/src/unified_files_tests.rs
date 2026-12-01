@@ -75,7 +75,8 @@ fn ex(s: &mut Session, cmd: &str, p: Value) -> Value {
 
 fn sign_in(s: &mut Session, addr: SocketAddr) {
     let r = ex(s, "account.connect", json!({"url": format!("http://{addr}"), "email": EMAIL, "password": PASSWORD}));
-    assert_eq!((r["connected"].as_bool(), r["unified"].as_bool()), (Some(true), Some(true)), "{r}");
+    assert_eq!(r["connected"].as_bool(), Some(true), "{r}");
+    assert!(s.unified());
 }
 
 /// The app's frame loop, until `f` holds: network events, edits going out, copies being written.
@@ -336,4 +337,135 @@ fn two_computers_that_both_quit_edit_offline_and_converge_and_the_loser_keeps_it
     let copies: Vec<String> =
         [&a, &b].iter().flat_map(|s| s.docs.iter().map(|d| d.doc.name.clone())).filter(|n| n.ends_with("(offline copy)")).collect();
     assert_eq!(copies.len(), 1, "{copies:?}");
+}
+
+fn state_of(s: &mut Session, id: &str) -> String {
+    let status = ex(s, "account.sync.status", json!({}));
+    status["files"].as_array().unwrap().iter().find(|f| f["id"] == id).map_or("absent".to_string(), |f| f["state"].as_str().unwrap().to_string())
+}
+
+#[test]
+fn a_file_made_while_the_server_is_away_is_a_draft_that_goes_up_when_it_is_back() {
+    let dir = TempDir::new("unified-draft");
+    let (mut server, addr, _) = serve(&dir, None);
+    let pc = Computer::new(&dir, "pc");
+    let mut s = pc.start();
+    sign_in(&mut s, addr);
+    assert!(files(&mut s).is_empty());
+    server.stop();
+    // Made offline: it is a file in the list, "not uploaded yet", in a tab, kept on this computer.
+    let made = ex(&mut s, "account.files.create", json!({"name": "Sketch"}));
+    assert_eq!(made["draft"], true, "{made}");
+    let draft = made["id"].as_str().unwrap().to_string();
+    assert_eq!(state_of(&mut s, &draft), "notUploaded");
+    rect(&mut s, "Frame", 0.0);
+    s.replica_flush();
+    // The app quits and starts again, still offline: the draft is still in the list, and opens.
+    drop(s);
+    let mut s = pc.start();
+    assert_eq!(state_of(&mut s, &draft), "notUploaded");
+    let opened = ex(&mut s, "account.files.open", json!({"id": draft}));
+    assert_eq!(opened["draft"], true);
+    assert_eq!(names(&s), ["Frame"]);
+    // The server is back: the draft is uploaded as a new file and its tab is that file.
+    let (_server, _, _) = serve(&dir, Some(addr));
+    let r = ex(&mut s, "account.sync.run", json!({}));
+    assert_eq!(r["uploaded"][0]["draft"], draft.as_str(), "{r}");
+    until(&mut s, "the file as the server has it", settled);
+    let listed = files(&mut s);
+    assert_eq!(listed.len(), 1, "{listed:?}");
+    assert_eq!(
+        (listed[0]["name"].as_str(), listed[0]["state"].as_str(), listed[0]["draft"].as_bool()),
+        (Some("Sketch"), Some("synced"), Some(false))
+    );
+    assert_eq!(names(&s), ["Frame"]);
+    assert!(pc.copies().get(&scope(&s), &draft, Part::Data).is_none(), "the draft's own copy went");
+    // The other computer has the file, Frame in it.
+    let laptop = Computer::new(&dir, "laptop");
+    let mut b = laptop.start();
+    sign_in(&mut b, addr);
+    let id = files(&mut b)[0]["id"].as_str().unwrap().to_string();
+    ex(&mut b, "account.files.open", json!({"id": id}));
+    until(&mut b, "the file at the laptop", settled);
+    assert_eq!(names(&b), ["Frame"]);
+}
+
+#[test]
+fn a_file_from_this_computer_is_put_in_the_account_and_the_file_on_disk_is_left_alone() {
+    let dir = TempDir::new("unified-import");
+    let (_server, addr, _) = serve(&dir, None);
+    // A file on disk, made by another run of the app.
+    let path = dir.path().join("moodboard.figcraft");
+    let mut other = Session::new();
+    rect(&mut other, "Swatch", 0.0);
+    ex(&mut other, "file.save", json!({"path": path.to_string_lossy()}));
+    let before = std::fs::read(&path).unwrap();
+    let pc = Computer::new(&dir, "pc");
+    let mut s = pc.start();
+    // Not connected: importing is for the connected app.
+    assert!(s.execute("account.files.import", &json!({"path": path.to_string_lossy()})).is_err());
+    sign_in(&mut s, addr);
+    let r = ex(&mut s, "account.files.import", json!({"path": path.to_string_lossy()}));
+    assert!(r["session"].as_u64().is_some(), "{r}");
+    until(&mut s, "the imported file as the server has it", settled);
+    assert_eq!(names(&s), ["Swatch"]);
+    assert!(s.docs[s.active].path.is_none(), "its tab is the account's file now: Save has nowhere on disk to go");
+    let listed = files(&mut s);
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0]["state"], "synced");
+    assert_eq!(std::fs::read(&path).unwrap(), before, "the file on disk is as it was");
+    // And it is the account's: another computer has it.
+    let laptop = Computer::new(&dir, "laptop");
+    let mut b = laptop.start();
+    sign_in(&mut b, addr);
+    let id = files(&mut b)[0]["id"].as_str().unwrap().to_string();
+    ex(&mut b, "account.files.open", json!({"id": id}));
+    until(&mut b, "the imported file at the laptop", settled);
+    assert_eq!(names(&b), ["Swatch"]);
+}
+
+#[test]
+fn signing_out_keeps_the_copies_and_never_drops_unsent_work_unless_told_to() {
+    let dir = TempDir::new("unified-signout");
+    let (mut server, addr, _) = serve(&dir, None);
+    let pc = Computer::new(&dir, "pc");
+    let mut s = pc.start();
+    sign_in(&mut s, addr);
+    let id = ex(&mut s, "account.files.create", json!({"name": "Plan"}))["id"].as_str().unwrap().to_string();
+    until(&mut s, "the file open", settled);
+    rect(&mut s, "Kept", 0.0);
+    until(&mut s, "confirmed", settled);
+    server.stop();
+    until(&mut s, "offline", |s| matches!(s.live().status, Status::Reconnecting { .. }));
+    rect(&mut s, "Unsent", 100.0);
+    // Removing the copies needs a yes, and is refused while a file holds work the server hasn't got.
+    let e = s.execute("account.disconnect", &json!({"removeLocalCopies": true})).unwrap_err();
+    assert!(e.to_string().contains("confirm"), "{e}");
+    let e = s.execute("account.disconnect", &json!({"removeLocalCopies": true, "confirm": true})).unwrap_err();
+    assert!(e.to_string().contains("Plan") && e.to_string().contains("haven't reached"), "{e}");
+    assert!(s.unified(), "refused: still connected");
+    // Signing out without removing keeps the copies, the unsent work in them, and says so.
+    let r = ex(&mut s, "account.disconnect", json!({}));
+    assert_eq!((r["connected"].as_bool(), r["unsent"].as_u64(), r["copiesKept"].as_bool()), (Some(false), Some(1), Some(true)), "{r}");
+    assert!(!s.unified());
+    // Signing in again, with the server back, finds the file's copy and sends what it holds.
+    let (_server, _, _) = serve(&dir, Some(addr));
+    sign_in(&mut s, addr);
+    let listed = ex(&mut s, "account.sync.status", json!({}));
+    assert_eq!(listed["unsent"], 1, "{listed}");
+    files(&mut s);
+    ex(&mut s, "account.files.open", json!({"id": id}));
+    until(&mut s, "back in sync", settled);
+    let mut got = sorted(&s);
+    got.sort();
+    assert_eq!(got, ["Kept", "Unsent"]);
+    // Nothing unsent now: the copies can be removed, with a yes.
+    let r = ex(&mut s, "account.disconnect", json!({"removeLocalCopies": true, "confirm": true}));
+    assert_eq!((r["connected"].as_bool(), r["copiesKept"].as_bool()), (Some(false), Some(false)));
+    assert_eq!(walk(&dir.path().join("pc").join("replicas")), 0, "no copy of any file is left on this computer");
+}
+
+/// How many files are under `dir`.
+fn walk(dir: &std::path::Path) -> usize {
+    std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| if e.path().is_dir() { walk(&e.path()) } else { 1 }).sum()
 }

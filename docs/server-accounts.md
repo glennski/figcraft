@@ -146,6 +146,7 @@ file), `method_not_allowed` (405), `unsupported_media_type` (415), `bad_request`
 | `GET /ws-ticket` | `{ticket, expires_in}` |
 | `GET /files` | `[{id, name, bytes, updated, shared}]` of the account, the last changed first |
 | `POST /files` `{name?}` | `201` with the new file as above (empty, named `Untitled` without a name); the document is an empty one with a first page the engine opens like any |
+| `POST /files?name=…` with `Content-Type: application/vnd.figcraft.snapshot` | `201`, the new file: the body is `figcraft_collab::message::encode` of a document's snapshot (the changes that build it), which the server checks as it does a published file and keeps as the file's first state **with its ids as they are**: how the desktop app puts a file from the computer, or one made offline, in the account. The only request whose body may be larger than 1 MiB (up to the server's file limit) |
 | `PATCH /files/{id}` `{name}` | `200`, the file; renames it in the list (the document inside keeps its own name) |
 | `DELETE /files/{id}` | `204`; deletes it for good, and whoever is in it is disconnected |
 
@@ -232,7 +233,8 @@ starts a new session.
   files live nowhere in the browser (the crash-recovery copy of unsaved local files stays). A `401`
   from any request, a ticket included, takes the page to `/login?next=<where it was>`.
   Everything the UI does is a registered command: `account.status` and
-  `account.files.list|create|open|rename|delete`. The ones that ask the server (all but `open`
+  `account.files.list|create|open|rename|delete` (the desktop app answers them too, from its own
+  connection; `account.files.import`, `account.sync.status` and `account.sync.run` are the desktop's). The ones that ask the server (all but `open`
   and `status`) run in the app's background, since a page can't wait for `fetch`: a script
   that waits for the answer (the control channel) is told so, and `account.files.list
   {refresh: false}` reads what the page last learned; `account.files.open {id}` joins at once.
@@ -269,11 +271,19 @@ starts a new session.
   - `account.connect {url}` without credentials, from automation, only *requests* the window: the
     browser flow is started by the Connect button (it waits for a person), so scripts get
     `requested: "ui"`; `account.connect {url, email, password}` signs in at once.
-- **One file list**: connected, the home screen shows the account's files only (no *Local* /
-  *Online* split). Each open file has a local replica (the engine's recovery folder machinery) so
-  it opens fast and edits made offline are sent on reconnect; the collab protocol merges
-  operations, so the same account on two devices doesn't need anyone to resolve anything. Opening a
-  `.figcraft` from disk offers *Import into your account*. Disconnected: today's behaviour.
+- **One file list** (built; [`unified-files.md`](unified-files.md) is the design and what it can and
+  can't promise): connected, the home screen shows the account's files only (no *Local* / *Online*
+  split), each with how it stands (synced, syncing, offline, changes waiting, not uploaded yet). A file
+  that is open also exists as a **copy** in the settings folder (`replicas/<server>/<account>/<file>/`:
+  the file as the server confirmed it, as it is here, and the client the app was), written as it is
+  edited. It opens from the copy at once and joins the session as that client with a fresh access token
+  (`acct.<token>`, made for each connection, so a reconnect after an hour is fine); what was done
+  meanwhile merges when the server answers (the three-way merge of "Try again"). The files requests are
+  the desktop client's (`Accounts::files_request`: list, create, rename, delete and the snapshot upload
+  above). New files made without the server are drafts uploaded when it is back; File ▸ Open becomes
+  *Import a file from this computer…*. Disconnect keeps the copies; removing them is its own confirmed
+  step and never drops work the server hasn't got without a further yes. Not connected: today's
+  behaviour.
 
 ## Docker
 

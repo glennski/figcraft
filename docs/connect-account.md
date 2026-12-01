@@ -2,8 +2,9 @@
 
 The desktop app can connect to a `figcraft-server` that has accounts
 ([`server-accounts.md`](server-accounts.md) is the design; [`server.md`](server.md) runs the
-server). Connecting is the first step towards the account's files in the app; for now it signs in,
-keeps the sign-in and lists the account's files for the parts that follow.
+server). Connected, the account's files are the app's files: **one list**, each with a copy on this
+computer that is kept in step ([`unified-files.md`](unified-files.md)). Connecting signs in, keeps the
+sign-in, and turns the home screen into that list.
 
 ## In the app
 
@@ -22,14 +23,19 @@ keeps the sign-in and lists the account's files for the parts that follow.
 The line under the heading says the state: *Not connected*, *Waiting for you to confirm in the
 browser…*, *Signed in as Ada (ada@example.com) on https://…*, or *Couldn't connect: <why>*. It is a
 live region: a screen reader reads a change wherever the keyboard is. **Disconnect** ends the
-session on the server and forgets the sign-in here.
+session on the server and forgets the sign-in here; **the copies of your files stay on this computer**,
+so signing in again is instant, and when some hold changes the server doesn't have it says which and
+asks first (they are sent when you sign in to the same account again). **Sign out and remove local
+copies…** is a separate, confirmed step that also removes the copies; files with changes the server
+doesn't have are named, and removing those needs one more confirmation.
 
 An address that starts with `http://` works, with a warning in words: the password and the files
 travel unencrypted. Use it for a server on your own machine or network only.
 
 ## What is kept
 
-Only the **refresh token**, the server address and the name and email shown in the state line, in
+Only the **refresh token**, the server address, the account's id (it names the folder of its copies)
+and the name and email shown in the state line, in
 `account.json` in the settings folder (the same folder as the preferences), readable by you alone
 on macOS, Linux and FreeBSD (on Windows the settings folder is already in your profile). The access
 token (an hour) lives in memory and is renewed with the refresh token; each renewal replaces the
@@ -56,7 +62,13 @@ Automation does what the panel does (`docs/control-protocol.md`, `docs/mcp.md`):
 - `account.status {refresh?}`: `{connected, server, name, email, files, plainHttp, connecting,
   problem}`; `refresh: true` asks the server (and renews an expired sign-in), otherwise nothing
   leaves the computer.
-- `account.disconnect`: signs out, and gives up a browser sign-in that is still waiting.
+- `account.disconnect {removeLocalCopies?, confirm?, discardUnsent?}`: signs out, and gives up a
+  browser sign-in that is still waiting. The copies of the account's files stay unless
+  `removeLocalCopies` (which needs `confirm: true`, and is refused while a file holds changes the
+  server doesn't have, unless `discardUnsent: true`); the answer says how many files still hold
+  changes (`unsent`).
+- The account's files: `account.files.list | create | open | rename | delete | import`,
+  `account.sync.status`, `account.sync.run` ([`unified-files.md`](unified-files.md)).
 
 While automation roots confine a session (`figcraft-cli mcp`), commands don't reach the network
 and neither do these.
@@ -68,7 +80,9 @@ and neither do these.
 | Password sign-in | `POST /api/v1/session {email, password, client}` |
 | Browser sign-in | the browser at `GET /oauth/authorize?response_type=code&client_id=figcraft-desktop&redirect_uri=http://127.0.0.1:<port>/callback&scope=files mcp&state=…&code_challenge=…&code_challenge_method=S256`; then `POST /oauth/token` (form-encoded: `grant_type=authorization_code`, `code`, `redirect_uri`, `client_id`, `code_verifier`), and `GET /api/v1/me` for the name |
 | Keeping the sign-in | `POST /api/v1/session/refresh {refresh_token}` when the access token has run out (or the server refused it), once at a time |
-| Status line, file list | `GET /api/v1/me`, `GET /api/v1/files` (the count after a sign-in is the first) |
+| Status line, file list | `GET /api/v1/me`, `GET /api/v1/files` (the count after a sign-in is the first; the home screen asks again every 45 seconds, every 8 while the server can't be reached) |
+| New, rename, delete, import | `POST /api/v1/files {name}`, `PATCH /api/v1/files/{id} {name}`, `DELETE /api/v1/files/{id}`, `POST /api/v1/files?name=…` with a document snapshot (`application/vnd.figcraft.snapshot`) |
+| Opening a file | the WebSocket, hello token `acct.<access token>`, made fresh for each connection (a reconnect too); the token is only ever sent to the server the app is signed in to |
 | Disconnect | `DELETE /api/v1/session` |
 
 The browser flow is OAuth 2.1 for a native app (RFC 8252, RFC 7636): the redirect goes to a
@@ -83,7 +97,9 @@ of an answer and gives each request 15 seconds.
 
 `figcraft_collab_net::account` (`crates/collab-net/src/account.rs`): `Accounts` (cloneable, shared
 by the threads that need it; `NetLink::with_accounts` installs one), `ServerUrl`, `RemoteFile`.
-`Accounts::files()` lists the account's files and `Accounts::access_token()` gives a fresh access
-token and the server for opening a file over the live protocol; the file list in the app builds on
-those. The engine reaches it through `NetRequest::Account` like the other server requests, so
-nothing below the L6 crates knows a token.
+`Accounts::files()` lists the account's files, `Accounts::files_request` does the engine's files
+requests (list, create, rename, delete, import), `Accounts::access_token()` gives a fresh access token
+and `Accounts::token_source` is what a joining connection asks for the hello token each time it
+connects. The engine reaches it through `NetRequest::Account` / `NetRequest::AccountFiles` like the
+other server requests, so nothing below the L6 crates knows a token. The copies of the files are
+`figcraft_collab_net::replicas::FileReplicas`, behind the engine's `ReplicaStore` trait.

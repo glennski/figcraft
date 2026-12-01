@@ -210,7 +210,14 @@ fn list(s: &mut Session, p: &Value) -> Result<Value> {
         }
         // The server can't be reached: the list kept from earlier is what there is, and says so.
         Err(_) if s.account().is_some_and(|a| a.desktop && a.offline) => {}
-        Err(e) => return Err(e),
+        Err(e) => {
+            // The server ended the sign-in (revoked, expired): the app isn't connected any more.
+            if s.unified() && (e.to_string().contains("connect again") || e.to_string().contains("not connected")) {
+                crate::account::refresh_info(s);
+                s.sync_signed_in();
+            }
+            return Err(e);
+        }
         Ok(_) => {}
     }
     Ok(s.account_json())
@@ -270,7 +277,7 @@ fn create(s: &mut Session, p: &Value) -> Result<Value> {
         // The server can't be reached: the file is made here and goes up when it can.
         Err(EngineError::Other(why)) if s.unified() && super::is_offline(&why) => {
             let made = s.unified_draft(&name)?;
-            return Ok(json!({"id": made["id"], "draft": true, "opened": null}));
+            return Ok(json!({"id": made["id"], "draft": true, "document": made["document"], "opened": null}));
         }
         Err(e) => return Err(e),
     };

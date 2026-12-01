@@ -41,6 +41,7 @@ pub mod tabs;
 pub mod theme;
 pub mod toolbar;
 pub mod ui_scale;
+pub mod unified;
 pub mod view_only;
 pub mod widgets;
 pub mod windows;
@@ -77,6 +78,8 @@ mod scrollbar_tests;
 mod theme_contrast_tests;
 #[cfg(test)]
 mod theme_startup_tests;
+#[cfg(test)]
+mod unified_files_ui_tests;
 
 #[cfg(test)]
 mod a11y_tests;
@@ -767,6 +770,8 @@ pub struct UiState {
     pub online: online::OnlineUi,
     /// Preferences ▸ Server account: the address and email typed.
     pub account: server_account::AccountForm,
+    /// One list of files: when the list was last asked for, and whether the server answered.
+    pub unified: unified::UnifiedUi,
     /// The window was asked to close with unsaved changes: the question shows.
     pub confirm_close: bool,
     /// A tab was asked to close with unsaved changes: the question for it, then its save.
@@ -908,6 +913,7 @@ impl Default for UiState {
             live: live::LiveUi::default(),
             online: online::OnlineUi::default(),
             account: server_account::AccountForm::default(),
+            unified: unified::UnifiedUi::default(),
             confirm_close: false,
             close_tab: None,
             close_after_save_as: None,

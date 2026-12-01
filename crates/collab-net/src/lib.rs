@@ -83,6 +83,8 @@ mod exchange_tests;
 #[cfg(test)]
 mod invite_tests;
 #[cfg(test)]
+mod keep_trying_tests;
+#[cfg(test)]
 mod links_tests;
 #[cfg(test)]
 mod loopback_tests;

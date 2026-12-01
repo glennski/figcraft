@@ -107,7 +107,6 @@ fn info_json(s: &Session) -> Value {
         "files": info.and_then(|i| i.files),
         "plainHttp": info.is_some_and(|i| i.plain_http),
         "connecting": s.waiting_for("account.connect"),
-        "unified": s.unified(),
         "problem": v.problem,
     })
 }

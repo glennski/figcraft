@@ -21,7 +21,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::types::{AccountFile, FilesReply, FilesReq, SessionId, Status};
-use super::{CommandSpec, EngineError, Live, Result, Resume, Session, Signed, Stranded, bad, req_string, spec, string};
+use super::{CommandSpec, EngineError, Live, Result, Resume, Session, Signed, Stranded, bad, spec, string};
 use crate::DocState;
 use crate::replica::{self, Data, Meta, Part, ReplicaStore, Scope, Who};
 
@@ -96,6 +96,10 @@ pub struct Unified {
     metas: BTreeMap<String, Meta>,
     written: BTreeMap<SessionId, Written>,
     drafts: Vec<Draft>,
+    /// The copies were removed on purpose: the sign-out that follows writes nothing.
+    discard: bool,
+    /// The file `account.files.import` opened to put in the account, while it waits for the server.
+    importing: Option<(String, u64)>,
     jobs: Vec<std::thread::JoinHandle<()>>,
     made: u64,
 }
@@ -104,6 +108,11 @@ impl Unified {
     /// `id` names a file made here that the server doesn't have.
     pub(super) fn is_draft(&self, id: &str) -> bool {
         self.drafts.iter().any(|d| d.id == id)
+    }
+
+    /// Tab `uid` is a file made without the server.
+    pub(super) fn is_draft_tab(&self, uid: u64) -> bool {
+        self.drafts.iter().any(|d| d.uid == Some(uid))
     }
 }
 
@@ -148,6 +157,18 @@ impl Session {
         self.live.account.as_ref().is_some_and(|a| a.desktop)
     }
 
+    /// Tab `uid` is kept as a copy on this computer (a file of the connected account, or one made
+    /// without the server) and the app has somewhere to keep it: its work is safe there, so it is not
+    /// also a recovery copy.
+    pub fn kept_as_copy(&self, uid: u64) -> bool {
+        self.live.unified.scope.is_some() && (self.account_doc(uid) || self.draft_doc(uid))
+    }
+
+    /// Tab `uid` is a file made without the server, kept on this computer until it can be uploaded.
+    pub fn draft_doc(&self, uid: u64) -> bool {
+        self.live.unified.is_draft_tab(uid)
+    }
+
     /// The store and whose files it keeps, once both are known.
     fn unified_store(&self) -> Option<(Arc<dyn ReplicaStore>, Scope)> {
         let u = &self.live.unified;
@@ -187,7 +208,10 @@ impl Session {
                 self.unified_attach();
             }
             None if desktop => {
-                self.replica_flush();
+                // Signed out and the copies removed: what is open is not written down again.
+                if !std::mem::take(&mut self.live.unified.discard) {
+                    self.replica_flush();
+                }
                 self.sign_out_account();
                 self.unified_attach();
             }
@@ -207,7 +231,7 @@ impl Session {
         let scope = Scope { server: a.origin.clone(), account: a.id.clone() };
         for id in store.files(&scope) {
             if let Some(m) = store.get(&scope, &id, Part::Meta).and_then(|b| Meta::parse(&b)) {
-                if m.draft {
+                if m.draft && !self.live.unified.is_draft(&id) {
                     self.live.unified.drafts.push(Draft { id: id.clone(), name: m.name.clone(), uid: None });
                 }
                 self.live.unified.metas.insert(id, m);
@@ -309,13 +333,17 @@ impl Session {
     /// open (changes still on their way) and from the copies on disk.
     pub fn unified_unsent(&self) -> Vec<String> {
         let mut out: Vec<(String, String)> = Vec::new();
+        // A file that is open says for itself (its copy on disk may be a moment behind).
+        let mut open: Vec<String> = Vec::new();
         for l in self.live.iter().filter(|l| l.account.is_some()) {
-            if let Some(snap) = self.replica_snapshot(l).filter(|s| s.dirty) {
-                out.push((l.account.clone().unwrap_or_default(), snap.name));
+            let Some(snap) = self.replica_snapshot(l) else { continue };
+            open.push(snap.id.clone());
+            if snap.dirty {
+                out.push((snap.id, snap.name));
             }
         }
         for (id, m) in &self.live.unified.metas {
-            if (m.unsent || m.draft) && !out.iter().any(|(i, _)| i == id) {
+            if (m.unsent || m.draft) && !open.contains(id) && !out.iter().any(|(i, _)| i == id) {
                 out.push((id.clone(), m.name.clone()));
             }
         }
@@ -473,7 +501,7 @@ impl Session {
                 updated: old.updated,
                 unsent: snap.dirty,
             };
-            self.live.unified.written.insert(sid, Written { stamp: snap.stamp, at });
+            self.live.unified.written.insert(sid, Written { stamp: snap.stamp, at: if force { 0.0 } else { at } });
             self.live.unified.metas.insert(snap.id.clone(), meta.clone());
             jobs.push((snap.id, meta, Data { who: snap.who, base: Some(snap.base), local: snap.local }));
         }
@@ -490,7 +518,7 @@ impl Session {
                 want(w.at + WRITE_GAP - at);
                 continue;
             }
-            self.live.unified.written.insert(key, Written { stamp, at });
+            self.live.unified.written.insert(key, Written { stamp, at: if force { 0.0 } else { at } });
             let old = self.live.unified.metas.get(&d.id).cloned().unwrap_or_default();
             let meta = Meta { version: replica::VERSION, name: d.name.clone(), draft: true, opened: now(), unsent: true, ..old };
             self.live.unified.metas.insert(d.id.clone(), meta.clone());
@@ -667,7 +695,7 @@ impl Session {
         self.replica_flush();
         self.message =
             Some(format!("The server can't be reached: “{name}” is kept on this computer and is uploaded to your account when you are back online"));
-        Ok(json!({"id": id, "draft": true}))
+        Ok(json!({"id": id, "draft": true, "document": self.docs.iter().position(|d| d.uid == uid)}))
     }
 
     /// Tab `uid`, uploaded as `file` (whose document is `uploaded`, as sent), joins the file's
@@ -738,6 +766,7 @@ impl Session {
         self.live.unified.metas.clear();
         self.live.unified.drafts.clear();
         self.live.unified.written.clear();
+        self.live.unified.discard = true;
     }
 
     /// A draft's tab was closed: it goes on as a copy on disk.
@@ -826,30 +855,44 @@ fn import(s: &mut Session, p: &Value) -> Result<Value> {
     if !s.unified() {
         return Err(bad(CMD, "this app isn't connected to a server account"));
     }
-    if string(p, "path").is_none() && string(p, "data").is_none() {
-        req_string(CMD, p, "path").map_err(|_| bad(CMD, "pass the file's `path` (or its base64 `data` and its `name`)"))?;
-    }
-    // Opened as any file is, then it becomes the account's. In the background the open happens
-    // once: a repeat run finds the tab already there.
-    let uid = match string(p, "path").and_then(|path| s.docs.iter().find(|d| d.path.as_deref() == Some(path.as_str())).map(|d| d.uid)) {
-        Some(u) => u,
-        None => {
-            let before: Vec<u64> = s.docs.iter().map(|d| d.uid).collect();
-            let imported = crate::cmd::file::open(s, p)?;
-            let _ = imported;
-            s.docs
-                .iter()
-                .map(|d| d.uid)
-                .find(|u| !before.contains(u))
-                .or_else(|| s.ds().ok().map(|d| d.uid))
-                .ok_or_else(|| bad(CMD, "the file didn't open"))?
-        }
-    };
+    let uid = import_tab(s, p)?;
     let name = string(p, "as")
         .or_else(|| s.docs.iter().find(|d| d.uid == uid).map(|d| d.doc.name.clone()))
         .filter(|n| !n.trim().is_empty())
         .unwrap_or_else(|| "Untitled".to_string());
-    s.unified_promote(CMD, uid, &name)
+    let r = s.unified_promote(CMD, uid, &name);
+    if !matches!(r, Err(EngineError::Waiting)) {
+        s.live.unified.importing = None;
+    }
+    r
+}
+
+/// The tab `account.files.import` puts in the account: the open file (`tab: true`), or the file
+/// opened as any file is. A command that waits for the server runs again from its start, so what
+/// it opened is found again and not opened twice.
+fn import_tab(s: &mut Session, p: &Value) -> Result<u64> {
+    const CMD: &str = "account.files.import";
+    if p.get("tab").and_then(Value::as_bool) == Some(true) {
+        let uid = s.ds().map_err(|_| bad(CMD, "no file is open"))?.uid;
+        if s.account_doc(uid) || s.live.unified.is_draft_tab(uid) {
+            return Err(bad(CMD, "this file is in your account already"));
+        }
+        return Ok(uid);
+    }
+    let key = string(p, "path").or_else(|| string(p, "name").map(|n| format!("data:{n}:{}", string(p, "data").map_or(0, |d| d.len()))));
+    let Some(key) = key else {
+        return Err(bad(CMD, "pass the file's `path` (or its base64 `data` and its `name`), or `tab: true` for the open file"));
+    };
+    let again = s.live.unified.importing.as_ref().filter(|(k, u)| *k == key && s.docs.iter().any(|d| d.uid == *u)).map(|(_, u)| *u);
+    if let Some(uid) = again {
+        return Ok(uid);
+    }
+    let before: Vec<u64> = s.docs.iter().map(|d| d.uid).collect();
+    crate::cmd::file::open(s, p)?;
+    let opened = s.docs.iter().map(|d| d.uid).find(|u| !before.contains(u)).or_else(|| s.ds().ok().map(|d| d.uid));
+    let uid = opened.ok_or_else(|| bad(CMD, "the file didn't open"))?;
+    s.live.unified.importing = Some((key, uid));
+    Ok(uid)
 }
 
 pub(super) fn specs() -> Vec<CommandSpec> {
@@ -871,7 +914,7 @@ pub(super) fn specs() -> Vec<CommandSpec> {
         spec!(
             "account.files.import",
             "Put a file from this computer in your account",
-            "{path (a .figcraft, .fig, .sketch, .jam, .svg, .penpot or image file) | data + name (the file as base64, and its name), as? (the name in your list; default the file's)} → {id, session, status: \"connecting\", document}: the file is opened as any file is, uploaded as a new file of the account and its tab goes on as that file (saved on the server as you edit). Without the server it is kept on this computer as a file `notUploaded` and uploaded when the server is back → {id, draft: true}. The file on disk is not changed",
+            "{path (a .figcraft, .fig, .sketch, .jam, .svg, .penpot or image file) | data + name (the file as base64, and its name) | tab: true (the open file, which has no home yet: a new board or a file from a template), as? (the name in your list; default the file's)} →{id, session, status: \"connecting\", document}: the file is opened as any file is, uploaded as a new file of the account and its tab goes on as that file (saved on the server as you edit). Without the server it is kept on this computer as a file `notUploaded` and uploaded when the server is back → {id, draft: true}. The file on disk is not changed",
             false,
             import
         ),

@@ -178,6 +178,9 @@ pub fn show(app: &mut FigApp, ui: &mut Ui) {
         if !account::available(app) && app.ui.home_view.section == Section::Account {
             app.ui.home_view.section = Section::Recents;
         }
+        if app.session.unified() && matches!(app.ui.home_view.section, Section::Recents | Section::Online) {
+            app.ui.home_view.section = Section::Account;
+        }
         if app.ui.home_view.file_query.trim().is_empty() && app.ui.home_view.section == Section::Online {
             // Your online files lay themselves out in the area (and scroll their own list).
             let area = main.shrink2(vec2(40.0, 24.0));
@@ -225,6 +228,12 @@ fn dropped(app: &mut FigApp, ctx: &egui::Context) {
             app.toast(tr("Drop a .figcraft, .fig, .jam, .sketch, .json, .svg or image file."));
             continue;
         }
+        // Connected to an account: a file dropped from this computer goes into it.
+        if app.session.unified() {
+            let path = f.path();
+            crate::unified::import(app, ctx, json!({"path": path.to_string_lossy()}));
+            continue;
+        }
         crate::pending_open::open_dropped(app, &f);
     }
 }
@@ -252,8 +261,11 @@ fn sidebar(app: &mut FigApp, ui: &mut Ui, t: &Tokens, left: Rect) {
     });
     y += widgets::FIELD_H + 12.0;
     for (section, icon, label) in Section::ALL {
-        // Your files are there only once the page is signed in to an account.
-        if section == Section::Account && !account::available(app) {
+        // Your files are there only once the page is signed in to an account. Connected to one,
+        // the app has that one list: no Recents and no Online beside it.
+        if (section == Section::Account && !account::available(app))
+            || (app.session.unified() && matches!(section, Section::Recents | Section::Online))
+        {
             continue;
         }
         let r = Rect::from_min_size(pos2(left.min.x + 8.0, y), vec2(SIDEBAR - 16.0, 32.0));
@@ -315,9 +327,13 @@ fn search_results(app: &mut FigApp, ui: &mut Ui, t: &Tokens) {
     heading(ui, t, tr("Search results"));
     let query = app.ui.home_view.file_query.trim().to_lowercase();
     let mut count = open_files(app, ui, t, &query);
-    count += crate::home_recents::section(app, ui, t, &query);
+    // Connected to an account, the files are the account's: not the recent files, nor the online ones.
+    let unified = app.session.unified();
+    if !unified {
+        count += crate::home_recents::section(app, ui, t, &query);
+    }
 
-    let online: Vec<_> = app.session.prefs.online_files.iter().filter(|f| file_matches(&f.name, &f.server, &query)).cloned().collect();
+    let online: Vec<_> = app.session.prefs.online_files.iter().filter(|f| !unified && file_matches(&f.name, &f.server, &query)).cloned().collect();
     let mut open_online = None;
     if !online.is_empty() {
         subheading(ui, t, tr("Online files"));
@@ -614,6 +630,12 @@ fn template_grid(app: &mut FigApp, ui: &mut Ui, t: &Tokens, list: &[&Template]) 
         && app.run("file.newFromTemplate", json!({"template": template.id, "name": tr(template.name)})).is_some()
     {
         app.ui.home = false;
+        // A file from a template is the account's too once it is made.
+        if app.session.unified()
+            && let Some(ctx) = app.ui_context.clone()
+        {
+            crate::unified::keep_open_file(app, &ctx);
+        }
     }
 }
 

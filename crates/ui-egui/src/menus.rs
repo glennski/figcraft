@@ -100,6 +100,24 @@ pub fn invoke(app: &mut FigApp, id: &str) {
             app.ui.pages_focus = None;
             app.run(id, json!({}));
         }
+        // Connected to a server account the app has one list of files, the account's: what opens a
+        // file from this computer puts it there, and a new file is made there.
+        "file.open" if app.session.unified() => app.import_to_account_dialog(),
+        "file.new" if app.session.unified() => {
+            if let Some(ctx) = app.ui_context.clone() {
+                crate::unified::new_file(app, &ctx);
+            }
+        }
+        "file.newBoard" if app.session.unified() => {
+            if app.run(id, json!({})).is_some()
+                && let Some(ctx) = app.ui_context.clone()
+            {
+                crate::unified::keep_open_file(app, &ctx);
+            }
+        }
+        "file.saveAs" if app.session.unified() && crate::unified::save_words(app, app.session.ds().map_or(0, |d| d.uid)).is_some() => {
+            app.save_copy_dialog();
+        }
         "file.open" => app.open_dialog(),
         // From the keyboard, a menu or the Actions palette, typing goes on in what was made.
         "board.nextSticky" | "board.mindMapAdd" | "board.mindMap" | "board.codeBlock" => {
@@ -276,6 +294,22 @@ fn is_plugin_command(id: &str) -> bool {
     id.starts_with("plugins.") || id.starts_with("plugin.")
 }
 
+/// What the menu says for `id` (the catalog's English `label`). Connected to a server account the
+/// app has one list of files, so File ▸ Open brings a file from this computer into the account, and
+/// Save as writes a copy of an account's file to this computer.
+fn shown_label(app: &FigApp, id: &str, label: &str) -> String {
+    if app.session.unified() {
+        match id {
+            "file.open" => return tr("Import a file from this computer…").to_string(),
+            "file.saveAs" if crate::unified::save_words(app, app.session.ds().map_or(0, |d| d.uid)).is_some() => {
+                return tr("Save a copy…").to_string();
+            }
+            _ => {}
+        }
+    }
+    i18n::menu_item(id, label).into_owned()
+}
+
 /// Draw one level of the main menu: `prefix` is the menu path ("File", "Edit/Copy as").
 fn menu_level(app: &mut FigApp, ui: &mut Ui, prefix: &str) -> bool {
     let t = Tokens::get(ui.ctx());
@@ -296,6 +330,10 @@ fn menu_level(app: &mut FigApp, ui: &mut Ui, prefix: &str) -> bool {
                 continue;
             }
             last_sep = false;
+            // One list of files: the account's (the Recents are not what the app shows).
+            if m.id == "file.openRecent" && app.session.unified() {
+                continue;
+            }
             if m.id == "file.openRecent" {
                 if recent_menu(app, ui, prefix, m.label, &i18n::menu_item(m.id, m.label), &t) {
                     return true;
@@ -305,7 +343,8 @@ fn menu_level(app: &mut FigApp, ui: &mut Ui, prefix: &str) -> bool {
             // One window in the browser.
             let enabled = available(m.id) && !(m.id == "window.new" && ui.ctx().embed_viewports());
             let checked = figcraft_engine::cmd::view::checked(&app.session, m.id).unwrap_or(false);
-            if item(ui, &i18n::menu_item(m.id, m.label), crate::shortcuts::shortcut(m.id).unwrap_or(""), enabled, checked, &t) && enabled {
+            let label = shown_label(app, m.id, m.label);
+            if item(ui, &label, crate::shortcuts::shortcut(m.id).unwrap_or(""), enabled, checked, &t) && enabled {
                 clicked = Some(m.id);
             }
         } else if let Some(rest) = m.menu.strip_prefix(prefix).and_then(|r| r.strip_prefix('/')) {
