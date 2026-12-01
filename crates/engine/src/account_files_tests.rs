@@ -167,6 +167,7 @@ fn a_file_of_the_account_has_nothing_unsaved_once_the_server_has_everything() {
     assert!(s.live_doc(s.docs.last().unwrap().uid) && s.account_doc(s.docs.last().unwrap().uid));
     assert_eq!(s.live.get(opened).unwrap().doc_uid, Some(s.docs.last().unwrap().uid));
     assert!(!s.docs.last().unwrap().is_dirty(), "a file just opened from the server");
+    assert_eq!(s.live().shared(), Some(false), "its tab is marked as one only you are in");
     // An edit is unsaved until the server confirms it.
     s.execute("shape.rectangle", &json!({"x": 0, "y": 0, "width": 40, "height": 40})).unwrap();
     assert!(s.docs.last().unwrap().is_dirty(), "on its way");

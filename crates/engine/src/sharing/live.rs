@@ -257,7 +257,8 @@ impl Live {
     /// yours on a server that only you get into now, `None` no session (or one still on its way).
     pub fn shared(&self) -> Option<bool> {
         let there = matches!(self.status, Status::Live | Status::Reconnecting { .. });
-        there.then(|| self.share.as_ref().is_none_or(|s| s.links.is_some()))
+        // A file of your account is yours alone (nobody else has a way in to it).
+        there.then(|| self.account.is_none() && self.share.as_ref().is_none_or(|s| s.links.is_some()))
     }
 
     /// The name of the session's file, once known.
