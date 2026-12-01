@@ -71,7 +71,9 @@ fn route(cx: &Ctx, req: &Req, path: &str) -> HttpResponse {
     if !known {
         return fail(404, "not_found", "There is no such request.");
     }
-    let who = match authenticate(cx, req) {
+    // Ending a credential takes whatever scope it has; everything else is the scope `files`.
+    let ends = method == "DELETE" && segments.as_slice() == ["session"];
+    let who = match authenticate(cx, req, !ends) {
         Ok(a) => a,
         Err(r) => return r,
     };
@@ -87,18 +89,22 @@ fn route(cx: &Ctx, req: &Req, path: &str) -> HttpResponse {
     }
 }
 
-/// The account the request is from, or the answer that says it isn't.
-fn authenticate(cx: &Ctx, req: &Req) -> Result<Asker, HttpResponse> {
+/// The account the request is from, or the answer that says it isn't. An access token must have
+/// the scope `files` when `files` says so (a web session has every scope).
+fn authenticate(cx: &Ctx, req: &Req, files: bool) -> Result<Asker, HttpResponse> {
     let http = req.http;
     if let Some(header) = http.header("authorization") {
         let token = header.split_once(' ').filter(|(scheme, _)| scheme.eq_ignore_ascii_case("bearer")).map(|(_, t)| t.trim());
-        return match token.and_then(|t| cx.accounts.access(t, now()).map(|account| Asker { account, token: t.to_string(), cookie: false })) {
-            Some(asker) => Ok(asker),
-            None => {
-                Err(fail(401, "unauthorized", "The access token isn't valid or has expired.")
-                    .with("WWW-Authenticate", "Bearer error=\"invalid_token\""))
-            }
+        let Some((token, granted)) = token.and_then(|t| Some((t, cx.accounts.access_scoped(t, now())?))) else {
+            return Err(
+                fail(401, "unauthorized", "The access token isn't valid or has expired.").with("WWW-Authenticate", "Bearer error=\"invalid_token\"")
+            );
         };
+        if files && !granted.allows("files") {
+            return Err(fail(403, "insufficient_scope", "The access token doesn't have the scope files.")
+                .with("WWW-Authenticate", "Bearer error=\"insufficient_scope\", scope=\"files\""));
+        }
+        return Ok(Asker { account: granted.account, token: token.to_string(), cookie: false });
     }
     let Some(who) = &req.who else { return Err(fail(401, "unauthorized", "Sign in first.")) };
     // A browser says what started the request: another site's script can't act as the person.

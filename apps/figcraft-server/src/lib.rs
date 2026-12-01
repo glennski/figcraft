@@ -19,7 +19,7 @@ pub mod disk;
 pub mod store;
 pub mod web;
 
-use std::net::{SocketAddr, TcpListener};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener};
 use std::sync::Arc;
 
 use figcraft_collab_net::hub::Hosting;
@@ -28,6 +28,8 @@ use crate::accounts::Accounts;
 use crate::config::Config;
 use crate::store::{SharedStore, Store};
 use crate::web::WebService;
+use crate::web::mcp::{AccountFiles, StoreFiles};
+use crate::web::oauth::Origin;
 
 /// A running server. Dropping it stops it: open files are saved, everyone is told the server is
 /// restarting (their apps reconnect once it is back).
@@ -76,14 +78,37 @@ fn announce_setup(accounts: &Accounts, cfg: &Config, listen: SocketAddr) -> Resu
     Ok(())
 }
 
+/// How this machine reaches the server that listens on `addr` (an agent's session joins files
+/// through it): the address itself, or this machine's own for "every interface".
+fn loopback(addr: SocketAddr) -> SocketAddr {
+    let ip = match addr.ip() {
+        IpAddr::V4(v4) if v4.is_unspecified() => IpAddr::V4(Ipv4Addr::LOCALHOST),
+        IpAddr::V6(v6) if v6.is_unspecified() => IpAddr::V6(Ipv6Addr::LOCALHOST),
+        ip => ip,
+    };
+    SocketAddr::new(ip, addr.port())
+}
+
 /// Start serving `cfg.data` on `cfg.listen`. Files that can't be read are skipped and logged.
 pub fn start(cfg: &Config) -> Result<Running, String> {
-    start_checking(cfg, None)
+    launch(cfg, None, None)
+}
+
+/// [`start`] with `agent_files` as the account files MCP agents list, create and open, in place of
+/// the server's own (tests that stand in for them).
+#[cfg(test)]
+fn start_with(cfg: &Config, agent_files: Arc<dyn AccountFiles>) -> Result<Running, String> {
+    launch(cfg, None, Some(agent_files))
 }
 
 /// [`start`], checking people connected through an account this often when `recheck` says
 /// (tests; the default is a few seconds).
+#[cfg(test)]
 fn start_checking(cfg: &Config, recheck: Option<std::time::Duration>) -> Result<Running, String> {
+    launch(cfg, recheck, None)
+}
+
+fn launch(cfg: &Config, recheck: Option<std::time::Duration>, agent_files: Option<Arc<dyn AccountFiles>>) -> Result<Running, String> {
     cfg.check()?;
     let mut store = Store::open(&cfg.data, cfg.store())?;
     for p in store.problems() {
@@ -105,9 +130,12 @@ fn start_checking(cfg: &Config, recheck: Option<std::time::Duration>) -> Result<
         if let Some(every) = recheck {
             store.set_recheck(every);
         }
-        // The web API changes files too: it and the hub share the store.
+        // The web API and the MCP tools change files too: they and the hub share the store.
         let store = SharedStore::new(store);
-        let web = WebService::new(accounts, store.clone(), cfg.web_dir.clone(), public.secure);
+        let scheme = if public.secure { "https" } else { "http" };
+        let origin = Origin::new(cfg.public()?.map(|e| format!("{scheme}://{}", e.host)), format!("{scheme}://{}", public.host), addr);
+        let files = agent_files.unwrap_or_else(|| Arc::new(StoreFiles::new(store.clone())));
+        let web = WebService::new(accounts, store.clone(), cfg.web_dir.clone(), public.secure).with_agents(origin, files, loopback(addr));
         Hosting::serve_with_http(listener, store, cfg.net(), Arc::new(web))
     } else {
         Hosting::serve(listener, store, cfg.net())
@@ -147,6 +175,8 @@ mod download_burst_tests;
 #[cfg(test)]
 mod dst_crash_tests;
 #[cfg(test)]
+mod e2e_tests;
+#[cfg(test)]
 mod hardening_tests;
 #[cfg(test)]
 mod idle_io_tests;
@@ -158,6 +188,10 @@ mod library_assets_tests;
 mod library_detach_tests;
 #[cfg(test)]
 mod library_tests;
+#[cfg(test)]
+mod mcp_tests;
+#[cfg(test)]
+mod oauth_tests;
 #[cfg(test)]
 mod owned_tests;
 #[cfg(test)]

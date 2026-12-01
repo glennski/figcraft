@@ -23,6 +23,9 @@ figcraft-collab-net = { workspace = true }
 figcraft-format = { workspace = true }
 # Checking plugin bundles before the plugin directory keeps them (never run here).
 figcraft-plugin = { workspace = true }
+# The agents MCP over HTTP serves: a headless engine session per MCP session (docs/server-accounts.md).
+figcraft-mcp = { workspace = true }
+figcraft-engine = { workspace = true }
 log = { workspace = true }
 # The week a library analytics count falls in.
 chrono = { workspace = true }
@@ -50,6 +53,5 @@ rustix = { version = "1", default-features = false, features = ["std", "fs"] }
 # Crafting hostile archives (zip bombs) in tests.
 zip = { workspace = true }
 wat = { workspace = true }
-figcraft-engine = { workspace = true }
 figcraft-doc = { workspace = true }
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }

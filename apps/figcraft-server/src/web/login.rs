@@ -62,6 +62,7 @@ fn show_or_continue(cx: &Ctx, req: &Req) -> HttpResponse {
     }
     let body = format!(
         "<p>You are signed in as {} ({}).</p><div><a class=\"btn\" href=\"/\">Open FigCraft</a> \
+         <a class=\"btn\" href=\"/account/connections\">Connected apps</a> \
          <form class=\"inline\" method=\"post\" action=\"/logout\">{}<button class=\"plain\" type=\"submit\">Sign out</button></form></div>",
         escape(&who.account.name),
         escape(&who.account.email),

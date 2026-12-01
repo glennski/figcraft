@@ -23,6 +23,7 @@ mod export_hidden_roots;
 mod export_profile;
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod export_xml;
+mod extension;
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod garbage;
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]

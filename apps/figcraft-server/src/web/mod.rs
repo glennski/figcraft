@@ -16,6 +16,8 @@ use crate::store::{SharedStore, now};
 mod api;
 mod assets;
 mod login;
+pub mod mcp;
+pub mod oauth;
 mod setup;
 pub(crate) mod util;
 
@@ -29,6 +31,8 @@ pub struct Ctx {
     /// Reached over TLS (a `wss://` `public_url`): cookies are `Secure` and `__Host-` prefixed.
     pub secure: bool,
     pub throttle: Throttle,
+    pub oauth: oauth::OAuth,
+    pub mcp: mcp::Mcp,
 }
 
 impl Ctx {
@@ -67,7 +71,7 @@ impl Req<'_> {
 type Handler = fn(&Ctx, &Req) -> Option<HttpResponse>;
 
 /// The router: setup, sign-in, then the web client for everything else.
-const CHAIN: &[Handler] = &[setup::handle, login::handle, api::handle, assets::handle];
+const CHAIN: &[Handler] = &[setup::handle, login::handle, oauth::handle, mcp::handle, api::handle, assets::handle];
 
 /// Failures counted per key in a window, so guessing is slow: sign-ins per address and per
 /// account, setup tokens per address.
@@ -113,7 +117,16 @@ pub struct WebService {
 
 impl WebService {
     pub fn new(accounts: Arc<Accounts>, store: SharedStore, web_dir: Option<PathBuf>, secure: bool) -> WebService {
-        WebService { cx: Ctx { accounts, store, web_dir, secure, throttle: Throttle::default() } }
+        let oauth = oauth::OAuth::open(accounts.dir());
+        WebService { cx: Ctx { accounts, store, web_dir, secure, throttle: Throttle::default(), oauth, mcp: mcp::Mcp::default() } }
+    }
+
+    /// Say where the server is (`origin`: the address its OAuth documents and links name) and let
+    /// MCP agents act on `files`, joining them at `local`.
+    pub fn with_agents(mut self, origin: oauth::Origin, files: Arc<dyn mcp::AccountFiles>, local: std::net::SocketAddr) -> WebService {
+        self.cx.oauth.set_origin(origin);
+        self.cx.mcp = mcp::Mcp::serving(files, local);
+        self
     }
 
     fn route(&self, mut http: HttpRequest) -> HttpResponse {

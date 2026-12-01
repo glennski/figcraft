@@ -3175,6 +3175,7 @@ dependencies = [
  "figcraft-doc",
  "figcraft-engine",
  "figcraft-format",
+ "figcraft-mcp",
  "figcraft-plugin",
  "getrandom 0.4.3",
  "log",

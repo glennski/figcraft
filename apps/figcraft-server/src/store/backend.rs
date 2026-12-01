@@ -38,7 +38,10 @@ impl Store {
 
 impl Backend for Store {
     fn admit(&mut self, file: &str, token: &str) -> Result<Admission, String> {
-        if let Some(t) = token.strip_prefix(super::owned::ACCT) {
+        // An account's hello: `acct.<ticket or access token>`, or an MCP session's own token as it
+        // is (a link can't carry the dot).
+        let account = token.strip_prefix(super::owned::ACCT).or_else(|| token.starts_with(crate::accounts::Kind::Agent.prefix()).then_some(token));
+        if let Some(t) = account {
             return self.admit_account(file, t);
         }
         let team = self.cfg.hosting.team;
