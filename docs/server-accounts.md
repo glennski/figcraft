@@ -31,20 +31,37 @@ one line to that chain, so parallel work doesn't collide.
 
 Pages are server-rendered HTML with **no JavaScript** (AGENTS.md: apps are Rust only; also what
 lets password managers save the form). Everything printed into a page is escaped. State-changing
-forms carry a CSRF token tied to the session. Every page sets `Content-Security-Policy:
-default-src 'self'` (the client's wasm needs `'wasm-unsafe-eval'`), `X-Frame-Options: DENY` (except where
-embedding is wanted), `Referrer-Policy: no-referrer`.
+forms carry a CSRF token: tied to the session once there is one (the SHA-256 of a fixed label and
+the session token, so only the cookie's holder can compute it), and, before there is one (`/login`,
+`/setup`), the value of a short-lived `figcraft-csrf` cookie sent back as a field (double submit).
+A `POST` a browser says came from another site (`Sec-Fetch-Site` other than `same-origin`/`none`)
+is refused. Pages set `Content-Security-Policy: default-src 'none'` with the one inline style
+sheet pinned by its hash (and `form-action 'self'`, `frame-ancestors 'none'`); the web client's
+files get a policy that lets its wasm run (`'wasm-unsafe-eval'`, plus `'unsafe-inline'` scripts,
+because trunk's loader is inline). Every response sets `X-Frame-Options: DENY` (except where
+embedding is wanted), `Referrer-Policy: no-referrer` and, unless a handler says otherwise,
+`Cache-Control: no-store`. The server answers at the root of its host name: its links are
+absolute paths (`/login`), so it can't live under a path prefix of another site.
+
+Status: `setup`, `login` and `assets` are built; `api`, `oauth` and `mcp` are not yet.
 
 ## Accounts
 
-- `accounts.json` in the data directory (written atomically, owner-readable only): per account an
-  `id` (random, URL-safe), `name`, `email` (unique, compared lower-cased), `password` (Argon2id
-  PHC string), `created`, `admin: bool`.
+- `accounts.json` in the data directory (written atomically, owner-readable only):
+  `{"accounts": [...]}`, per account an `id` (random, URL-safe), `name`, `email` (unique, compared
+  lower-cased), `password` (Argon2id PHC string, default parameters of the `argon2` crate), `created`
+  (seconds), `admin: bool`. Passwords are at least 10 characters. The server reloads the file when
+  it changes, so `figcraft-server user …` works on a running server.
+- Accounts are on when the config has `accounts = true` or a `web_dir`; otherwise the server is
+  what it was and none of this exists.
 - First start: with no account, every page redirects to `/setup`, which needs the **setup token**
-  the server prints to its log at start (like `key`) and creates the first account (admin). No
+  the server prints to its log at start (like `key`; also kept in `setup.token` in the data
+  directory until the first account exists) and creates the first account (admin). No
   open registration; further accounts: `figcraft-server user add|list|remove|passwd`.
-- Sign-in attempts are rate-limited per address and per account; a wrong password and an unknown
-  email answer identically and take the same time.
+- Sign-in attempts are rate-limited per address (10 failures in 15 minutes) and per account (5); a
+  wrong password and an unknown email answer identically and do the same work (a hash is verified
+  either way). Wrong setup tokens are limited per address too. A locked account stays locked for
+  its window even for the right password, so someone who knows an email can make that person wait.
 
 ## Credentials
 
@@ -55,7 +72,17 @@ embedding is wanted), `Referrer-Policy: no-referrer`.
 | Refresh token | `fcr_…` | request body only | 90 days, rotated on use |
 | WebSocket ticket | `fcw_…` | the hello's token as `acct.fcw_…` | 60 s, single use |
 
-Only SHA-256 hashes of tokens are stored (`sessions.json`); nothing secret is logged. A browser
+The cookie is `__Host-figcraft` only when the server knows it is behind TLS (a `wss://`
+`public_url`); over plain HTTP, which browsers refuse that prefix on, it is `figcraft` without
+`Secure`. Its `Max-Age` is 400 days; the 30 days are the server's: a session is extended to a full
+30 days when it is used more than an hour after it was last extended. A credential also stops
+working when its account is removed or its password changed (it remembers which password it was
+made under), even if that happened through the `user` command in another process. A used refresh
+token is gone; presenting an already-rotated one just fails (no family-wide revocation yet).
+
+Only SHA-256 hashes of tokens are stored (`sessions.json`: `{"credentials": [...]}`, each with the
+hash, kind, account, times and a family id tying an access token to its refresh token); nothing
+secret is logged except the setup token, deliberately, until it is used. A browser
 can't hand its `HttpOnly` cookie to a WebSocket hello, so a signed-in page asks
 `GET /api/v1/ws-ticket` (cookie-authenticated) and sends the ticket. Native clients send their
 access token as `acct.fct_…`. The store's `admit` resolves an `acct.` token to an account and
@@ -126,4 +153,5 @@ refused); exports come back as data. (`figcraft-cli mcp` keeps requiring both au
 
 `packaging/server/Dockerfile` builds the server **and** the web client (`trunk`) into one image
 with `figcraft-cli`; `packaging/server/docker-compose.yml` runs it with a data volume and an
-optional Caddy for TLS. First start prints the setup token to the container log.
+optional Caddy for TLS (`--profile tls`). First start prints the setup token to the container log.
+How to run it, make accounts and back up: `packaging/server/README.md`.

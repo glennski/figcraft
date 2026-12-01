@@ -6,8 +6,11 @@ to it stays there when everyone has left; people open it with a **share link** t
 restart (or a crash) loses nothing that was confirmed, and apps reconnect where they were. It is
 headless, native only (no web build), and runs on the same platforms as the desktop app.
 
-There are no user accounts yet: a share link is the access to one file, and the **server key**
-manages files (publishing, links, removal). Accounts and per-person permissions come later. A file
+Unless you turn on [accounts](#accounts-and-the-web-client) there are no user accounts: a share
+link is the access to one file, and the **server key** manages files (publishing, links, removal).
+With accounts, people also sign in to the server and its web editor; files keep working as
+described here either way (per-account files come with the next steps of
+[`server-accounts.md`](server-accounts.md)). A file
 can also hold a **team library** that other files use through one of its links (see
 [Team libraries](#team-libraries)), and the server can keep a **plugin directory** for the team (see
 [Plugin directory](#plugin-directory)). A server can also be **open to the public**: anyone
@@ -44,6 +47,40 @@ Releases also ship it ready-built for Linux (`figcraft-server-<version>-linux-x8
   it, so even a hard kill loses nothing confirmed (a file's log is then folded into a new snapshot
   the next time everyone leaves it). Apps that were in a file keep editing and reconnect once the
   server is back, as the same participants.
+
+## Accounts and the web client
+
+Set `web_dir` (`--web-dir DIR`: the folder of a web build, with its `index.html`) or
+`accounts = true` and the same port also answers plain HTTP: a sign-in page, the first-run setup
+and the web editor. Without either, none of this exists and the server behaves as described in the
+rest of this page. The design (what comes next: the API, OAuth, MCP over HTTP, files that belong
+to accounts) is in [`server-accounts.md`](server-accounts.md); this is what runs today.
+
+- **The first account.** While there is none, every page leads to `/setup`. The server logs a
+  line (`no account yet: open … and enter the setup token …`) and keeps the token in `setup.token`
+  in the data directory until it is used; the page asks for it, then for a name, an email and a
+  password, and makes the first account (an administrator). Nothing else can create one over
+  the network: there is no open registration. `figcraft-server user add EMAIL --admin` does it
+  from the machine instead.
+- **More accounts**: `figcraft-server user add EMAIL [--name NAME] [--admin] [--password-stdin]`,
+  `user list`, `user passwd EMAIL [--password-stdin]` and `user remove EMAIL`, on the data
+  directory (a running server notices the change by itself). The password is asked for without
+  echo, or read from standard input; never an argument. A new password or a removed account ends
+  that person's sessions.
+- **Signing in** (`/login`, `/logout`) gives a cookie session of 30 days that lasts as long as it
+  is used. Passwords are kept as Argon2id hashes, sessions only as SHA-256 hashes
+  (`accounts.json`, `sessions.json`). Wrong guesses are limited per address (10 in 15 minutes) and
+  per account (5), and a wrong password and an unknown email look the same. The pages are plain
+  HTML without JavaScript.
+- **The web editor** is the `web_dir`, served only to signed-in people (everyone else is sent to
+  `/login`). It is a build of `apps/figcraft-web` (`trunk build --release`, or the `dist/web` of
+  [`packaging/web/package.sh`](../packaging/web/package.sh)); the Docker image has it built in.
+  Hashed files are cached for a year, the index is checked every time. Files over 128 MiB are not
+  served.
+- **Behind TLS** set `public_url = "wss://…"`: the cookie is then `Secure` (and named
+  `__Host-figcraft`). Without it the cookie works over plain HTTP, for a trusted network or a
+  test. The pages are served at the root of the host name, so give the server a name of its own
+  (not a path of another site).
 
 ## Publishing a file
 
@@ -175,8 +212,9 @@ Scripts and agents use `collab.files {refresh?}`, `collab.openFile {file}`,
 
 A server only your team reaches (a private network, an allowlist in front of it) can list the files
 shared from it now for everyone who reaches it: set `team_files = "edit"` (or `"comment"`,
-`"view"`: what the list lets people do). There are no accounts: reaching the server is what lets
-someone in, so keep it off on a server open to anyone.
+`"view"`: what the list lets people do). The list doesn't use accounts (even with
+[accounts](#accounts-and-the-web-client) on): reaching the server is what lets someone in, so keep
+it off on a server open to anyone.
 
 - **What is listed.** A file is on the list while a link of its own has a join code: **Share ▸
   Start sharing** puts it there (the app makes such links), **Stop sharing** takes it off. Files
@@ -337,6 +375,7 @@ port as everything else; no other service is involved.
 | `figcraft-server reports` | What people in files reported to you: when, which file, the link and address they came with, why |
 | `figcraft-server block-ip IP` | Refuse an address (an IPv6 address: its /64) and drop its connections; kept in `blocked.json` |
 | `figcraft-server unblock-ip IP` / `blocked` | Accept it again / list the blocked addresses |
+| `figcraft-server user list` / `add EMAIL [--name NAME] [--admin] [--password-stdin]` / `passwd EMAIL [--password-stdin]` / `remove EMAIL` | The [accounts](#accounts-and-the-web-client): list, add, change a password, remove; the password is asked for or read from standard input |
 
 Each takes `--data` (or `--config`). When a server is running on the directory, the command asks
 it over the same port with the server key (so a revoked link's users are disconnected at once);
@@ -379,6 +418,8 @@ are errors):
 | `messages_per_second` | 200 | Open: messages an address may send a second (a burst of four seconds' worth) |
 | `team_files` | (none) | The [team list](#the-team-list): everyone who reaches the server sees the files shared from it now and opens them with this access, `edit`, `comment` or `view` |
 | `web_url` | (none) | Where your browser build is served (`https://figcraft.example.com/app/`): the team list's browser links point there |
+| `web_dir` | (none) | The web client's files (a folder with `index.html`), served to signed-in people; turns [accounts](#accounts-and-the-web-client) on |
+| `accounts` | false | Accounts, sign-in and first-run setup (on too whenever `web_dir` is set) |
 
 Each key can also come from the environment, as `FIGCRAFT_SERVER_` and the key in capitals
 (`public_url` is `FIGCRAFT_SERVER_PUBLIC_URL`, `max_file_mb` is `FIGCRAFT_SERVER_MAX_FILE_MB`):
@@ -398,6 +439,9 @@ behaves as before (blocked addresses, report rates and the limits on
 <data>/LOCK                    held while the server (or a command) uses the directory
 <data>/server.json             where the running server listens (read by the commands)
 <data>/server.key              the server key
+<data>/accounts.json           the accounts (accounts mode): id, name, email, Argon2id hash of the password
+<data>/sessions.json           sessions and tokens of accounts, as SHA-256 hashes only
+<data>/setup.token             the first-run setup token, until the first account exists
 <data>/files/<id>/meta.json    the file's name, when it was created and last changed
 <data>/files/<id>/links.json   its links: id, access, label, created, SHA-256 of the token, for
                                a link with a join code its stretched hash and the wrapped token,
@@ -796,8 +840,13 @@ browser's `figcraft-server` meta tag as described in the
 publishing key. That guide also covers browser requirements, fonts and static-file delivery.
 
 **In Docker instead of systemd.** [`packaging/server/Dockerfile`](../packaging/server/Dockerfile)
-builds a small image (the binary on a distroless base, no shell) that runs as an unprivileged
-user, keeps its files in the `/data` volume and stops gracefully on `docker stop`. Build it from
+builds a small image (the server, `figcraft-cli` and the web editor on a distroless base, no shell) that
+runs as an unprivileged user, keeps its files in the `/data` volume and stops gracefully on
+`docker stop`. The image's own settings serve the web editor, which turns
+[accounts](#accounts-and-the-web-client) on (the first start logs a setup token); the settings file
+below has no `web_dir`, so it keeps the plain server. For the editor, a compose file with a data
+volume and an optional Caddy for TLS, the first account and backups, see
+[`packaging/server/README.md`](../packaging/server/README.md). Build it from
 the repository root, give it a settings file with your `public_url`, and publish its port on the
 loopback interface only (ports Docker publishes bypass `ufw`), with the proxy from step 4 in front
 (connections then come from Docker's bridge, so a `trusted_proxy` is that bridge's gateway address,
@@ -884,4 +933,7 @@ sudo systemctl start figcraft-server
   (`MemoryHigh`, `MemoryMax`, `IPAddressAllow=localhost`); `install.sh` builds as an unprivileged
   user, runs the binary only as the server's account, never replaces someone else's Caddyfile and
   never cuts off SSH or other services when it turns `ufw` on.
-- **Not there yet**: user accounts, per-person permissions, audit logs, end-to-end encryption.
+- **Accounts** (when on): passwords are Argon2id hashes, sessions and tokens SHA-256 hashes, compared in
+  constant time; the files holding them are owner-only; guessing is limited per address and per
+  account. Over plain HTTP (no `wss://` `public_url`) a password crosses the network readable: use TLS.
+- **Not there yet**: per-person permissions on files, audit logs, end-to-end encryption.
