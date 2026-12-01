@@ -268,7 +268,7 @@ draft exists:
 | `figcraft-server-<v>-docker.zip` | one folder: `docker-compose.yml`, `.env.example`, a `Caddyfile` sample, `README.md` (first start, HTTPS, backups, upgrade) and the licences |
 | `docker-compose.yml` | the same compose file on its own |
 
-The compose file is `packaging/server/docker-compose.yml` with three tokens filled in: `@VERSION@`
+The compose file is `packaging/server/docker-compose.release.yml` with three tokens filled in: `@VERSION@`
 (the version, which is also the image tag), `@IMAGE@` (the image name) and `@GIT_URL@` (the clone
 URL of the commented `build:` alternative, `<url>#v<version>`). The script refuses a version that
 is not `X.Y.Z` or `X.Y.Z-suffix`, and a template without `@VERSION@` and `@IMAGE@`, so a pinned
@@ -294,7 +294,7 @@ The image carries an `org.opencontainers.image.source` label, which links the pa
 repository and its permissions.
 
 **First publish.** Publishing the first release and its image is the maintainer's step; nothing here
-runs without a push to `release`. Before it: the Dockerfile and `docker-compose.yml` must exist in
+runs without a push to `release`. Before it: the Dockerfile and `docker-compose.release.yml` must exist in
 `packaging/server/` (the packaging step fails otherwise), the `release` environment needs its secrets
 (`LINUX_SIGNING_KEY` among them, optional), and an organisation policy that caps `GITHUB_TOKEN` must
 still allow `packages: write`.

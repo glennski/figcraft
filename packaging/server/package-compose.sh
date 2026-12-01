@@ -5,7 +5,7 @@
 #                                                README.md and the licences, in one folder
 #   $DIST/docker-compose.yml                     the same compose file, as a download of its own
 #
-# The compose file is packaging/server/docker-compose.yml with these tokens filled in (it must
+# The compose file is packaging/server/docker-compose.release.yml with these tokens filled in (it must
 # contain @IMAGE@ and @VERSION@; @GIT_URL@ is for the commented build-from-GitHub alternative):
 #
 #   @VERSION@  the release version, which is also the image tag
@@ -16,7 +16,7 @@
 # Env:   IMAGE    ghcr.io/storytold/figcraft-server       (a fork passes its own, lower-case)
 #        GIT_URL  https://github.com/storytold/figcraft.git
 #        DIST     $ROOT/dist/release
-#        COMPOSE_TEMPLATE  packaging/server/docker-compose.yml (to test another file)
+#        COMPOSE_TEMPLATE  packaging/server/docker-compose.release.yml (to test another file)
 #
 # Builds nothing and needs no Docker: it only fills in text and zips it. The release workflow
 # builds and pushes the image itself.
@@ -39,7 +39,7 @@ VERSION="$1"
 IMAGE="${IMAGE:-ghcr.io/storytold/figcraft-server}"
 GIT_URL="${GIT_URL:-https://github.com/storytold/figcraft.git}"
 DIST="${DIST:-$ROOT/dist/release}"
-TEMPLATE="${COMPOSE_TEMPLATE:-$HERE/docker-compose.yml}"
+TEMPLATE="${COMPOSE_TEMPLATE:-$HERE/docker-compose.release.yml}"
 # Both go into sed and into a file people run: keep them to the characters an image name and a
 # clone URL have. A registry may carry a port (host:5000/name); a tag does not belong here.
 [[ "$IMAGE" =~ ^[a-z0-9][a-z0-9._-]*(:[0-9]+)?(/[a-z0-9][a-z0-9._-]*)+$ ]] || die "IMAGE must be a lower-case image name without a tag: $IMAGE"

@@ -1,0 +1,55 @@
+# FigCraft server with its web editor, from the release image. The release workflow fills in the
+# tokens (@IMAGE@, @VERSION@, @GIT_URL@) and ships the result as docker-compose.yml; see
+# bundle/README.md. (docker-compose.yml next to this file is the one that builds from a checkout.)
+#
+#   cp .env.example .env
+#   docker compose up -d
+#   docker compose logs figcraft-server | grep "no account yet"    # the setup token (first start)
+
+name: figcraft-server
+
+services:
+  figcraft-server:
+    image: ${FIGCRAFT_IMAGE:-@IMAGE@}:${FIGCRAFT_VERSION:-@VERSION@}
+    # To build the same version from the source on GitHub instead of pulling the image, comment
+    # `image:` out and use:
+    # build:
+    #   context: @GIT_URL@#v@VERSION@
+    #   dockerfile: packaging/server/Dockerfile
+    restart: unless-stopped
+    environment:
+      # How people reach it. With HTTPS: wss://<your host>/ (this also makes cookies Secure).
+      # Empty counts as unset.
+      FIGCRAFT_SERVER_PUBLIC_URL: ${FIGCRAFT_SERVER_PUBLIC_URL:-}
+      # The proxy in front of it: only its X-Forwarded-For is believed. The default is Docker's
+      # private address ranges, which is where the caddy service connects from.
+      FIGCRAFT_SERVER_TRUSTED_PROXY: ${FIGCRAFT_SERVER_TRUSTED_PROXY:-172.16.0.0/12}
+    volumes:
+      - figcraft-data:/data
+    # Loopback only: ports Docker publishes bypass a host firewall. Caddy (below) is the way in.
+    ports:
+      - "127.0.0.1:47900:47900"
+    # A graceful stop saves and compacts the open files.
+    stop_grace_period: 30s
+
+  # HTTPS in front of it, with a certificate Caddy gets and renews itself. Put your host name in
+  # Caddyfile, set FIGCRAFT_SERVER_PUBLIC_URL=wss://<host>/ in .env, then start with
+  # `docker compose --profile caddy up -d`.
+  caddy:
+    image: caddy:2
+    profiles: ["caddy"]
+    restart: unless-stopped
+    depends_on:
+      - figcraft-server
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  figcraft-data:
+  caddy-data:
+  caddy-config:
