@@ -544,7 +544,8 @@ fn file_commands_stay_closed_to_plugins() {
 #[test]
 fn the_server_account_stays_closed_to_plugins() {
     let mut s = Session::new();
-    let calls = [("account.connect", json!({"url": "figcraft.example.com", "email": "a@b.test", "password": "x"})), ("account.disconnect", json!({}))];
+    let calls =
+        [("account.connect", json!({"url": "figcraft.example.com", "email": "a@b.test", "password": "x"})), ("account.disconnect", json!({}))];
     install(&mut s, manifest("org.test.account", "read", &[]), &script(&calls, OnRefusal::Report, ""));
     let out = ex(&mut s, "plugin.run", json!({"id": "org.test.account"}));
     assert!(out["output"].as_str().unwrap_or_default().contains("isn't available to plugins"), "{out}");

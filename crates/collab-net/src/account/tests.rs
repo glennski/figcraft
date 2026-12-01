@@ -530,7 +530,7 @@ fn renewing_replaces_the_refresh_token_on_disk_and_the_old_one_stops_working() {
     assert_eq!(accounts.files().unwrap().len(), 2);
     let second = refresh_token_on_disk(&path);
     assert_ne!(first, second, "the rotated refresh token is the one kept");
-    assert_eq!(server.seen(|s| s.refreshed_with.clone()), [first.clone()]);
+    assert_eq!(server.seen(|s| s.refreshed_with.clone()), std::slice::from_ref(&first));
 
     // Used again, the old one would be refused by the server: the app never sends it twice.
     expire(&accounts);
