@@ -82,3 +82,146 @@ jobs:
       AZURE_CERT_PROFILE: ${{ secrets.AZURE_CERT_PROFILE }}
       LINUX_SIGNING_KEY: ${{ secrets.LINUX_SIGNING_KEY }}
       ARTCRAFT_SERVICES_DISPATCH_TOKEN: ${{ secrets.ARTCRAFT_SERVICES_DISPATCH_TOKEN }}
+
+  # The server's Docker setup (docs/releasing.md, "Server release assets"): the compose bundle and
+  # the compose file on its own, attached to the draft the job above made and added to its
+  # SHA256SUMS.txt (and to SHA256SUMS.txt.asc, re-signed, when the release is signed). Only a real
+  # release run on the release branch: never the nightly dry run, never a published release.
+  server-docker-files:
+    name: Docker setup for the draft release
+    needs: [release]
+    if: ${{ needs.release.result == 'success' && github.event_name != 'schedule' && github.ref == 'refs/heads/release' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # The signing key is a release-environment secret.
+    environment: release
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+      OWNER: ${{ github.repository_owner }}
+      GIT_URL: ${{ github.server_url }}/${{ github.repository }}.git
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@v2.23.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Import the release signing key
+        id: key
+        uses: storytold/craft-common-actions/actions/import-signing-key@main
+        with:
+          key: ${{ secrets.LINUX_SIGNING_KEY }}
+      - name: Package the Docker setup and attach it
+        run: |
+          set -euo pipefail
+          # The image is the repository owner's (ghcr.io needs lower case), so a release cut from a fork
+          # points at the fork's image and sources.
+          export IMAGE="ghcr.io/${OWNER,,}/figcraft-server"
+          export DIST="$RUNNER_TEMP/docker-assets"
+          tag="v$VERSION"
+          if [ "$(gh release view "$tag" --json isDraft --jq .isDraft)" != true ]; then
+            echo "::error::$tag is not a draft release; bump the version before releasing again."
+            exit 1
+          fi
+          packaging/server/package-compose.sh "$VERSION"
+          cd "$DIST"
+          files=(docker-compose.yml "figcraft-server-$VERSION-docker.zip")
+          gh release download "$tag" --pattern 'SHA256SUMS.txt*' --dir . --clobber
+          test -f SHA256SUMS.txt || { echo "::error::$tag has no SHA256SUMS.txt"; exit 1; }
+          awk -v a="${files[0]}" -v b="${files[1]}" '{ n = $2; sub(/^[*]/, "", n) } n != a && n != b' SHA256SUMS.txt >SHA256SUMS.new
+          sha256sum -- "${files[@]}" >>SHA256SUMS.new
+          mv SHA256SUMS.new SHA256SUMS.txt
+          files+=(SHA256SUMS.txt)
+          if [ -f SHA256SUMS.txt.asc ]; then
+            if [ -z "${SIGNING_FPR:-}" ]; then
+              echo "::error::The release's SHA256SUMS.txt is signed but LINUX_SIGNING_KEY is empty: it can't be signed again."
+              exit 1
+            fi
+            gpg --batch --yes --local-user "$SIGNING_FPR" --armor --detach-sign -o SHA256SUMS.txt.asc SHA256SUMS.txt
+            gpgv --quiet --keyring "$SIGNING_PUBKEY" SHA256SUMS.txt.asc SHA256SUMS.txt
+            files+=(SHA256SUMS.txt.asc)
+          fi
+          gh release upload "$tag" --clobber -- "${files[@]}"
+          {
+            echo "Attached to draft **$tag**, pointing at \`$IMAGE:$VERSION\`:"
+            echo
+            sed 's/^/    /' SHA256SUMS.txt | grep -F -e docker-compose.yml -e -docker.zip
+          } >>"$GITHUB_STEP_SUMMARY"
+
+  # The server image on ghcr.io, for amd64 and arm64: <version>, and latest unless the version is a
+  # pre-release. Pushed only after the draft exists, so a failed build never leaves an image behind.
+  # The first push of a package is private; see docs/releasing.md, "The server image".
+  server-image:
+    name: Server image on ghcr.io
+    needs: [release]
+    if: ${{ needs.release.result == 'success' && github.event_name != 'schedule' && github.ref == 'refs/heads/release' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+      PRERELEASE: ${{ needs.release.outputs.prerelease }}
+      OWNER: ${{ github.repository_owner }}
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@v2.23.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      # The browser client needs the fonts (the Dockerfile reads them from the craft-fonts build
+      # context). Keep the ref in step with craft-fonts-ref above.
+      - name: Check out craft-fonts
+        uses: storytold/craft-common-actions/actions/checkout-craft-fonts@main
+        with:
+          ref: 37827adc41fd165f9a9234ac40f94dbad353aa69
+      - name: Apply version override
+        if: inputs.version != ''
+        run: cargo run --locked -q -p xtask -- version set "$VERSION"
+      - name: Name the image and its tags
+        id: image
+        run: |
+          set -euo pipefail
+          # ghcr.io needs lower case; the image belongs to whoever runs the workflow (a fork's owner).
+          image="ghcr.io/${OWNER,,}/figcraft-server"
+          tags="$image:$VERSION"
+          if [ "$PRERELEASE" != true ]; then
+            tags="$tags"$'\n'"$image:latest"
+          fi
+          {
+            echo "tags<<TAGS_EOF"
+            echo "$tags"
+            echo "TAGS_EOF"
+          } >>"$GITHUB_OUTPUT"
+      - uses: docker/setup-qemu-action@v4.4.0
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@v4.4.1
+      - uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          file: packaging/server/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.image.outputs.tags }}
+          build-contexts: |
+            craft-fonts=craft-fonts
+          # The source label ties the package to this repository on ghcr.io.
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ env.VERSION }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=MIT OR Apache-2.0
