@@ -210,3 +210,5 @@ mod team_tests;
 mod test_util;
 #[cfg(test)]
 mod web_tests;
+#[cfg(test)]
+mod web_theme_tests;

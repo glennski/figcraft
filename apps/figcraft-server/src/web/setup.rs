@@ -3,6 +3,7 @@
 
 use figcraft_collab_net::hub::HttpResponse;
 
+use super::theme::PRODUCT_NAME;
 use super::util::{error, form, form_csrf, form_csrf_ok, hidden, input, page, with_cookie};
 use super::{Ctx, Req, login};
 use crate::store::now;
@@ -30,7 +31,7 @@ fn show(cx: &Ctx, req: &Req, status: u16, problem: &str, (name, email): (&str, &
         "<p>Create the first account. It becomes the administrator. The setup token is in the server's log \
          from when it started (and in <code>setup.token</code> in its data directory).</p>{}\
          <form method=\"post\" action=\"/setup\">{}{}{}{}{}{}\
-         <button type=\"submit\">Create the account</button></form>",
+         <button class=\"block\" type=\"submit\">Create the account</button></form>",
         error(problem),
         hidden("csrf", &csrf),
         input("Setup token", "token", "text", "off", ""),
@@ -39,7 +40,7 @@ fn show(cx: &Ctx, req: &Req, status: u16, problem: &str, (name, email): (&str, &
         input("Password (at least 10 characters)", "password", "password", "new-password", ""),
         input("Password again", "password2", "password", "new-password", ""),
     );
-    with_cookie(page(status, "Set up FigCraft", &body), cookie)
+    with_cookie(page(status, &format!("Set up {PRODUCT_NAME}"), &body), cookie)
 }
 
 fn submit(cx: &Ctx, req: &Req) -> HttpResponse {
