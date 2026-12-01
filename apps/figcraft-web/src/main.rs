@@ -19,6 +19,13 @@
 //!   server…), but can't host a session. A page served over `https://` reaches only `wss://`
 //!   servers and the same computer (browsers block `ws://` from secure pages); serve it over
 //!   `http://` on a trusted network to reach plain `ws://` hosts on other machines.
+//! - accounts mode: served by a `figcraft-server` with accounts to someone signed in (the page's
+//!   own `GET /api/v1/me` answers with an account; any other server answers nothing like it),
+//!   it starts on the home screen's *Your files*, lists the account's files, makes, renames and
+//!   deletes them through the server's JSON API and opens one as a live session on the page's
+//!   own WebSocket (a ticket per connection). Every edit syncs live: Save has nothing to do and
+//!   nothing is downloaded; a sign-in that ended takes the page to `/login`
+//!   (`docs/server-accounts.md`);
 //! - host mode: `?host=parent` (a same-origin page embedding FigCraft in an `<iframe>`) or
 //!   `data-host="page"` on the canvas (the page's own document) hands the page the app's files
 //!   instead of downloading them and reports unsaved changes (`host`); with `?save=managed` (or

@@ -45,6 +45,10 @@ pub fn start() {
         let page_server = page_meta("figcraft-server").as_deref().and_then(crate::query::page_server);
         let bridge = crate::host::Bridge::connect(&canvas, confirms_saves, page_server.clone());
         let app_bridge = bridge.clone();
+        // Served by a `figcraft-server` with accounts, to someone signed in: their files live in
+        // their account, which this page saves into as they edit (`docs/server-accounts.md`).
+        // Any other server answers nothing like it, and the page is what it always was.
+        let account = if bridge.is_none() { figcraft_collab_net::signed_in().await.zip(page_websocket()) } else { None };
         let mut options = eframe::WebOptions::default();
         // `?webgl`: force the WebGL2 backend (troubleshooting, and headless browsers whose WebGPU
         // adapter request returns nothing).
@@ -72,7 +76,10 @@ pub fn start() {
                     // Host mode: the host sends the file to edit, so start with no document (the
                     // home screen), as the desktop app does without a file; so does a page that
                     // only presents. Otherwise the session starts with one new document.
-                    let mut session = if app_bridge.is_some() || present.is_some() { Session::empty() } else { Session::new() };
+                    let account = account.filter(|_| present.is_none());
+                    // An account's page starts on the home screen, with its files: a new file is
+                    // made in the account, not in the page.
+                    let mut session = if app_bridge.is_some() || present.is_some() || account.is_some() { Session::empty() } else { Session::new() };
                     // The host names its own server: the default for sharing, codes and the team list.
                     if let Some(server) = page_server {
                         session.prefs.publish_server = server;
@@ -84,6 +91,9 @@ pub fn start() {
                     // whatever arrives on the socket wakes the page for a frame.
                     let ctx = cc.egui_ctx.clone();
                     session.live.install(Box::new(figcraft_collab_net::NetLink::new(std::sync::Arc::new(move || ctx.request_repaint()))));
+                    if let Some(((name, email), server)) = account {
+                        session.sign_in_account(&server, &name, &email);
+                    }
                     let mut fig = FigApp::new(session, Box::new(WebServices { reduce_motion, ctx: cc.egui_ctx.clone(), host: app_bridge.clone() }));
                     fig.note_recovered(recovered);
                     if let Err(e) = crate::pasted::install(cc.egui_ctx.clone()) {
@@ -133,6 +143,18 @@ pub fn start() {
             }
         }
     });
+}
+
+/// The WebSocket address of the server that served this page (`wss://host/` for an `https://` page,
+/// `ws://host/` for an `http://` one).
+fn page_websocket() -> Option<String> {
+    let l = web_sys::window()?.location();
+    let scheme = match l.protocol().ok()?.as_str() {
+        "https:" => "wss",
+        "http:" => "ws",
+        _ => return None,
+    };
+    Some(format!("{scheme}://{}/", l.host().ok()?))
 }
 
 /// The browser can't catch a panic (wasm32 aborts), so the page ends with it: keep the files with

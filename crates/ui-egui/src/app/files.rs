@@ -90,6 +90,11 @@ impl FigApp {
     pub fn save(&mut self) {
         // A branch tab saves its main file.
         let tab = figcraft_engine::branches::file_tab(&self.session);
+        // A file of your account is saved on the server as you edit: nothing to save or download.
+        if self.session.docs.get(tab).is_some_and(|d| self.session.account_doc(d.uid)) {
+            self.toast(i18n::tr("Saved to your account as you work"));
+            return;
+        }
         // A path ending in .fig is never saved over silently: a .fig destination is an export copy.
         let native_path = self
             .session

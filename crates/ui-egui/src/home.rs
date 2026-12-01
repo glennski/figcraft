@@ -15,6 +15,7 @@ use crate::i18n::{tr, tr_noop};
 use crate::icons::{self, Icon};
 use crate::theme::{ACCENT, Tokens, regular, semibold};
 use crate::widgets;
+pub mod account;
 pub mod home_recents;
 pub mod online;
 pub mod server_files;
@@ -24,13 +25,16 @@ pub mod server_files;
 pub enum Section {
     #[default]
     Recents,
+    /// The files of the account the page is signed in to (only then).
+    Account,
     Online,
     Templates,
 }
 
 impl Section {
     /// The sidebar, top to bottom.
-    const ALL: [(Section, Icon, &str); 3] = [
+    const ALL: [(Section, Icon, &str); 4] = [
+        (Section::Account, Icon::Home, tr_noop("Your files")),
         (Section::Recents, Icon::Home, tr_noop("Recents")),
         (Section::Online, Icon::Online, tr_noop("Online")),
         (Section::Templates, Icon::Assets, tr_noop("Templates")),
@@ -40,6 +44,7 @@ impl Section {
     pub fn id(self) -> &'static str {
         match self {
             Section::Recents => "recents",
+            Section::Account => "account",
             Section::Online => "online",
             Section::Templates => "templates",
         }
@@ -61,6 +66,8 @@ pub struct Home {
     pub kind: Option<Kind>,
     /// The recent files: what is known about each, and the selection.
     pub recents: crate::home_recents::Recents,
+    /// Your files, when the page is signed in to an account.
+    pub account: account::AccountUi,
 }
 
 const SIDEBAR: f32 = 240.0;
@@ -164,10 +171,23 @@ pub fn show(app: &mut FigApp, ui: &mut Ui) {
         sidebar(app, ui, &t, side);
         let main =
             if rtl { Rect::from_min_max(rect.min, pos2(side.min.x, rect.max.y)) } else { Rect::from_min_max(pos2(side.max.x, rect.min.y), rect.max) };
+        // A page signed in to an account starts on its files (once: the person may go elsewhere).
+        if account::available(app) && !std::mem::replace(&mut app.ui.home_view.account.shown, true) {
+            app.ui.home_view.section = Section::Account;
+        }
+        if !account::available(app) && app.ui.home_view.section == Section::Account {
+            app.ui.home_view.section = Section::Recents;
+        }
         if app.ui.home_view.file_query.trim().is_empty() && app.ui.home_view.section == Section::Online {
             // Your online files lay themselves out in the area (and scroll their own list).
             let area = main.shrink2(vec2(40.0, 24.0));
             crate::online::section(app, ui, area, &t);
+            opened_join(app);
+            return;
+        }
+        if app.ui.home_view.file_query.trim().is_empty() && app.ui.home_view.section == Section::Account {
+            let area = main.shrink2(vec2(40.0, 24.0));
+            account::section(app, ui, area, &t);
             opened_join(app);
             return;
         }
@@ -232,6 +252,10 @@ fn sidebar(app: &mut FigApp, ui: &mut Ui, t: &Tokens, left: Rect) {
     });
     y += widgets::FIELD_H + 12.0;
     for (section, icon, label) in Section::ALL {
+        // Your files are there only once the page is signed in to an account.
+        if section == Section::Account && !account::available(app) {
+            continue;
+        }
         let r = Rect::from_min_size(pos2(left.min.x + 8.0, y), vec2(SIDEBAR - 16.0, 32.0));
         let resp = ui.interact(r, ui.scope_id().with(("home_section", label)), Sense::click());
         let current = app.ui.home_view.file_query.trim().is_empty() && app.ui.home_view.section == section;
