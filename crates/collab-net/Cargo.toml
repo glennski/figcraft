@@ -21,6 +21,8 @@ base64 = { workspace = true }
 # Native transport: blocking tungstenite with a reader and a writer thread per connection.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+# Plain HTTP requests on the server's port (`hub/http.rs`); already built for the HTTP client.
+httparse = "1"
 # `wss://`: TLS with ring as the crypto provider, the public root certificates of webpki-roots
 # compiled in and the operating system's certificate store read (no OpenSSL). Over our own split
 # reader/writer stream (`tls.rs`), so not tungstenite's single-owner TLS stream.

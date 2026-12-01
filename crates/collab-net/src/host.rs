@@ -141,7 +141,7 @@ impl Host {
         let me = server.peers().find(|p| p.client_id == me).cloned().ok_or_else(|| io::Error::other("the host didn't join its own session"))?;
         let backend = OneFile { file: cfg.file.clone(), token: cfg.token, view: cfg.view_token };
         let local = Local { file: cfg.file, server, id: me.client_id, inbox };
-        let hosting = Hosting::start(listener, backend, cfg.limits, Some(local), tls)?;
+        let hosting = Hosting::start(listener, backend, cfg.limits, Some(local), tls, None)?;
         Ok(Host { hosting, me, cert_sha256 })
     }
 

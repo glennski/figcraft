@@ -49,6 +49,7 @@ use crate::throttle::{PRESENCE_INTERVAL, Throttle, earliest};
 mod backend;
 mod conn;
 mod hosting;
+mod http;
 mod limits;
 mod queue;
 
@@ -57,6 +58,7 @@ pub use conn::{SIGNAL_BURST, SIGNAL_RATE};
 use conn::{encode, reason, refuse, refused};
 pub use hosting::Hosting;
 pub(crate) use hosting::{Local, clean_name};
+pub use http::{HttpRequest, HttpResponse, HttpService};
 pub use limits::{Admission, Block, ip_blocks, ip_key};
 pub use queue::wide_block;
 #[cfg(test)]
@@ -821,3 +823,6 @@ mod barred_tests;
 
 #[cfg(test)]
 mod preauth_tests;
+
+#[cfg(test)]
+mod http_tests;

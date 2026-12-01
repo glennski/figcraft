@@ -71,6 +71,23 @@ fn health_check(stream: &mut TcpStream, until: Instant) -> bool {
     true
 }
 
+/// A plain HTTP request for the host's [`HttpService`](super::http::HttpService), if it has one.
+/// True when it was one and has been answered.
+fn plain_http(stream: &mut TcpStream, shared: &Shared, limits: &NetLimits) -> bool {
+    let Some(service) = &shared.http else { return false };
+    let Ok(peer) = stream.peer_addr().map(|a| a.ip().to_canonical()) else { return false };
+    let origin = super::http::Origin {
+        peer,
+        trusted_proxy: limits.trusted_proxy,
+        head_timeout: limits.hello_timeout,
+        body_timeout: limits.request_reply_timeout,
+        per_address: shared.per_address.clone(),
+        max_per_address: limits.max_per_address,
+        max_connections: limits.max_connections,
+    };
+    super::http::serve(stream, service, &shared.http_active, &origin)
+}
+
 /// The client a trusted proxy names: the last address of its last `X-Forwarded-For` (the one the
 /// proxy added; any before it are whatever the client sent).
 fn forwarded_for(req: &Request) -> Option<IpAddr> {
@@ -92,6 +109,9 @@ pub(super) struct Shared {
     pub(super) readers: Readers,
     /// The TLS every connection must speak (an app hosting on the network), if any.
     pub(super) tls: Option<Arc<rustls::ServerConfig>>,
+    /// What answers plain HTTP requests on the same port (a server with accounts), if anything.
+    pub(super) http: Option<Arc<dyn super::http::HttpService>>,
+    pub(super) http_active: super::http::Active,
 }
 
 pub(super) fn accept(listener: &TcpListener, hub: &Sender<HubIn>, stop: &AtomicBool, open: &Arc<AtomicUsize>, limits: NetLimits, shared: Shared) {
@@ -223,6 +243,7 @@ fn serve(mut stream: TcpStream, conn: u64, hub: &Sender<HubIn>, limits: NetLimit
             }
         },
         None if health_check(&mut stream, Instant::now() + limits.hello_timeout) => return,
+        None if plain_http(&mut stream, shared, &limits) => return,
         None => None,
     };
     let Ok(peer) = stream.peer_addr().map(|a| a.ip().to_canonical()) else { return };
