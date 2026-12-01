@@ -26,7 +26,7 @@ use figcraft_collab_net::hub::Hosting;
 
 use crate::accounts::Accounts;
 use crate::config::Config;
-use crate::store::Store;
+use crate::store::{SharedStore, Store};
 use crate::web::WebService;
 
 /// A running server. Dropping it stops it: open files are saved, everyone is told the server is
@@ -78,8 +78,14 @@ fn announce_setup(accounts: &Accounts, cfg: &Config, listen: SocketAddr) -> Resu
 
 /// Start serving `cfg.data` on `cfg.listen`. Files that can't be read are skipped and logged.
 pub fn start(cfg: &Config) -> Result<Running, String> {
+    start_checking(cfg, None)
+}
+
+/// [`start`], checking people connected through an account this often when `recheck` says
+/// (tests; the default is a few seconds).
+fn start_checking(cfg: &Config, recheck: Option<std::time::Duration>) -> Result<Running, String> {
     cfg.check()?;
-    let store = Store::open(&cfg.data, cfg.store())?;
+    let mut store = Store::open(&cfg.data, cfg.store())?;
     for p in store.problems() {
         log::warn!("{p}");
     }
@@ -95,7 +101,13 @@ pub fn start(cfg: &Config) -> Result<Running, String> {
     let hosting = if cfg.accounts_enabled() {
         let accounts = Arc::new(Accounts::open(&cfg.data)?);
         announce_setup(&accounts, cfg, addr)?;
-        let web = WebService::new(accounts, cfg.web_dir.clone(), public.secure);
+        store.use_accounts(accounts.clone());
+        if let Some(every) = recheck {
+            store.set_recheck(every);
+        }
+        // The web API changes files too: it and the hub share the store.
+        let store = SharedStore::new(store);
+        let web = WebService::new(accounts, store.clone(), cfg.web_dir.clone(), public.secure);
         Hosting::serve_with_http(listener, store, cfg.net(), Arc::new(web))
     } else {
         Hosting::serve(listener, store, cfg.net())
@@ -114,6 +126,8 @@ pub fn start(cfg: &Config) -> Result<Running, String> {
     Ok(Running { hosting })
 }
 
+#[cfg(test)]
+mod account_files_tests;
 #[cfg(test)]
 mod accounts_tests;
 #[cfg(test)]

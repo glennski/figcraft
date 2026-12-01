@@ -1,14 +1,20 @@
 use super::{
-    Access, Action, AdminReply, BLOCKED, Change, Entry, FILES, FileInfo, FileRow, HostInfo, Instant, IpAddr, KEY_ONLY, LINKS, LOG, LOG_HEADER,
+    Access, Action, AdminReply, BLOCKED, Change, Entry, FILES, FileInfo, FileRow, HostInfo, Instant, IpAddr, KEY_ONLY, LINKS, LOG, LOG_HEADER, Link,
     MAX_BLOCKED, MAX_OWNED, MAX_PARKED, MAX_PARKED_BYTES, MAX_REPORTS, META, Meta, NewLink, OpenFile, OwnedFile, PARK_FOR, Parked, REPORTS, Replica,
     ReportInfo, SNAPSHOT, SWEEP_EVERY, Server, Store, TOUCH_EVERY, clean_name, clean_reason, disk, fs, hash, ip_blocks, ip_key, new_link, now,
     same_secret, token, write_json,
 };
 
+/// A file just kept: what it is, its edit and view links (an account's file has none), and its
+/// owner token (a file published without the key).
+type Kept = (FileInfo, Option<(NewLink, NewLink)>, Option<String>);
+
 impl Store {
     /// Keep a document (its snapshot) as a new file with an edit link and a view link.
     pub fn publish(&mut self, name: &str, snapshot: &[Change]) -> Result<(FileInfo, NewLink, NewLink), String> {
-        self.keep(name, snapshot, None, &|_| Ok(())).map(|(info, edit, view, _)| (info, edit, view))
+        let (info, links, _) = self.keep(name, snapshot, None, None, &|_| Ok(()))?;
+        let (edit, view) = links.ok_or("the file has no links")?;
+        Ok((info, edit, view))
     }
 
     /// For each block the address `ip` counts in ([`ip_blocks`]), how many times one address's
@@ -71,19 +77,23 @@ impl Store {
             }
             Ok(())
         };
-        let (info, edit, view, owner) = self.keep(name, snapshot, Some(ip), &fits)?;
+        let (info, links, owner) = self.keep(name, snapshot, Some(ip), None, &fits)?;
+        let (edit, view) = links.ok_or("the file has no links")?;
         Ok((info, edit, view, owner.unwrap_or_default()))
     }
 
     /// Keep a document as a new file: published without the key from `ip` (it gets an owner
-    /// token), else by the operator. `fits` checks its size against the caps that apply.
-    fn keep(
+    /// token and its links), by the operator (links only), or for the account `account` (neither:
+    /// it is opened with the account's credentials). `fits` checks its size against the caps that
+    /// apply.
+    pub(super) fn keep(
         &mut self,
         name: &str,
         snapshot: &[Change],
         ip: Option<IpAddr>,
+        account: Option<&str>,
         fits: &dyn Fn(u64) -> Result<(), String>,
-    ) -> Result<(FileInfo, NewLink, NewLink, Option<String>), String> {
+    ) -> Result<Kept, String> {
         if self.files.len() >= self.cfg.max_files {
             return Err(format!("the server keeps at most {} files", self.cfg.max_files));
         }
@@ -115,11 +125,23 @@ impl Store {
             }
         };
         let t = now();
-        let (edit, edit_token) = new_link(Access::Edit, "Published (edit)", t)?;
-        let (view, view_token) = new_link(Access::View, "Published (view)", t)?;
+        let made = match account {
+            Some(_) => None,
+            None => Some((new_link(Access::Edit, "Published (edit)", t)?, new_link(Access::View, "Published (view)", t)?)),
+        };
         let owner = ip.map(|_| token::secret()).transpose()?;
-        let meta =
-            Meta { name, created: t, updated: t, seq: 0, library: None, owner: owner.as_deref().map(hash), ip: ip.map(|i| i.to_string()), opened: 0 };
+        let meta = Meta {
+            name,
+            created: t,
+            updated: t,
+            seq: 0,
+            library: None,
+            owner: owner.as_deref().map(hash),
+            ip: ip.map(|i| i.to_string()),
+            opened: 0,
+            account: account.map(str::to_string),
+        };
+        let kept: Vec<Link> = made.iter().flat_map(|((e, _), (v, _))| [e.clone(), v.clone()]).collect();
         let dir = self.dir(&id);
         let written = fs::create_dir_all(&dir)
             .map_err(|e| e.to_string())
@@ -128,7 +150,7 @@ impl Store {
                 disk::write_atomic(&dir.join(SNAPSHOT), &bytes).map_err(|e| e.to_string())
             })
             .and_then(|()| disk::write_atomic(&dir.join(LOG), &disk::log_header(1)).map_err(|e| e.to_string()))
-            .and_then(|()| write_json(&dir.join(LINKS), &[edit.clone(), view.clone()]))
+            .and_then(|()| write_json(&dir.join(LINKS), &kept))
             // Last: a folder without its description is an upload cut short.
             .and_then(|()| write_json(&dir.join(META), &meta));
         if let Err(e) = written {
@@ -136,15 +158,19 @@ impl Store {
             return Err(format!("couldn't keep the file: {e}"));
         }
         let opened_written = meta.opened;
-        let (links, bytes_kept) = (vec![edit.clone(), view.clone()], (bytes.len() + LOG_HEADER) as u64);
-        let entry = Entry { meta, links, log: None, bytes: bytes_kept, forced: 0, parked: None, opened_written };
+        let bytes_kept = (bytes.len() + LOG_HEADER) as u64;
+        let entry = Entry { meta, links: kept, log: None, bytes: bytes_kept, forced: 0, parked: None, opened_written };
         self.files.insert(id.clone(), entry);
         let info = self.files.get(&id).map(|e| self.info(&id, e, None)).ok_or("the file vanished")?;
-        match ip {
-            Some(ip) => log::info!("event=published file={id} bytes={} ip={ip} by=public", bytes.len()),
-            None => log::info!("event=published file={id} bytes={} by=key", bytes.len()),
+        match (ip, account) {
+            (_, Some(a)) => log::info!("event=published file={id} bytes={} account={a} by=account", bytes.len()),
+            (Some(ip), None) => log::info!("event=published file={id} bytes={} ip={ip} by=public", bytes.len()),
+            (None, None) => log::info!("event=published file={id} bytes={} by=key", bytes.len()),
         }
-        Ok((info, NewLink { link: edit.info(&id), token: edit_token }, NewLink { link: view.info(&id), token: view_token }, owner))
+        let links = made.map(|((edit, edit_token), (view, view_token))| {
+            (NewLink { link: edit.info(&id), token: edit_token }, NewLink { link: view.info(&id), token: view_token })
+        });
+        Ok((info, links, owner))
     }
 
     /// The files kept, with what the operator moderates by.

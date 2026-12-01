@@ -36,7 +36,7 @@ fn only_hashes_reach_the_disk() {
     let (accounts, ada) = with_ada(&dir);
     let session = accounts.create_session(&ada, T0).unwrap();
     let pair = accounts.issue(&ada, "desktop", T0).unwrap();
-    let ticket = accounts.ticket(&ada, T0).unwrap();
+    let ticket = accounts.ticket(&ada, &hash(&session), T0).unwrap();
     let sessions = std::fs::read_to_string(dir.path().join(SESSIONS)).unwrap();
     for token in [&session, &pair.access, &pair.refresh, &ticket] {
         assert!(!sessions.contains(token.as_str()), "a token is on disk");
@@ -113,14 +113,43 @@ fn access_and_refresh_tokens_live_their_lives_and_rotate() {
 fn a_ticket_is_good_once_and_briefly() {
     let dir = TempDir::new("acct-ticket");
     let (accounts, ada) = with_ada(&dir);
-    let ticket = accounts.ticket(&ada, T0).unwrap();
+    let session = accounts.create_session(&ada, T0).unwrap();
+    let (_, origin) = accounts.origin(&session, T0).unwrap();
+    let ticket = accounts.ticket(&ada, &origin, T0).unwrap();
     assert!(ticket.starts_with("fcw_"));
-    assert_eq!(accounts.redeem_ticket(&ticket, T0 + 5).map(|a| a.id), Some(ada.id.clone()));
+    let (who, from) = accounts.redeem_ticket(&ticket, T0 + 5).unwrap();
+    assert_eq!((who.id, from), (ada.id.clone(), origin.clone()));
     assert!(accounts.redeem_ticket(&ticket, T0 + 6).is_none(), "once");
-    let late = accounts.ticket(&ada, T0).unwrap();
+    let late = accounts.ticket(&ada, &origin, T0).unwrap();
     assert!(accounts.redeem_ticket(&late, T0 + 61).is_none(), "a minute");
-    let wrong_kind = accounts.create_session(&ada, T0).unwrap();
-    assert!(accounts.redeem_ticket(&wrong_kind, T0).is_none());
+    assert!(accounts.redeem_ticket(&session, T0).is_none(), "a session isn't a ticket");
+}
+
+#[test]
+fn what_is_connected_stands_while_its_credential_does() {
+    let dir = TempDir::new("acct-origin");
+    let (accounts, ada) = with_ada(&dir);
+    let session = accounts.create_session(&ada, T0).unwrap();
+    let (_, from_session) = accounts.origin(&session, T0).unwrap();
+    assert_eq!(accounts.origin_account(&from_session, T0 + 10), Some(ada.id.clone()));
+    // A ticket made from a session that is signed out before it is used is no good.
+    let ticket = accounts.ticket(&ada, &from_session, T0).unwrap();
+    accounts.revoke(&session, T0 + 1);
+    assert!(accounts.origin_account(&from_session, T0 + 2).is_none());
+    assert!(accounts.redeem_ticket(&ticket, T0 + 3).is_none());
+    // An access token's connection outlives the token itself, and a refresh, but not signing out.
+    let pair = accounts.issue(&ada, "desktop", T0).unwrap();
+    let (_, family) = accounts.origin(&pair.access, T0).unwrap();
+    assert_eq!(accounts.origin_account(&family, T0 + 7200), Some(ada.id.clone()), "the access token ran out, the refresh token didn't");
+    let next = accounts.refresh(&pair.refresh, T0 + 7200).unwrap().unwrap();
+    assert_eq!(accounts.origin(&next.access, T0 + 7200).map(|(_, f)| f), Some(family.clone()), "a refresh keeps what hangs on it");
+    accounts.revoke(&next.access, T0 + 7201);
+    assert!(accounts.origin_account(&family, T0 + 7202).is_none());
+    // A new password ends it as well.
+    let pair = accounts.issue(&ada, "desktop", T0).unwrap();
+    let (_, family) = accounts.origin(&pair.access, T0).unwrap();
+    accounts.set_password("ada@example.com", "a brand new passphrase").unwrap();
+    assert!(accounts.origin_account(&family, T0 + 1).is_none());
 }
 
 #[test]

@@ -44,6 +44,19 @@ pub trait Backend: Send + 'static {
     /// shown to the person joining; never echo the token).
     fn admit(&mut self, file: &str, token: &str) -> Result<Admission, String>;
 
+    /// How often the hub asks [`still_valid`](Self::still_valid) about the links people are
+    /// connected with (`None`: never; links are then only ended by a [`Handled`]'s `revoked`).
+    fn recheck_every(&self) -> Option<std::time::Duration> {
+        None
+    }
+
+    /// Whether `link` (an [`Admission`]'s) still lets people into `file`. Asked every
+    /// [`recheck_every`](Self::recheck_every) for each link someone is connected with: `Err` is why
+    /// not, and whoever joined with it is disconnected, told that reason.
+    fn still_valid(&mut self, _file: &str, _link: &str) -> Result<(), String> {
+        Ok(())
+    }
+
     /// The session for a file that isn't open (after [`admit`](Self::admit) let someone in).
     fn open(&mut self, file: &str) -> Result<Server, String>;
 

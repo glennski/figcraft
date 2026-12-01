@@ -59,9 +59,16 @@ mod files;
 mod journal;
 mod library;
 mod links;
+mod owned;
+mod shared;
 pub(crate) mod team;
 
 pub use library::library_name;
+pub use owned::{AccountError, AccountFile};
+pub use shared::SharedStore;
+
+/// How often people connected through an account are checked to still be allowed (seconds).
+const RECHECK: std::time::Duration = std::time::Duration::from_secs(3);
 
 pub const LOCK: &str = "LOCK";
 pub const KEY: &str = "server.key";
@@ -126,6 +133,8 @@ pub struct StoreConfig {
     pub max_files: usize,
     pub max_file_bytes: u64,
     pub max_links: usize,
+    /// Most files one account keeps (`accounts.rs`; `max_files` counts them too).
+    pub max_account_files: usize,
     pub compact_after: usize,
     pub compact_bytes: u64,
     pub core: figcraft_collab::Limits,
@@ -195,6 +204,11 @@ struct Meta {
     /// When someone last opened it (seconds since 1970).
     #[serde(default)]
     opened: u64,
+    /// The account whose file it is (`docs/server-accounts.md`): only its credentials open it, and
+    /// share links its owner made. Files from before accounts, and those published with the key,
+    /// have none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    account: Option<String>,
 }
 
 impl Meta {
@@ -384,6 +398,10 @@ pub struct Store {
     cut_short: Vec<String>,
     /// The free space last seen on the data directory's disk, and when.
     free: Option<(Instant, Option<u64>)>,
+    /// The server's accounts, when it has them: what admits `acct.` hellos.
+    accounts: Option<std::sync::Arc<crate::accounts::Accounts>>,
+    /// How often people connected through an account are checked ([`Backend::recheck_every`]).
+    recheck: std::time::Duration,
     _lock: File,
 }
 
@@ -518,6 +536,8 @@ impl Store {
             compactions: 0,
             cut_short: Vec::new(),
             free: None,
+            accounts: None,
+            recheck: RECHECK,
             _lock: lock,
         };
         for problem in startup_problems {

@@ -454,8 +454,10 @@ impl Accounts {
         let mut g = self.guard();
         let found = [Kind::Web, Kind::Access, Kind::Refresh, Kind::Ticket].iter().find_map(|&k| Self::position(&g, token, k, now));
         let Some(rec) = found.and_then(|i| g.creds.get(i).cloned()) else { return false };
-        let family = rec.family.clone();
-        g.creds.retain(|c| c.hash != rec.hash && (family.is_empty() || c.family != family));
+        // A ticket carries the family of what it was made from: ending the ticket ends only it.
+        let family = if rec.kind == Kind::Ticket { String::new() } else { rec.family.clone() };
+        // Tickets made from a web session name it as their family: they go with it.
+        g.creds.retain(|c| c.hash != rec.hash && c.family != rec.hash && (family.is_empty() || c.family != family));
         self.save_creds(&g);
         true
     }
@@ -476,7 +478,9 @@ impl Accounts {
         let Some(rec) = Self::position(&g, token, Kind::Refresh, now).and_then(|i| g.creds.get(i).cloned()) else { return Ok(None) };
         let Some(account) = Self::owner(&g, &rec) else { return Ok(None) };
         g.creds.retain(|c| c.family != rec.family);
-        let family = random_id()?;
+        // The new pair keeps the family: what is connected through the old one (see
+        // [`origin`](Self::origin)) stays connected through a refresh.
+        let family = rec.family.clone();
         let access = self.mint(&mut g, &account, Kind::Access, &family, &rec.client, now)?;
         let refresh = self.mint(&mut g, &account, Kind::Refresh, &family, &rec.client, now)?;
         self.save_creds(&g);
@@ -490,21 +494,62 @@ impl Accounts {
         Self::owner(&g, rec)
     }
 
-    /// A WebSocket ticket: valid for a minute, once.
-    pub fn ticket(&self, account: &Account, now: u64) -> Result<String, String> {
+    /// The account behind a web session or an access token, and what a connection opened with it
+    /// hangs on: the session itself, or the access token's family (a refresh keeps it). The
+    /// connection is good while [`origin_account`](Self::origin_account) still names the account.
+    pub fn origin(&self, token: &str, now: u64) -> Option<(Account, String)> {
+        let g = self.guard();
+        [Kind::Web, Kind::Access].into_iter().find_map(|kind| {
+            let rec = g.creds.get(Self::position(&g, token, kind, now)?)?;
+            Some((Self::owner(&g, rec)?, if kind == Kind::Web { rec.hash.clone() } else { rec.family.clone() }))
+        })
+    }
+
+    /// The id of the account `origin` (from [`origin`](Self::origin)) still stands for: its web
+    /// session, or its access token's refresh token, lives and its account has the password it was
+    /// made under. `None` once it was signed out, ran out, or the account went or changed password.
+    pub fn origin_account(&self, origin: &str, now: u64) -> Option<String> {
+        let g = self.guard();
+        Self::origin_in(&g, origin, now).and_then(|c| Self::owner(&g, c)).map(|a| a.id)
+    }
+
+    /// A WebSocket ticket made from the web session or access token `origin` names: valid for a
+    /// minute, once.
+    pub fn ticket(&self, account: &Account, origin: &str, now: u64) -> Result<String, String> {
         let mut g = self.guard();
-        let token = self.mint(&mut g, account, Kind::Ticket, "", "", now)?;
+        let token = self.mint(&mut g, account, Kind::Ticket, origin, "", now)?;
         self.save_creds(&g);
         Ok(token)
     }
 
-    /// The account a ticket belongs to; the ticket is used up.
-    pub fn redeem_ticket(&self, token: &str, now: u64) -> Option<Account> {
+    /// The account a ticket belongs to and the origin it was made from; the ticket is used up,
+    /// whether or not its origin still stands.
+    pub fn redeem_ticket(&self, token: &str, now: u64) -> Option<(Account, String)> {
         let mut g = self.guard();
         let i = Self::position(&g, token, Kind::Ticket, now)?;
         let rec = g.creds.remove(i);
         self.save_creds(&g);
-        Self::owner(&g, &rec)
+        let account = Self::owner(&g, &rec)?;
+        // Signed out between asking for the ticket and using it.
+        Self::origin_in(&g, &rec.family, now).is_some().then_some((account, rec.family))
+    }
+
+    /// The live credential that `origin` is the hash of (a web session) or the family of (a
+    /// refresh token).
+    fn origin_in<'a>(g: &'a Inner, origin: &str, now: u64) -> Option<&'a Cred> {
+        g.creds.iter().find(|c| c.expires > now && ((c.kind == Kind::Web && c.hash == origin) || (c.kind == Kind::Refresh && c.family == origin)))
+    }
+
+    /// Who an `acct.` hello token (without the prefix) lets in, and what the connection hangs on:
+    /// a ticket (used up), or an access token.
+    pub fn admit(&self, token: &str, now: u64) -> Option<(Account, String)> {
+        if token.starts_with(Kind::Ticket.prefix()) {
+            self.redeem_ticket(token, now)
+        } else if token.starts_with(Kind::Access.prefix()) {
+            self.origin(token, now)
+        } else {
+            None
+        }
     }
 
     /// Forget credentials that ran out.

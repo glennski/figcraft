@@ -32,6 +32,8 @@ pub struct Config {
     pub max_file_mb: Option<u64>,
     /// Most share links per file.
     pub max_links: usize,
+    /// Most files one account keeps (with `accounts`; `max_files` counts them too).
+    pub max_account_files: usize,
     /// Most open connections.
     pub max_connections: usize,
     /// Most people in one file at once.
@@ -95,6 +97,7 @@ impl Default for Config {
             max_files: 1000,
             max_file_mb: None,
             max_links: 100,
+            max_account_files: 1000,
             max_connections: 512,
             max_people: 256,
             compact_after: 1000,
@@ -151,6 +154,7 @@ impl Config {
             max_files,
             max_file_mb,
             max_links,
+            max_account_files,
             max_connections,
             max_people,
             compact_after,
@@ -323,6 +327,7 @@ impl Config {
             ("max_files", self.max_files as u64),
             ("max_file_mb", self.file_mb()),
             ("max_links", self.max_links as u64),
+            ("max_account_files", self.max_account_files as u64),
             ("max_connections", self.max_connections as u64),
             ("max_people", self.max_people as u64),
             ("compact_after", self.compact_after as u64),
@@ -375,6 +380,7 @@ impl Config {
             max_files: self.max_files,
             max_file_bytes: mib(self.file_mb()),
             max_links: self.max_links,
+            max_account_files: self.max_account_files,
             compact_after: self.compact_after,
             compact_bytes: mib(self.compact_mb),
             core: self.core(),

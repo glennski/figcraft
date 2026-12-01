@@ -11,8 +11,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 use figcraft_collab_net::hub::{HttpRequest, HttpResponse, HttpService};
 
 use crate::accounts::{Account, Accounts};
-use crate::store::now;
+use crate::store::{SharedStore, now};
 
+mod api;
 mod assets;
 mod login;
 mod setup;
@@ -21,6 +22,8 @@ pub(crate) mod util;
 /// What the handlers share.
 pub struct Ctx {
     pub accounts: Arc<Accounts>,
+    /// The server's files, shared with the hub.
+    pub store: SharedStore,
     /// The web client's files (`--web-dir`), served after sign-in.
     pub web_dir: Option<PathBuf>,
     /// Reached over TLS (a `wss://` `public_url`): cookies are `Secure` and `__Host-` prefixed.
@@ -64,7 +67,7 @@ impl Req<'_> {
 type Handler = fn(&Ctx, &Req) -> Option<HttpResponse>;
 
 /// The router: setup, sign-in, then the web client for everything else.
-const CHAIN: &[Handler] = &[setup::handle, login::handle, assets::handle];
+const CHAIN: &[Handler] = &[setup::handle, login::handle, api::handle, assets::handle];
 
 /// Failures counted per key in a window, so guessing is slow: sign-ins per address and per
 /// account, setup tokens per address.
@@ -109,8 +112,8 @@ pub struct WebService {
 }
 
 impl WebService {
-    pub fn new(accounts: Arc<Accounts>, web_dir: Option<PathBuf>, secure: bool) -> WebService {
-        WebService { cx: Ctx { accounts, web_dir, secure, throttle: Throttle::default() } }
+    pub fn new(accounts: Arc<Accounts>, store: SharedStore, web_dir: Option<PathBuf>, secure: bool) -> WebService {
+        WebService { cx: Ctx { accounts, store, web_dir, secure, throttle: Throttle::default() } }
     }
 
     fn route(&self, mut http: HttpRequest) -> HttpResponse {
@@ -127,8 +130,8 @@ impl WebService {
         let token = util::cookie(&http, cx.session_cookie()).unwrap_or_default();
         let who = cx.accounts.session(&token, now()).map(|account| Who { token, account });
         let req = Req { http: &http, who };
-        // Nothing but the first-run setup exists until there is an account.
-        if cx.accounts.is_empty() && !http.path.starts_with("/setup") {
+        // Nothing but the first-run setup (and the API's own refusals) exists until there is an account.
+        if cx.accounts.is_empty() && !http.path.starts_with("/setup") && !http.path.starts_with("/api/") {
             return HttpResponse::redirect("/setup");
         }
         CHAIN.iter().find_map(|h| h(cx, &req)).unwrap_or_else(|| HttpResponse::text(404, "not found\n"))

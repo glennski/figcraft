@@ -9,8 +9,8 @@ use crate::accounts::{Account, csrf_of, normal_email};
 use crate::store::now;
 
 /// Failed sign-ins in a window before an address, or an account, is turned away.
-const ADDRESS_FAILURES: u32 = 10;
-const ACCOUNT_FAILURES: u32 = 5;
+pub(super) const ADDRESS_FAILURES: u32 = 10;
+pub(super) const ACCOUNT_FAILURES: u32 = 5;
 
 /// The cookie lives as long as a browser keeps one (400 days): how long the session is good is the
 /// server's to say, and it extends a session that is used.
