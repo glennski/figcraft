@@ -355,6 +355,7 @@ pub(crate) fn background(job: u64, req: NetRequest) -> Option<Next> {
                 )
             }
         },
-        NetRequest::Upload(_) | NetRequest::Web { .. } => return None,
+        // Answered by the browser's own requests (`web.rs`), or not at all.
+        NetRequest::Upload(_) | NetRequest::Web { .. } | NetRequest::Account(_) => return None,
     })
 }

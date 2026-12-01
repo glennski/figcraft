@@ -36,6 +36,9 @@ pub(crate) struct Script {
     pub(crate) removed: Vec<(u64, u32)>,
     /// The scripted link's answer to an automation server allowlist check.
     pub(crate) automation_join_allowed: bool,
+    /// The link takes requests in the background and holds them in `net` until a test answers.
+    pub(crate) background: bool,
+    pub(crate) net: Vec<(u64, crate::live::NetRequest)>,
 }
 
 pub(crate) struct Mock(pub(crate) Arc<Mutex<Script>>);
@@ -96,6 +99,13 @@ impl LiveLink for Mock {
         let mut s = self.0.lock().unwrap();
         s.left += 1;
         s.ended.push(session);
+    }
+    fn background(&mut self, job: u64, req: crate::live::NetRequest) -> bool {
+        let mut s = self.0.lock().unwrap();
+        if s.background {
+            s.net.push((job, req));
+        }
+        s.background
     }
     fn presence(&mut self, session: u64, p: &Presence) {
         let mut s = self.0.lock().unwrap();

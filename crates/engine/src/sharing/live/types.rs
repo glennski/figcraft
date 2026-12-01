@@ -337,7 +337,52 @@ pub enum NetRequest {
     /// A web page or picture at `url` (`http` or `https`), for a link card's preview
     /// ([`LiveLink::web`]).
     Web { url: String },
+    /// Something about the files of the account the page is signed in to ([`LiveLink::account`]).
+    Account(AccountReq),
 }
+
+/// A file of the account the page is signed in to, as the server lists it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct AccountFile {
+    /// Its id on the server.
+    pub id: String,
+    pub name: String,
+    /// Its size on the server's disk.
+    pub bytes: u64,
+    /// When it last changed (seconds since 1970).
+    pub updated: u64,
+}
+
+/// What an account's files are asked ([`NetRequest::Account`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AccountReq {
+    /// The files, the last changed first.
+    List,
+    /// A new, empty file.
+    Create {
+        name: String,
+    },
+    Rename {
+        id: String,
+        name: String,
+    },
+    Remove {
+        id: String,
+    },
+}
+
+/// The answer to an [`AccountReq`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AccountReply {
+    Files(Vec<AccountFile>),
+    /// The file that was made or renamed.
+    File(AccountFile),
+    /// A file was removed.
+    Done,
+}
+
+/// What a session that can't ask a server for an account's files says.
+pub const NO_ACCOUNT: &str = "account files need the browser build signed in to a figcraft-server";
 
 impl NetRequest {
     /// What a session without the network says.
@@ -347,6 +392,7 @@ impl NetRequest {
             NetRequest::Library { .. } | NetRequest::Upload(_) => NO_TEAM_LIBRARIES,
             NetRequest::Hosting { .. } | NetRequest::Share { .. } => NO_HOSTING,
             NetRequest::Web { .. } => NO_WEB,
+            NetRequest::Account(_) => NO_ACCOUNT,
         }
     }
 
@@ -359,6 +405,7 @@ impl NetRequest {
             NetRequest::Hosting { .. } => |why| NetReply::Hosting(Err(why)),
             NetRequest::Share { .. } => |why| NetReply::Share(Err(why)),
             NetRequest::Web { .. } => |why| NetReply::Web(Err(why)),
+            NetRequest::Account(_) => |why| NetReply::Account(Err(why)),
         }
     }
 
@@ -377,6 +424,7 @@ impl NetRequest {
                 a == b && f == g && x == y
             }
             (NetRequest::Web { url: a }, NetRequest::Web { url: b }) => a == b,
+            (NetRequest::Account(a), NetRequest::Account(b)) => a == b,
             _ => false,
         }
     }
@@ -393,6 +441,7 @@ pub enum NetReply {
     /// What the server says about its hosting, and its answer to the request, if one was sent.
     Hosting(std::result::Result<(HostInfo, Option<AdminReply>), String>),
     Web(std::result::Result<WebPage, String>),
+    Account(std::result::Result<AccountReply, String>),
 }
 
 /// What a session without the network says about servers' hosting.
@@ -536,9 +585,15 @@ pub trait LiveLink: Send {
     fn share(&mut self, _server: &str, _file: &str, _owner: &str, _revoke: &[String], _create: bool) -> std::result::Result<Option<Shared>, String> {
         Err(NO_HOSTING.into())
     }
+    /// One request about the files of the account the page is signed in to ([`AccountReq`]); waits
+    /// for the answer. Only the browser build, served by an accounts-mode server, has one.
+    fn account(&mut self, _req: AccountReq) -> std::result::Result<AccountReply, String> {
+        Err(NO_ACCOUNT.into())
+    }
     /// Send `req` and wait for the answer (through the methods above).
     fn request(&mut self, req: NetRequest) -> NetReply {
         match req {
+            NetRequest::Account(req) => NetReply::Account(self.account(req)),
             NetRequest::Share { server, file, owner, revoke, create } => NetReply::Share(self.share(&server, &file, &owner, &revoke, create)),
             NetRequest::Plugins { server, req } => NetReply::Plugins(self.plugins(&server, req)),
             NetRequest::Library { link, req } => NetReply::Library(self.library(&link, req)),

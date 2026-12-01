@@ -21,7 +21,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use figcraft_collab::message::{ClientMsg, LibraryReq, Presence};
-use figcraft_engine::live::{Event, HostOptions, LiveLink, NO_SESSION, NetRequest, PublishOptions, SessionId, SessionInfo};
+use figcraft_engine::live::{
+    AccountReply, AccountReq, Event, HostOptions, LiveLink, NO_SESSION, NetReply, NetRequest, PublishOptions, SessionId, SessionInfo,
+};
 use wasm_bindgen::JsCast as _;
 use wasm_bindgen::closure::Closure;
 use web_sys::{BinaryType, CloseEvent, MessageEvent, WebSocket};
@@ -132,6 +134,17 @@ impl Socket for BrowserSocket {
         ws.set_onmessage(None);
         ws.set_onclose(None);
         let _ = ws.close_with_code(CLOSE_NORMAL);
+    }
+
+    /// A file of the signed-in account: the page's session asks for a ticket (a hello can't carry
+    /// the `HttpOnly` cookie), and the driver says hello with it.
+    fn ticket(&mut self) -> Result<(), String> {
+        let id = self.id;
+        wasm_bindgen_futures::spawn_local(async move {
+            let ticket = crate::web_account::ticket().await;
+            with_driver(id, |d, now| d.ticket(ticket, now));
+        });
+        Ok(())
     }
 }
 
@@ -244,7 +257,20 @@ impl LiveLink for NetLink {
         Ok(())
     }
 
+    fn account(&mut self, _req: AccountReq) -> Result<AccountReply, String> {
+        Err("the browser asks its server for the account's files in the background (the home screen does); `account.files.list {refresh: false}` reads what it learned".into())
+    }
+
     fn background(&mut self, job: u64, req: NetRequest) -> bool {
+        // The account's files are the page's own server's JSON API, not a managing connection.
+        if let NetRequest::Account(req) = req {
+            let inbox = self.background.clone();
+            wasm_bindgen_futures::spawn_local(async move {
+                let reply = NetReply::Account(crate::web_account::files(req).await);
+                inbox.push(Event::Net { job, reply: Box::new(reply) });
+            });
+            return true;
+        }
         let Some(next) = exchange::background(job, req) else { return false };
         self.ask(next);
         true

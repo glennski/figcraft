@@ -8,8 +8,8 @@ use std::time::Duration;
 use figcraft_collab::code;
 use figcraft_collab::message::{Access, Admin, AdminReply, ClientMsg, LibraryReply, LibraryReq, PluginReply, PluginReq};
 use figcraft_engine::live::{
-    Bind, Event, HostInfo, HostOptions, LiveLink, NO_SESSION, NetReply, NetRequest, PageInfo, Presence, PublishOptions, Published, Resume, Role,
-    SessionId, SessionInfo, Shared, WayIn, WebPage,
+    Bind, Event, HostInfo, HostOptions, LiveLink, NO_ACCOUNT, NO_SESSION, NetReply, NetRequest, PageInfo, Presence, PublishOptions, Published,
+    Resume, Role, SessionId, SessionInfo, Shared, WayIn, WebPage,
 };
 
 use crate::guest::{Guest, GuestConfig, Publish, upload_file};
@@ -285,6 +285,8 @@ impl LiveLink for NetLink {
                 NetRequest::Hosting { server, file, owner, req } => NetReply::Hosting(hosting(&server, &file, &owner, req, &limits)),
                 NetRequest::Share { server, file, owner, revoke, create } => NetReply::Share(share(&server, &file, &owner, &revoke, create, &limits)),
                 NetRequest::Web { url } => NetReply::Web(crate::fetch::web(&url)),
+                // Only the browser build is signed in to an account of the server that serves it.
+                NetRequest::Account(_) => NetReply::Account(Err(NO_ACCOUNT.into())),
             };
             inbox.push(Event::Net { job, reply: Box::new(reply) });
         });

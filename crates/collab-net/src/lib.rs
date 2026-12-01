@@ -15,6 +15,8 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 #[cfg(any(target_arch = "wasm32", test))]
+mod account;
+#[cfg(any(target_arch = "wasm32", test))]
 mod driver;
 #[cfg(any(target_arch = "wasm32", test))]
 mod exchange;
@@ -51,6 +53,8 @@ pub mod token;
 
 #[cfg(target_arch = "wasm32")]
 mod web;
+#[cfg(target_arch = "wasm32")]
+mod web_account;
 
 pub use inbox::{Inbox, Waker};
 pub use invite::{Endpoint, Invite, Lookup};
@@ -59,7 +63,11 @@ pub use limits::{NetLimits, ProxyRange};
 pub use link::{DEFAULT_PORT, NetLink, lan_ip};
 #[cfg(target_arch = "wasm32")]
 pub use web::NetLink;
+#[cfg(target_arch = "wasm32")]
+pub use web_account::signed_in;
 
+#[cfg(test)]
+mod account_tests;
 #[cfg(test)]
 mod client_cap_tests;
 #[cfg(test)]

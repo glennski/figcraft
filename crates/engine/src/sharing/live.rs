@@ -59,6 +59,7 @@ use crate::params::{get, num, req_string, string};
 use crate::tools::ToolId;
 use crate::{DocState, EngineError, Result, Session, TextEdit, ViewState, bad, spec};
 
+mod account;
 mod branches;
 mod events;
 mod host;
@@ -66,15 +67,16 @@ mod join;
 mod sync;
 mod types;
 
+pub use account::{Signed, specs as account_specs};
 use host::unavailable;
 pub use host::{MAX_REPORT, hosting_json, with_key};
 pub(crate) use host::{clean_shared, share_answer};
 pub(crate) use join::start_join;
 pub use join::{can_remove_people, specs};
 pub use types::{
-    Bind, DEFAULT_SERVER, Event, HostOptions, LiveLink, MAX_NAME, MAX_PEERS, MAX_SELECTION, MAX_WEB_BYTES, NO_HOSTING, NO_SESSION, NO_WEB, NetReply,
-    NetRequest, ONLINE_OFF, PEOPLE, PageInfo, PublishOptions, Published, Role, SessionId, SessionInfo, Share, Shared, SharedLink, Status,
-    TOO_LARGE_TO_JOIN, Via, WayIn, WebPage, join_target, parse_color,
+    AccountFile, AccountReply, AccountReq, Bind, DEFAULT_SERVER, Event, HostOptions, LiveLink, MAX_NAME, MAX_PEERS, MAX_SELECTION, MAX_WEB_BYTES,
+    NO_ACCOUNT, NO_HOSTING, NO_SESSION, NO_WEB, NetReply, NetRequest, ONLINE_OFF, PEOPLE, PageInfo, PublishOptions, Published, Role, SessionId,
+    SessionInfo, Share, Shared, SharedLink, Status, TOO_LARGE_TO_JOIN, Via, WayIn, WebPage, join_target, parse_color,
 };
 
 /// The view a follow last applied: any other view means the user moved.
@@ -152,6 +154,9 @@ pub struct Live {
     last_batch: Option<u64>,
     /// You were in this session and aren't now: what joining it again takes (`collab.reconnect`).
     stranded: Option<Stranded>,
+    /// The id of the file of your account this session is (`account.files.open`): it is saved on
+    /// the server as you edit, so it has nothing to save, and it has no invite link to share.
+    pub account: Option<String>,
 }
 
 /// What's kept of a session you joined once it can't go on by itself. The tab stays yours to work
@@ -176,6 +181,10 @@ impl Live {
     /// and URL are the edit way in, and a view-only share must not hand them out. Otherwise the
     /// session's own (online, the owner's: `share` has the links for others).
     pub fn invite(&self) -> (Option<&str>, Option<&str>) {
+        // A file of your account has no way in for others; the link only names it for you.
+        if self.account.is_some() {
+            return (None, None);
+        }
         let info = self.info.as_ref();
         match &self.share {
             Some(sh) if sh.via == Via::Local => info.and_then(|i| i.way_in(sh.access)).unzip(),
@@ -215,6 +224,7 @@ impl Live {
             server: std::mem::take(&mut self.server),
             published: self.published.take(),
             share: self.share.take(),
+            account: self.account.take(),
             stranded: Some(held),
             ..Live::default()
         };
@@ -280,6 +290,9 @@ pub struct Lives {
     /// Recovery copies of your online files waiting for their file to arrive from its server
     /// (`collab.recoverFile`).
     pub(crate) recovering: Vec<crate::online::Recovering>,
+    /// The account the page is signed in to, when a `figcraft-server` with accounts serves it
+    /// (`account.*`).
+    pub account: Option<Signed>,
 }
 
 impl Lives {

@@ -60,6 +60,12 @@ pub enum Lookup {
     Team,
 }
 
+/// What an invite's token starts with when it is the signed-in account's: a file of the account the
+/// page is signed in to (`figcraft://join?server=…&file=…&account=1`). The token itself is a ticket
+/// the page asks its server for at each connection, sent as `acct.<ticket>` in the hello; the invite
+/// holds no secret.
+pub const ACCOUNT_TOKEN: &str = "acct.";
+
 /// Longest link accepted (anything longer isn't one of ours).
 const MAX_LINK: usize = 2048;
 
@@ -187,12 +193,27 @@ impl Invite {
         Self { server: Endpoint::plain(host), file: file.into(), token: token.into() }
     }
 
+    /// A file of the signed-in account on `server` (see [`ACCOUNT_TOKEN`]).
+    pub fn account_file(server: Endpoint, file: impl Into<String>) -> Self {
+        Self { server, file: file.into(), token: ACCOUNT_TOKEN.into() }
+    }
+
+    /// This invite names a file of the signed-in account: it joins with a ticket, not a secret.
+    pub fn account(&self) -> bool {
+        self.token.starts_with(ACCOUNT_TOKEN)
+    }
+
+    /// The query's last pair: the token, or that the file is the account's.
+    fn secret_pair(&self) -> String {
+        if self.account() { "account=1".to_string() } else { format!("token={}", self.token) }
+    }
+
     /// The `figcraft://join?…` link.
     pub fn link(&self) -> String {
         if self.server.is_plain() {
-            format!("figcraft://join?host={}&file={}&token={}", self.server.host, self.file, self.token)
+            format!("figcraft://join?host={}&file={}&{}", self.server.host, self.file, self.secret_pair())
         } else {
-            format!("figcraft://join?server={}&{}file={}&token={}", self.server.url(), self.server.cert_pair(), self.file, self.token)
+            format!("figcraft://join?server={}&{}file={}&{}", self.server.url(), self.server.cert_pair(), self.file, self.secret_pair())
         }
     }
 
@@ -208,7 +229,7 @@ impl Invite {
 
     /// The same session as a WebSocket URL.
     pub fn url(&self) -> String {
-        format!("{}?{}file={}&token={}", self.server.url(), self.server.cert_pair(), self.file, self.token)
+        format!("{}?{}file={}&{}", self.server.url(), self.server.cert_pair(), self.file, self.secret_pair())
     }
 
     /// What the client connects to (no secrets in it).
@@ -287,6 +308,10 @@ impl Invite {
         let file = get("file").filter(|f| valid_id(f, 1, 64)).ok_or("the invite link has no valid file id")?;
         if get("team").is_some() {
             return Ok((Invite { server, file, token: String::new() }, Some(Lookup::Team)));
+        }
+        // A file of the account the page is signed in to: it joins with a ticket (no secret here).
+        if get("account").is_some() {
+            return Ok((Invite::account_file(server, file), None));
         }
         let token = get("token").filter(|t| valid_id(t, 16, 128)).ok_or("the invite link has no valid token")?;
         Ok((Invite { server, file, token }, None))

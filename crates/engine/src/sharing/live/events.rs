@@ -155,6 +155,7 @@ impl Session {
             self.live_deferred(id);
             self.live_follow_apply(id);
             self.live_kept(id);
+            self.live_account_saved(id);
         }
         self.online_recoveries();
         true
