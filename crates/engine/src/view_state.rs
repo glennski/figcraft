@@ -35,6 +35,9 @@ pub struct ViewState {
     pub comments: bool,
     /// Others' cursors in a live session (View ▸ Multiplayer cursors).
     pub multiplayer_cursors: bool,
+    /// The cursors that glide to where an AI agent or another person is changing the file
+    /// (Preferences ▸ Show agent cursors, `view.agentCursors`).
+    pub agent_cursors: bool,
     pub frame_outlines: bool,
     /// Soft-proof sRGB: the canvas marks the colours of a Display P3 file that sRGB can't show.
     pub proof_srgb: bool,
@@ -69,6 +72,7 @@ impl Default for ViewState {
             show_slices: false,
             comments: true,
             multiplayer_cursors: true,
+            agent_cursors: true,
             frame_outlines: false,
             proof_srgb: false,
             snap_geometry: true,

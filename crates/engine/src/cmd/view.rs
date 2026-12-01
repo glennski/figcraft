@@ -34,6 +34,7 @@ const TOGGLES: &[(&str, Slot, bool)] = &[
     ("view.slices", |v| &mut v.show_slices, true),
     ("view.comments", |v| &mut v.comments, true),
     ("view.multiplayerCursors", |v| &mut v.multiplayer_cursors, true),
+    ("view.agentCursors", |v| &mut v.agent_cursors, true),
     ("view.outlines", |v| &mut v.outlines, false),
     ("view.outlinesSelection", |v| &mut v.outlines_selection, false),
     ("view.outlinesHiddenLayers", |v| &mut v.outline_hidden, true),
@@ -333,6 +334,13 @@ pub fn specs() -> Vec<CommandSpec> {
         spec!("view.multiplayerCursors", "Multiplayer cursors", "{on?}  others' cursors in a live session", false, |s, p| {
             toggle(s, p, "view.multiplayerCursors")
         }),
+        spec!(
+            "view.agentCursors",
+            "Agent cursors",
+            "{on?}  cursors that glide to where an AI agent or another person is changing the file (display only)",
+            false,
+            |s, p| toggle(s, p, "view.agentCursors")
+        ),
         spec!("view.pan", "Pan the view", "{dx, dy (arrow-key steps, e.g. 1 or -1), big? (five times as far, like Shift)}", false, pan),
         spec!("view.outlines", "Outlines", "{on?}", false, |s, p| toggle(s, p, "view.outlines")),
         spec!("view.outlinesSelection", "Outlines for selection", "{on?}  outline mode for the selected layers only", false, |s, p| {

@@ -297,7 +297,10 @@ small for the choice (`limited`, so `zoom` is smaller). `live` is the live
 session of the window's active file as the window shows it (sessions are per file: another tab
 shows its own, or `status: "off"`): `session` (its id, null when the file isn't in one),
 `sessions` (how many the app has running), `status`, `role`, the number of `peers`, who you `follow`, the
-peers whose cursors are drawn on the canvas (`cursorsShown`), whether the Join and Publish to
+peers whose cursors are drawn on the canvas (`cursorsShown`), the agent cursor swarm as drawn
+(`agentCursors`: `[{name, x, y, phase, offScreen, alpha}]` in canvas points, `phase` one of
+`arriving`, `working`, `travelling`, `idle`, `leaving`, `marker`; empty with `view.agentCursors`
+off, see [mcp.md](mcp.md)), whether the Join and Publish to
 server dialogs are open (`joinDialog`, `publishDialog`; Escape closes them), the join code the
 Share popover shows (`code`, with `share: {via, access}`; null when the file isn't shared with
 one), what is typed in the popover's and the home screen's join field (`joinField`), whether the

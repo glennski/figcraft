@@ -267,6 +267,18 @@ pub fn show(app: &mut FigApp, ctx: &Context) {
                     toggles.push(cmd);
                 }
             }
+            // The cursors that glide to where an AI agent or another person changes the file.
+            let kept = prefs.view.get("view.agentCursors").copied().unwrap_or(true);
+            let cursors = figcraft_engine::cmd::view::checked(&app.session, "view.agentCursors").unwrap_or(kept);
+            if crate::widgets::checkbox(ui, cursors, tr("Show agent cursors")) {
+                if app.session.ds().is_ok() {
+                    toggles.push("view.agentCursors");
+                } else {
+                    // No file open: the preference alone changes, for the files opened later.
+                    app.session.prefs.view.insert("view.agentCursors".into(), !cursors);
+                    app.session.prefs_unsaved = true;
+                }
+            }
             if app.services.reduce_motion() {
                 crate::widgets::label(ui, tr("Your system asks for reduced motion: animations stay off."), t.text_secondary);
             }

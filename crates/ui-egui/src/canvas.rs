@@ -593,6 +593,8 @@ pub fn show(app: &mut FigApp, ui: &mut Ui, worker: &mut Worker) {
             painter.rect_stroke(area, CornerRadius::ZERO, Stroke::new(1.0, accent(&painter)), StrokeKind::Inside);
         }
     }
+    // Above the selection overlays, below the handles you drag.
+    crate::live::swarm::draw(app, ui, &painter, &ctx);
     crate::dev_mode::draw(app, &painter);
     crate::handles::draw(app, &painter);
     crate::board_facilitate::badges(app, &painter);

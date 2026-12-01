@@ -138,6 +138,8 @@ impl Session {
         let mut still_waiting = Vec::new();
         let mut out = Vec::new();
         let mut changed_main = false;
+        // Where others changed the file in these batches (for the cursor swarm): who, and which layers.
+        let mut heard: Vec<(u32, Vec<figcraft_doc::NodeId>)> = Vec::new();
         while let Some(m) = waiting.next() {
             match m {
                 ServerMsg::Branches(list) => {
@@ -183,6 +185,12 @@ impl Session {
                     return;
                 }
             }
+            if let ServerMsg::Changes(acc) = &m
+                && acc.author != client.id()
+                && heard.len() < crate::activity::MAX_PER_CALL
+            {
+                heard.push((acc.author, acc.changes.iter().filter_map(figcraft_collab::Change::node).collect()));
+            }
             match client.receive(m, &EngineRecompute) {
                 Ok(more) => {
                     out.extend(more);
@@ -218,7 +226,32 @@ impl Session {
                 self.message = Some(notices.join("; "));
             }
             self.live.send(id, out);
-            self.apply_remote(uid, doc);
+            let old = self.docs.iter().find(|d| d.uid == uid).map(|d| d.doc.clone());
+            self.apply_remote(uid, doc.clone());
+            self.note_peers(id, uid, &doc, old.as_deref(), &heard);
+        }
+    }
+
+    /// Others changed layers of document `uid` (session `id`'s), which is `doc` now and was `old`:
+    /// note where, for the cursor swarm. Each `(client id, layers)` is one of their batches.
+    fn note_peers(
+        &mut self,
+        id: SessionId,
+        uid: u64,
+        doc: &figcraft_doc::Document,
+        old: Option<&figcraft_doc::Document>,
+        heard: &[(u32, Vec<figcraft_doc::NodeId>)],
+    ) {
+        let now = self.activity.now();
+        for (author, ids) in heard {
+            let info = self
+                .live
+                .sessions
+                .get(&id)
+                .and_then(|l| l.peers.get(author))
+                .map_or_else(Default::default, |p| crate::activity::Actor { name: p.name.clone(), color: Some(p.color.clone()) });
+            let places = crate::activity::places(doc, ids, old);
+            self.activity.note_places(now, crate::activity::ActorKey::Peer(*author), info, uid, places);
         }
     }
 
