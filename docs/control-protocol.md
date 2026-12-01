@@ -315,6 +315,13 @@ confirmed or renamed (`confirmRemove`, `rename`; Escape closes them); the list i
 them: `[{name, live}]`, `live` being `"shared"` (in a live session others get into), `"private"`
 (a file of yours on a server, open only to you) or null.
 
+The server account (Preferences ▸ Server account, [connect-account.md](connect-account.md)) is
+`engine.execute {command: "account.connect" | "account.status" | "account.disconnect"}`
+([mcp.md](mcp.md#server-account)). The browser sign-in waits for a person, so it is the Connect
+button's alone: `account.connect {url}` here only answers `requested: "ui"` (the control channel
+drops the request to open the window, as with every dialog), while `account.connect {url, email,
+password}` signs in at once. Results carry no token or password.
+
 ### `ui.pointer {kind, x, y | sx, sy, to?, steps?, shift?, alt?, cmd?, ctrl?, pressure?, pressureTo?}`
 
 A mouse gesture with the current tool. `kind`: `down`, `move`, `up`, `click`, `double`, `hover`,

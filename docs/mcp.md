@@ -1983,6 +1983,27 @@ only: a host stops hosting it, a guest leaves it.
   Preferences checkbox. Starting the app with an invite link (`figcraft "figcraft://join?…"`)
   joins that session.
 
+### Server account
+
+The app connects to a `figcraft-server` account ([`connect-account.md`](connect-account.md)); only
+a refresh token stays on the computer, and no result, summary or log here carries a token or a
+password. Like the other server requests they are refused while automation roots confine the
+session (`figcraft-cli mcp`).
+
+- `account.connect {url, email?, password?}` → `{connected, server, name, email, files, plainHttp,
+  connecting, problem, requested?}`. `url` is `host`, `host:port` or `http(s)://…` (a bare host is
+  `https`, except this computer: `http`). With `email` and `password` it signs in with them. Without,
+  it is the browser flow, which waits for a person: only the Connect button in Preferences starts
+  it, and any other caller gets `requested: "ui"` (a script never opens a browser; the window
+  shows Preferences at the account with `url` filled in when a person's action asked, not through
+  the control channel or MCP, which drop requests for dialogs). `plainHttp` is true for an `http://` server:
+  the password and the files travel unencrypted.
+- `account.status {refresh?}` → the same object, without `requested`: what this computer knows;
+  `refresh: true` asks the server (and renews an expired sign-in), which also fills `files` (how
+  many files the account has). `problem` says why the last attempt failed, until one works.
+- `account.disconnect` → `{connected: false, …}`: ends the session on the server, forgets the
+  tokens here and gives up a browser sign-in that is still waiting.
+
 ### Plugins
 
 Sandboxed WebAssembly plugins act through the same commands (see [`plugins.md`](plugins.md) for the

@@ -402,7 +402,17 @@ fn main() -> eframe::Result {
     });
     let mut session = Session::empty();
     // Live sessions: the network threads wake the window when something arrives.
-    session.live.install(Box::new(figcraft_collab_net::NetLink::new(Arc::new(wake(&ctx_slot)))));
+    // The server account keeps its refresh token in the settings folder and opens the system
+    // browser the way the app opens any link.
+    let accounts = figcraft_collab_net::account::Accounts::new(
+        services::config_dir().map(|d| d.join("account.json")),
+        Some(Arc::new(|url: &str| webbrowser::open(url).is_ok())),
+    );
+    session.live.install(Box::new(figcraft_collab_net::NetLink::new(Arc::new(wake(&ctx_slot))).with_accounts(accounts)));
+    // A sign-in from an earlier run shows in Preferences from the start (nothing is asked of a server).
+    if let Err(e) = session.execute("account.status", &serde_json::json!({})) {
+        log::warn!("server account: {e}");
+    }
     // The preferences first: a file named on the command line opens where it was left and goes to
     // the top of the recent files, and they hold the online files a recovered document may be one of.
     let recovery = recovery::Shared::default();

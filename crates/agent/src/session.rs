@@ -702,6 +702,9 @@ fn command_reason(cmd: &str) -> Option<String> {
     if cmd.starts_with("collab.") {
         return Some("reaches a collaboration server".into());
     }
+    if cmd.starts_with("account.") {
+        return Some("signs in or out of a server account".into());
+    }
     if ["plugin.", "plugins.", "library.", "libraries."].iter().any(|p| cmd.starts_with(p)) {
         return Some("installs or runs a plugin, or reaches a library server".into());
     }
@@ -773,7 +776,7 @@ mod tests {
         assert!(approval("run_command", &json!({"command": "file.save"})).is_some());
         assert!(approval("run_command", &json!({"command": "collab.host"})).is_some());
         assert!(approval("save_file", &json!({})).is_some());
-        for cmd in ["plugins.runLast", "libraries.publish", "pref.publishServer"] {
+        for cmd in ["plugins.runLast", "libraries.publish", "pref.publishServer", "account.connect", "account.disconnect"] {
             assert!(approval("run_command", &json!({"command": cmd})).is_some(), "{cmd}");
         }
         assert!(approval("screenshot", &json!({})).is_none());

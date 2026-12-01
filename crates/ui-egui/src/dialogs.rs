@@ -313,6 +313,11 @@ pub fn show(app: &mut FigApp, ctx: &Context) {
             if prefs.publish_server.is_empty() {
                 crate::widgets::label(ui, tr("Online sharing is off: files are shared on the local network only."), t.text_secondary);
             }
+            // The browser build has no refresh token to keep and no browser to open.
+            if !cfg!(target_arch = "wasm32") {
+                ui.add_space(8.0);
+                crate::server_account::section(app, ui);
+            }
             ui.add_space(8.0);
             ui.horizontal(|ui| {
                 ui.label(tr("Nudge amount"));

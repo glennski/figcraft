@@ -939,6 +939,15 @@ pub fn status(resp: &Response, label: &str, description: &str) {
     });
 }
 
+/// A line of status text that is read out when it changes, wherever the keyboard is (a polite live
+/// region): the state of something that finishes on its own, such as a sign-in.
+pub fn live_status(resp: &Response, text: &str) {
+    node(resp, text, |n| {
+        n.set_role(Role::Status);
+        n.set_live(accesskit::Live::Polite);
+    });
+}
+
 /// A tab, selected when it's the one shown.
 pub fn tab(resp: &Response, label: &str, selected: bool) {
     node(resp, label, |n| {

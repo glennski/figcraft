@@ -16,6 +16,10 @@ address (see [Running a public server](#running-a-public-server)).
 
 The protocol and the design behind it are in [`collab-protocol.md`](collab-protocol.md).
 
+Connecting the desktop app to a server account (sign-in in the browser or with an email and
+password) is in [`connect-account.md`](connect-account.md); the account design is in
+[`server-accounts.md`](server-accounts.md).
+
 ## Running it
 
 ```sh
