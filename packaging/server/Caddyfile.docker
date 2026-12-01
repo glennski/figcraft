@@ -1,0 +1,20 @@
+# Caddy for docker-compose.yml (service "caddy", profile "tls"). The host name comes from
+# FIGCRAFT_HOST in the compose environment; Caddy gets the certificate for it and passes
+# WebSocket upgrades through on its own. Caddy sends X-Forwarded-For, which the server believes
+# from its trusted_proxy only (FIGCRAFT_SERVER_TRUSTED_PROXY in docker-compose.yml).
+#
+# The server answers at the root of the host name (sign-in, web editor and the WebSocket on one
+# port): give it a host name of its own rather than a path of another site.
+
+{$FIGCRAFT_HOST} {
+	encode gzip
+	reverse_proxy figcraft:47900
+}
+
+# For a machine without a public name (a certificate from Caddy's own authority, which browsers
+# must be told to trust), use:
+#
+# localhost {
+# 	tls internal
+# 	reverse_proxy figcraft:47900
+# }

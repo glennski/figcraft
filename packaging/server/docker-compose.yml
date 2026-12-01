@@ -1,0 +1,56 @@
+# figcraft-server with its web editor and a data volume; README.md next to this file explains it.
+#
+#   docker compose up -d --build                   # the server, on 127.0.0.1:47900
+#   docker compose logs figcraft | grep "no account yet"   # the setup token (first start)
+#   FIGCRAFT_HOST=figcraft.example.com docker compose --profile tls up -d --build   # with TLS
+#
+# Settings come from the environment (a `.env` file next to this one works): the server's own
+# FIGCRAFT_SERVER_* variables (docs/server.md, "Configuration") are passed through below.
+
+name: figcraft-server
+
+services:
+  figcraft:
+    build:
+      context: ../..
+      dockerfile: packaging/server/Dockerfile
+    image: figcraft-server
+    restart: unless-stopped
+    environment:
+      # How people reach it. With TLS: wss://<FIGCRAFT_HOST>/ (this also makes cookies Secure).
+      # Empty counts as unset.
+      FIGCRAFT_SERVER_PUBLIC_URL: ${FIGCRAFT_SERVER_PUBLIC_URL:-}
+      # The proxy in front of it: its X-Forwarded-For is believed. The default is Docker's private
+      # address ranges, which is what the caddy service below connects from.
+      FIGCRAFT_SERVER_TRUSTED_PROXY: ${FIGCRAFT_SERVER_TRUSTED_PROXY:-172.16.0.0/12}
+    volumes:
+      - figcraft-data:/data
+    # Loopback only: ports Docker publishes bypass a host firewall. Caddy (below) is the way in.
+    ports:
+      - "127.0.0.1:47900:47900"
+    # A graceful stop saves and compacts the open files.
+    stop_grace_period: 30s
+
+  # TLS in front of it, with a certificate Caddy gets and renews by itself. Needs a DNS name that
+  # points at this machine: FIGCRAFT_HOST=figcraft.example.com and
+  # FIGCRAFT_SERVER_PUBLIC_URL=wss://figcraft.example.com/ . Start with `--profile tls`.
+  caddy:
+    image: caddy:2
+    profiles: ["tls"]
+    restart: unless-stopped
+    depends_on:
+      - figcraft
+    environment:
+      FIGCRAFT_HOST: ${FIGCRAFT_HOST:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile.docker:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  figcraft-data:
+  caddy-data:
+  caddy-config:
