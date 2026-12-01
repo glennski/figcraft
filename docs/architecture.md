@@ -57,6 +57,27 @@ MCP server all dispatch the same ids, so agents can do anything a person can; We
 dialogs themselves; they request UI, and programmatic callers drop those requests.
 `cargo xtask parity` measures the catalog's coverage ([`parity-checklist.md`](parity-checklist.md)).
 
+## Agent cursor swarm
+
+While an AI agent or another person of a live session changes the file, a few cursors glide to the
+places being changed (display only: no undo step, never saved, nothing sent). Data flows in three
+steps, the first two without any UI types:
+
+1. `figcraft_engine::activity` keeps a short list of change regions `{actor, file, page, rect,
+   first, at, hits}` in page coordinates on the session's own clock, pruned after 20 s. It is fed
+   by the real change notifications: `Session::note_agent` (the layers an attached agent's command
+   edited) and `live_deferred` (the layers of each batch another person's client accepted, by that
+   client's id; your own batches are left out). Changes next to a region add to it.
+2. `figcraft_engine::swarm` is the choreography: given the regions on the page in front and the
+   time, it owns the pool of cursors (arriving, working, travelling, idle, leaving), their
+   critically damped glides along a slight arc, the gentle motion inside a region's rectangle and
+   the caps (6 per actor, 12 in all). Everything is a function of the seed and the times, so tests
+   replay it; reduced motion swaps it for one still marker per actor.
+3. `figcraft-ui-egui` (`live/swarm.rs`) maps the cursors to the screen every frame (so pan and zoom
+   keep them on their layers), draws our own vector arrow with a name chip, a badge on the canvas
+   edge for a cursor out of view, and asks for frames only while something is on screen. The
+   setting is `view.agentCursors` (Preferences ▸ Show agent cursors).
+
 ## Rendering
 
 The CPU renderer is the single source of pixels for the canvas, exports and the browser. The

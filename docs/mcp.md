@@ -46,6 +46,20 @@ command, and only the file it works in shows them. This is display only: no undo
 saved, nothing sent to a live session's other people, and nothing changes in what the agent may
 do.
 
+While an agent edits (attached, or joined to a live session over MCP-over-HTTP, where it is a
+person like any other), the canvas also shows an agent cursor swarm: a few arrow cursors, named
+like the agent and in its colour, glide to the places being changed and move about there, then
+glide on to the next place, so people see that something is being made. There are more cursors
+when more places change at once (at least one for each agent or person at work, up to 6 each and
+12 in all), they leave once nothing is left to do, and a cursor out of view waits as a badge on
+the canvas edge. The places are the layers an agent's edits changed and the layers the other people
+of a live session changed; your own edits make none, and people whose pointer the session shows
+get no second cursor. With reduced motion nothing travels: a still cursor marks where each agent
+last worked. `view.agentCursors {on?}` (Preferences ▸ Show agent cursors, on by default, kept
+with the other View toggles) turns it off. Still display only: no undo step, nothing saved or
+sent, nothing changes in what an agent may do. `ui.inspect` lists the cursors drawn
+(`live.agentCursors`).
+
 Attached calls are never automatically replayed after a transport failure: the app may have
 applied the request before its reply was lost. The error reports that the operation may have
 completed; inspect the document before retrying an edit. The next explicit call reconnects.
@@ -916,6 +930,8 @@ on; `key` resolves keys the way the canvas does. Commands behind keys:
 - `view.pan {dx, dy, big?}`: the arrow keys with nothing selected (`key ArrowRight` does the same)
   pan the view by 64 screen pixels a step, 320 with `big` (Shift).
 - `view.multiplayerCursors {on?}` (`Alt+Cmd+\`): show or hide others' cursors in a live session.
+- `view.agentCursors {on?}`: show or hide the agent cursor swarm (cursors that glide to where an
+  AI agent or another person is changing the file); the preference "Show agent cursors" keeps it.
 - `view.outlinesHiddenLayers {on?}` and `view.outlinesObjectBounds {on?}`: what outline mode
   (`view.outlines`, `view.outlinesSelection`) draws besides the shapes: hidden layers, and the box
   of every layer whose outline isn't its box (groups, text, ellipses, vectors). What they draw can

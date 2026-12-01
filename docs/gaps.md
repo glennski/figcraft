@@ -158,6 +158,9 @@ No alpha blockers: the alpha gate in [`roadmap.md`](roadmap.md#alpha-gate) passe
   no longer drops a log's flushed edits (#687), and the browser build joins from a `#join=` link
   (#712: unit-tested, not run in a browser). But there are no accounts (a link is the access)
   (`docs/collab-protocol.md`).
+  While an agent or another person edits, cursors glide to the places being changed and work there
+  (the agent cursor swarm, `view.agentCursors`; `docs/architecture.md`): display only, driven by
+  the real changes, and still without accounts.
 - **Impact:** Figma's defining feature; most teams use it every day. Solo designers can work
   without it.
 - **Estimate:** 42–84 h: accounts, teams and per-person permissions, shared comments and versions
@@ -710,6 +713,7 @@ No alpha blockers: the alpha gate in [`roadmap.md`](roadmap.md#alpha-gate) passe
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-01 | minor | Gap 2: the agent cursor swarm: while an attached AI agent or another person of a live session changes the file, several arrow cursors named like them glide to the places being changed, work there and move on (more cursors for more parallel changes, up to 6 each and 12 in all; a badge on the canvas edge for one out of view; a still marker with reduced motion); `view.agentCursors`, Preferences ▸ Show agent cursors. Display only. Hours unchanged |
 | 2026-12-01 | minor | Gap 6, part of #2752: a plugin panel can dock in the left sidebar: `"placement": "sidebar"` in its spec shows it under a Plugins tab on the rail (there only while such a panel is open; a newly docked panel opens it), several plugins' panels stacked, each with a close button that ends its session, its fields as wide as the sidebar allows. `floating` stays the default; `plugin.ui` reports the placement. Letting a plugin enable the libraries it ships with is not done yet. Estimate unchanged. Tests: `placement_tests`, `docked_panel_tests` |
 | 2026-11-29 | minor | Gap 7: an edit inside a layer whose shadows are cast from its outline redraws the edited layer only (a frame after an edit close up 113 → 19 ms), and a layer whose only effect is such shadows, blended normally, draws without a layer of its own (#2734). Numbers unchanged |
 | 2026-11-28 | minor | Gap 1: connector labels without a saved snapshot get a stand-in background pill; table cells snap to their table's grid. Gap 3: a `.fig` fidelity and pixel-diff harness with a built-in round-trip corpus and a local real-file runner (not yet run on real files). Estimates unchanged |
