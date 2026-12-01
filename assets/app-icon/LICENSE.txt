@@ -1,12 +1,13 @@
-FigCraft app icon (figcraft.svg, figcraft-small.svg and every file derived from them in this
-directory: figcraft-<size>.png, figcraft.ico, hicolor/).
+Reissbrett app icon (figcraft.svg and every file derived from it in this directory:
+figcraft-<size>.png, figcraft.ico, hicolor/, figcraft-nightly*).
 
-Original artwork made for this project by the project owner: an engraving-style drawing, then
-vectorised. No third-party material. Licensed like the rest of FigCraft, under either of
+Original artwork made for this project by the project owner: a pixel-art blackletter "R",
+drawn as vector art. No third-party material. Licensed like the rest of the project, under either of
 
   * Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
   * MIT license (https://opensource.org/licenses/MIT)
 
 at your option.
 
-Regenerate the derived files with `cargo xtask icon`.
+Regenerate the derived files with `cargo xtask icon` (the Nightly ones with
+`python3 packaging/nightly-icons.py`).

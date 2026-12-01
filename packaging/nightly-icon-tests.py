@@ -9,6 +9,7 @@ import unittest
 import zlib
 from pathlib import Path
 
+CRLF, LF = bytes([13, 10]), bytes([10])
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 ICONS = ROOT / "assets/app-icon"
@@ -81,12 +82,28 @@ class Containers(unittest.TestCase):
                 offset += 12 + length
             self.assertEqual(len(zlib.decompress(idat)), (size * 4 + 1) * size, path.name)
 
-    def test_the_nightly_field_is_deeper_and_the_palette_is_the_committed_one(self):
-        self.assertEqual(ICON.PALETTE_FIELD, (0x02, 0xDA, 0x96), "the stable icon's field colour")
-        self.assertEqual(ICON.NIGHTLY_FIELD, tuple(bytes.fromhex(PROVENANCE["method"]["nightly_background"].lstrip("#"))))
-        stable = json.loads((ICONS / "nightly-provenance.json").read_text())["method"]["original_palette"]["background"]
-        self.assertEqual(stable, "#02da96")
-        self.assertLess(sum(ICON.NIGHTLY_FIELD), sum(ICON.PALETTE_FIELD), "a deeper field, not a brighter one")
+    def test_the_stable_palette_is_the_masters_and_the_provenance_names_the_nightly_one(self):
+        master = (ICONS / "figcraft.svg").read_text(encoding="utf-8").lower()
+        hexes = lambda colour: "#%02x%02x%02x" % colour
+        for colour in (ICON.STABLE_FIELD_CENTRE, ICON.STABLE_FIELD_EDGE, ICON.STABLE_GLYPH):
+            self.assertIn(hexes(colour), master, "the generator's stable palette is the master's")
+        method = PROVENANCE["method"]
+        self.assertEqual(method["stable_palette"], {"field_centre": hexes(ICON.STABLE_FIELD_CENTRE), "field_edge": hexes(ICON.STABLE_FIELD_EDGE), "glyph": hexes(ICON.STABLE_GLYPH)})
+        self.assertEqual(method["nightly_palette"], {"field_centre": hexes(ICON.NIGHTLY_FIELD_CENTRE), "field_edge": hexes(ICON.NIGHTLY_FIELD_EDGE), "glyph": hexes(ICON.NIGHTLY_GLYPH)})
+
+    def test_the_two_icons_are_told_apart_at_16_and_32_px(self):
+        for size in (16, 32):
+            stable, nightly = self.opaque_pixels(f"figcraft-{size}.png"), self.opaque_pixels(f"figcraft-nightly-{size}.png")
+            mean = lambda pixels: tuple(sum(p[c] for p in pixels) / len(pixels) for c in range(3))
+            brightest = lambda pixels: max(pixels, key=sum)
+            # CIE76 distances: well above the ~2.3 of a just-noticeable difference, in the whole
+            # tile's average colour and in the glyph's brightest pixel.
+            self.assertGreater(distance(lab(mean(stable)), lab(mean(nightly))), 10, f"{size} px tile")
+            self.assertGreater(distance(lab(brightest(stable)), lab(brightest(nightly))), 20, f"{size} px glyph")
+
+    def opaque_pixels(self, name):
+        width, height, rows = ICON.read_png(ICONS / name)
+        return [tuple(rows[y][4 * x : 4 * x + 3]) for y in range(height) for x in range(width) if rows[y][4 * x + 3] >= 250]
 
     def test_the_committed_files_are_what_the_generator_makes(self):
         for name, data in ICON.build().items():
@@ -107,12 +124,29 @@ class Provenance(unittest.TestCase):
 
     def test_the_record_names_the_generator_that_made_the_bytes(self):
         generator = HERE / "nightly-icons.py"
-        self.assertEqual(hashlib.sha256(generator.read_bytes()).hexdigest(), PROVENANCE["method"]["generator_sha256"])
+        # hashed with LF line endings, so a Windows checkout with CRLF matches the record too
+        self.assertEqual(hashlib.sha256(generator.read_bytes().replace(CRLF, LF)).hexdigest(), PROVENANCE["method"]["generator_sha256"])
         self.assertEqual(PROVENANCE["ico_frame_sizes"], list(ICON.ICO_DIB_SIZES) + list(ICON.ICO_PNG_SIZES))
         self.assertEqual(PROVENANCE["icns_png_slots"], {kind.decode(): size for kind, size in ICON.ICNS_SLOTS})
 
     def test_the_slots_match_the_frames_they_name(self):
         self.assertEqual(sorted(PROVENANCE["ico_frame_sizes"]), [16, 32, 48, 64, 128, 256])
+
+
+def lab(rgb):
+    """CIE L*a*b* (D65) of an sRGB colour."""
+    def linear(v):
+        v /= 255
+        return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+
+    r, g, b = (linear(v) for v in rgb)
+    x, y, z = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047, 0.2126 * r + 0.7152 * g + 0.0722 * b, (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883
+    f = lambda t: t ** (1 / 3) if t > 216 / 24389 else (24389 / 27 * t + 16) / 116
+    return 116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z))
+
+
+def distance(a, b):
+    return sum((p - q) ** 2 for p, q in zip(a, b)) ** 0.5
 
 
 # The sizes the committed .icns slots carry, as the container test reads them.
