@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use figcraft_collab_net::hub::HttpResponse;
 
+use super::theme::PRODUCT_NAME;
 use super::util::{page, percent_decode, percent_encode};
 use super::{Ctx, Req};
 use crate::disk;
@@ -31,7 +32,7 @@ pub fn handle(cx: &Ctx, req: &Req) -> Option<HttpResponse> {
         return Some(if req.http.path == "/" {
             page(
                 200,
-                "FigCraft server",
+                &format!("{PRODUCT_NAME} server"),
                 "<p>You are signed in. This server has no web client (<code>web_dir</code> isn't set).</p><p><a href=\"/login\">Your account</a></p>",
             )
         } else {

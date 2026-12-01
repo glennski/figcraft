@@ -3,6 +3,7 @@
 use figcraft_collab::same_secret;
 use figcraft_collab_net::hub::HttpResponse;
 
+use super::theme::PRODUCT_NAME;
 use super::util::{Pairs, error, escape, form, form_csrf, form_csrf_ok, hidden, input, page, safe_next, set_cookie, with_cookie};
 use super::{Ctx, Req};
 use crate::accounts::{Account, csrf_of, normal_email};
@@ -35,7 +36,7 @@ pub fn signed_in(cx: &Ctx, account: &Account, to: &str) -> HttpResponse {
         Ok(token) => HttpResponse::redirect(to).with("Set-Cookie", &set_cookie(cx, cx.session_cookie(), &token, COOKIE_AGE, false)),
         Err(e) => {
             log::error!("can't make a session: {e}");
-            page(500, "Something went wrong", "<p>The server couldn't sign you in. Its log says why.</p>")
+            page(500, "Something went wrong", &error("The server couldn't sign you in. Its log says why."))
         }
     }
 }
@@ -43,7 +44,7 @@ pub fn signed_in(cx: &Ctx, account: &Account, to: &str) -> HttpResponse {
 fn show_form(cx: &Ctx, req: &Req, status: u16, problem: &str, email: &str, next: &str) -> HttpResponse {
     let (csrf, cookie) = form_csrf(cx, req.http);
     let body = format!(
-        "{}<form method=\"post\" action=\"/login\">{}{}{}{}<button type=\"submit\">Sign in</button></form>",
+        "{}<form method=\"post\" action=\"/login\">{}{}{}{}<button class=\"block\" type=\"submit\">Sign in</button></form>",
         error(problem),
         hidden("csrf", &csrf),
         hidden("next", next),
@@ -61,9 +62,9 @@ fn show_or_continue(cx: &Ctx, req: &Req) -> HttpResponse {
         return HttpResponse::redirect(&next);
     }
     let body = format!(
-        "<p>You are signed in as {} ({}).</p><div><a class=\"btn\" href=\"/\">Open FigCraft</a> \
-         <a class=\"btn\" href=\"/account/connections\">Connected apps</a> \
-         <form class=\"inline\" method=\"post\" action=\"/logout\">{}<button class=\"plain\" type=\"submit\">Sign out</button></form></div>",
+        "<p>You are signed in as {} ({}).</p><div class=\"actions\"><a class=\"btn\" href=\"/\">Open {PRODUCT_NAME}</a> \
+         <a class=\"btn plain\" href=\"/account/connections\">Connected apps</a> \
+         <form method=\"post\" action=\"/logout\">{}<button class=\"plain\" type=\"submit\">Sign out</button></form></div>",
         escape(&who.account.name),
         escape(&who.account.email),
         hidden("csrf", &csrf_of(&who.token)),
@@ -104,7 +105,7 @@ fn sign_out(cx: &Ctx, req: &Req) -> HttpResponse {
     };
     let Some(who) = &req.who else { return HttpResponse::redirect("/login") };
     if !same_secret(&csrf_of(&who.token), f.get("csrf")) {
-        return page(403, "Not signed out", "<p>The form expired. Go back, reload the page and try again.</p>");
+        return page(403, "Not signed out", &error("The form expired. Go back, reload the page and try again."));
     }
     cx.accounts.revoke(&who.token, now());
     HttpResponse::redirect("/login").with("Set-Cookie", &set_cookie(cx, cx.session_cookie(), "", 0, false))

@@ -17,7 +17,8 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use self::clients::{CODE_LIFE, Client, CodeRec, Codes, MAX_REDIRECTS, NewClient, Refusal, Registry, Taken, parse_uri};
-use super::util::{Pairs, escape, form, hidden, page, page_to, percent_encode, safe_next};
+use super::theme::PRODUCT_NAME;
+use super::util::{Pairs, error, escape, form, hidden, notice, page, page_to, percent_encode, safe_next};
 use super::{Ctx, Req, Who};
 use crate::accounts::{SCOPES, csrf_of, parse_scope};
 use crate::store::now;
@@ -327,7 +328,7 @@ fn redirect_with(to: &str, params: &[(&str, &str)]) -> HttpResponse {
 
 fn refused(cx: &Ctx, req: &Req, r: Refused) -> HttpResponse {
     match r {
-        Refused::Page(why) => page(400, "Can't sign in to that app", &format!("<p>{}</p><p class=\"muted\">Nothing was shared.</p>", escape(&why))),
+        Refused::Page(why) => page(400, "Can't sign in to that app", &format!("{}<p class=\"muted\">Nothing was shared.</p>", error(&why))),
         Refused::Redirect { to, state, error, description } => {
             let iss = cx.oauth.origin.base(req.http);
             redirect_with(&to, &[("error", error), ("error_description", &description), ("state", &state), ("iss", &iss)])
@@ -341,10 +342,10 @@ fn sign_in_first(req: &Req) -> HttpResponse {
     HttpResponse::redirect(&format!("/login?next={}", percent_encode(&safe_next(&target))))
 }
 
-fn scope_line(s: &str) -> &'static str {
+fn scope_line(s: &str) -> String {
     match s {
-        "files" => "See, open and edit the files in your account",
-        _ => "Use FigCraft's design tools for you, with the files in your account",
+        "files" => "See, open and edit the files in your account".into(),
+        _ => format!("Use {PRODUCT_NAME}'s design tools for you, with the files in your account"),
     }
 }
 
@@ -361,18 +362,18 @@ fn authorize(cx: &Ctx, req: &Req) -> HttpResponse {
 fn consent(who: &Who, r: &Request, q: &Pairs) -> HttpResponse {
     let target = parse_uri(&r.redirect_uri);
     let host = target.as_ref().map(|u| u.host.clone()).unwrap_or_default();
-    let scopes: String = r.scope.iter().map(|s| format!("<li>{}</li>", escape(scope_line(s)))).collect();
+    let scopes: String = r.scope.iter().map(|s| format!("<li><span>{}</span></li>", escape(&scope_line(s)))).collect();
     let fields: String = ["client_id", "redirect_uri", "response_type", "scope", "state", "code_challenge", "code_challenge_method", "resource"]
         .iter()
         .map(|k| hidden(k, q.get(k)))
         .collect();
     let body = format!(
-        "<p><strong>{name}</strong> asks to use FigCraft as {account}.</p><ul>{scopes}</ul>\
+        "<p><strong>{name}</strong> asks to use {PRODUCT_NAME} as {account}.</p><ul class=\"scopes\">{scopes}</ul>\
          <p class=\"muted\">If you allow it, your browser goes back to <strong>{host}</strong>. You can end this any time under \
          <a href=\"/account/connections\">connected apps</a>.</p>\
          <form method=\"post\" action=\"/oauth/authorize\">{csrf}{fields}\
-         <button type=\"submit\" name=\"decision\" value=\"allow\">Allow</button> \
-         <button class=\"plain\" type=\"submit\" name=\"decision\" value=\"deny\">Deny</button></form>",
+         <div class=\"actions\"><button type=\"submit\" name=\"decision\" value=\"allow\">Allow</button> \
+         <button class=\"plain\" type=\"submit\" name=\"decision\" value=\"deny\">Deny</button></div></form>",
         name = escape(&r.client.name),
         account = escape(&who.account.email),
         host = escape(&host),
@@ -388,9 +389,9 @@ fn decide(cx: &Ctx, req: &Req) -> HttpResponse {
         Ok(f) => f,
         Err(r) => return r,
     };
-    let Some(who) = &req.who else { return page(403, "Sign in first", "<p>Your session ended. Start again from the app.</p>") };
+    let Some(who) = &req.who else { return page(403, "Sign in first", &error("Your session ended. Start again from the app.")) };
     if !same_secret(&csrf_of(&who.token), f.get("csrf")) {
-        return page(403, "Not allowed", "<p>The form expired. Start again from the app.</p>");
+        return page(403, "Not allowed", &error("The form expired. Start again from the app."));
     }
     let base = cx.oauth.origin.base(req.http);
     let r = match check_request(cx, &base, &f) {
@@ -418,7 +419,7 @@ fn decide(cx: &Ctx, req: &Req) -> HttpResponse {
             log::info!("event=oauth_allowed account={} client={}", who.account.id, r.client.id);
             redirect_with(&r.redirect_uri, &[("code", &code), ("state", &r.state), ("iss", &base)])
         }
-        Err(why) => page(503, "Try again", &format!("<p>{}</p>", escape(&why))),
+        Err(why) => page(503, "Try again", &error(&why)),
     }
 }
 
@@ -513,15 +514,15 @@ fn refresh_grant(cx: &Ctx, f: &Pairs) -> Result<HttpResponse, HttpResponse> {
 
 // ---------- connected apps ----------
 
-fn connections(cx: &Ctx, req: &Req, notice: &str) -> HttpResponse {
+fn connections(cx: &Ctx, req: &Req, said: &str) -> HttpResponse {
     let Some(who) = &req.who else { return sign_in_first(req) };
     let grants = cx.accounts.grants(&who.account.id, now());
     let rows: String = grants
         .iter()
         .map(|g| {
             format!(
-                "<li><strong>{}</strong><br><span class=\"muted\">{}</span>\
-                 <form class=\"inline\" method=\"post\" action=\"/account/connections/revoke\">{}{}<button class=\"plain\" type=\"submit\">Revoke</button></form></li>",
+                "<li><div><strong>{}</strong><br><span class=\"muted\">{}</span></div>\
+                 <form method=\"post\" action=\"/account/connections/revoke\">{}{}<button class=\"plain\" type=\"submit\">Revoke</button></form></li>",
                 escape(&cx.oauth.registry.name_of(&g.client)),
                 escape(&g.scope.iter().map(|s| scope_line(s)).collect::<Vec<_>>().join("; ")),
                 hidden("csrf", &csrf_of(&who.token)),
@@ -529,9 +530,8 @@ fn connections(cx: &Ctx, req: &Req, notice: &str) -> HttpResponse {
             )
         })
         .collect();
-    let list = if rows.is_empty() { "<p>No app is connected to your account.</p>".to_string() } else { format!("<ul>{rows}</ul>") };
-    let note = if notice.is_empty() { String::new() } else { format!("<p role=\"status\">{}</p>", escape(notice)) };
-    page(200, "Connected apps", &format!("{note}{list}<p><a href=\"/\">Back</a></p>"))
+    let list = if rows.is_empty() { "<p>No app is connected to your account.</p>".to_string() } else { format!("<ul class=\"apps\">{rows}</ul>") };
+    page(200, "Connected apps", &format!("{}{list}<p><a href=\"/\">Back</a></p>", notice(said)))
 }
 
 fn revoke(cx: &Ctx, req: &Req) -> HttpResponse {
@@ -541,7 +541,7 @@ fn revoke(cx: &Ctx, req: &Req) -> HttpResponse {
     };
     let Some(who) = &req.who else { return HttpResponse::redirect("/login") };
     if !same_secret(&csrf_of(&who.token), f.get("csrf")) {
-        return page(403, "Not revoked", "<p>The form expired. Go back, reload the page and try again.</p>");
+        return page(403, "Not revoked", &error("The form expired. Go back, reload the page and try again."));
     }
     let client = f.get("client");
     let gone = cx.accounts.revoke_client(&who.account.id, client);

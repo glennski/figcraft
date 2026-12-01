@@ -19,6 +19,7 @@ mod login;
 pub mod mcp;
 pub mod oauth;
 mod setup;
+pub(crate) mod theme;
 pub(crate) mod util;
 
 /// What the handlers share.
@@ -70,8 +71,8 @@ impl Req<'_> {
 /// One feature's routes: `None` when the request isn't its own.
 type Handler = fn(&Ctx, &Req) -> Option<HttpResponse>;
 
-/// The router: setup, sign-in, then the web client for everything else.
-const CHAIN: &[Handler] = &[setup::handle, login::handle, oauth::handle, mcp::handle, api::handle, assets::handle];
+/// The router: setup, the icon, sign-in, then the web client for everything else.
+const CHAIN: &[Handler] = &[setup::handle, theme::favicon, login::handle, oauth::handle, mcp::handle, api::handle, assets::handle];
 
 /// Failures counted per key in a window, so guessing is slow: sign-ins per address and per
 /// account, setup tokens per address.
@@ -143,8 +144,8 @@ impl WebService {
         let token = util::cookie(&http, cx.session_cookie()).unwrap_or_default();
         let who = cx.accounts.session(&token, now()).map(|account| Who { token, account });
         let req = Req { http: &http, who };
-        // Nothing but the first-run setup (and the API's own refusals) exists until there is an account.
-        if cx.accounts.is_empty() && !http.path.starts_with("/setup") && !http.path.starts_with("/api/") {
+        // Nothing but the first-run setup (its icon, and the API's own refusals) exists until there is an account.
+        if cx.accounts.is_empty() && !http.path.starts_with("/setup") && !http.path.starts_with("/api/") && http.path != "/favicon.svg" {
             return HttpResponse::redirect("/setup");
         }
         CHAIN.iter().find_map(|h| h(cx, &req)).unwrap_or_else(|| HttpResponse::text(404, "not found\n"))

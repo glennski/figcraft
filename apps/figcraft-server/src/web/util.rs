@@ -1,14 +1,12 @@
 //! What every page shares: escaping, forms, cookies, redirects and the one page layout.
 //!
 //! Pages are server-rendered HTML with no JavaScript and one inline style sheet, which the
-//! `Content-Security-Policy` pins by its hash, so a page can load nothing else and run nothing.
+//! `Content-Security-Policy` pins by its hash, so a page can load nothing else (but its own icon) and run nothing.
 
-use base64::Engine as _;
 use figcraft_collab::same_secret;
 use figcraft_collab_net::hub::{HttpRequest, HttpResponse};
-use sha2::{Digest, Sha256};
 
-use super::Ctx;
+use super::{Ctx, theme};
 use crate::accounts::random_id;
 
 /// Largest form body taken, and most fields in one.
@@ -145,25 +143,6 @@ pub fn form_csrf_ok(cx: &Ctx, req: &HttpRequest, field: &str) -> bool {
     cookie(req, cx.csrf_cookie()).is_some_and(|c| !c.is_empty() && same_secret(&c, field))
 }
 
-const CSS: &str = "\
-:root{color-scheme:light dark;--bg:#fff;--fg:#1b1b1f;--muted:#55555e;--line:#6b6b78;--accent:#1d4ed8;--on-accent:#fff;--err:#b42318;--card:#f4f4f7}\
-@media (prefers-color-scheme:dark){:root{--bg:#16161a;--fg:#ececf1;--muted:#b4b4c0;--line:#8a8a98;--accent:#8ab4ff;--on-accent:#0b0b0f;--err:#ff8a80;--card:#202026}}\
-*{box-sizing:border-box}\
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif}\
-main{max-width:26rem;margin:0 auto;padding:2rem 1rem}\
-h1{font-size:1.5rem;margin:0 0 1rem}\
-p{margin:0 0 1rem}\
-.muted{color:var(--muted)}\
-.f{margin:0 0 1rem}\
-label{display:block;font-weight:600;margin:0 0 .25rem}\
-input{display:block;width:100%;min-height:2.75rem;padding:.5rem .75rem;font:inherit;color:var(--fg);background:var(--bg);border:2px solid var(--line);border-radius:.5rem}\
-button,.btn{display:inline-block;min-height:2.75rem;padding:.5rem 1.25rem;font:inherit;font-weight:600;color:var(--on-accent);background:var(--accent);border:2px solid var(--accent);border-radius:.5rem;text-decoration:none;cursor:pointer}\
-button.plain{color:var(--fg);background:transparent;border-color:var(--line)}\
-:focus-visible{outline:3px solid var(--fg);outline-offset:2px}\
-.err{color:var(--err);font-weight:600}\
-form.inline{display:inline}\
-";
-
 /// The one layout. `body` is HTML the caller has escaped; `title` is plain text.
 pub fn page(status: u16, title: &str, body: &str) -> HttpResponse {
     page_to(status, title, body, "'self'")
@@ -174,15 +153,20 @@ pub fn page(status: u16, title: &str, body: &str) -> HttpResponse {
 /// redirect to the client names the client's origin.
 pub fn page_to(status: u16, title: &str, body: &str, form_action: &str) -> HttpResponse {
     let title = escape(title);
+    let (style, name, wordmark) = (theme::style(), theme::PRODUCT_NAME, theme::wordmark_svg());
     let html = format!(
         "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
-         <meta name=\"color-scheme\" content=\"light dark\"><title>{title} - FigCraft</title><style>{CSS}</style></head>\
-         <body><main><h1>{title}</h1>{body}</main></body></html>\n"
+         <meta name=\"color-scheme\" content=\"light dark\"><link rel=\"icon\" href=\"/favicon.svg\" type=\"image/svg+xml\">\
+         <title>{title} - {name}</title><style>{css}</style></head>\
+         <body><main>{wordmark}<h1>{title}</h1>{body}</main></body></html>\n",
+        css = style.css,
     );
-    let style = base64::engine::general_purpose::STANDARD.encode(Sha256::digest(CSS.as_bytes()));
     HttpResponse::new(status, "text/html; charset=utf-8", html).with("Cache-Control", "no-store").with(
         "Content-Security-Policy",
-        &format!("default-src 'none'; style-src 'sha256-{style}'; form-action {form_action}; base-uri 'none'; frame-ancestors 'none'"),
+        &format!(
+            "default-src 'none'; style-src 'sha256-{}'; img-src 'self'; form-action {form_action}; base-uri 'none'; frame-ancestors 'none'",
+            style.hash
+        ),
     )
 }
 
@@ -201,9 +185,19 @@ pub fn hidden(name: &str, value: &str) -> String {
     format!("<input type=\"hidden\" name=\"{}\" value=\"{}\">", escape(name), escape(value))
 }
 
+/// A message with a mark in front, so it does not rest on colour: a circle holding "!" or "i".
+fn message(kind: &str, mark: &str, role: &str, text: &str) -> String {
+    format!("<p class=\"msg {kind}\" role=\"{role}\"><span class=\"mark\" aria-hidden=\"true\">{mark}</span><span>{}</span></p>", escape(text))
+}
+
 /// An error message a screen reader announces.
 pub fn error(text: &str) -> String {
-    if text.is_empty() { String::new() } else { format!("<p class=\"err\" role=\"alert\">{}</p>", escape(text)) }
+    if text.is_empty() { String::new() } else { message("err", "!", "alert", text) }
+}
+
+/// A note about what just happened, which a screen reader announces politely.
+pub fn notice(text: &str) -> String {
+    if text.is_empty() { String::new() } else { message("info", "i", "status", text) }
 }
 
 /// The `Set-Cookie` header of a response, when there is one.
