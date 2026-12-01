@@ -41,6 +41,12 @@ egui's default fonts (compiled into the `egui`/`epaint` crates) keep their own l
 |---|---|---|---|---|
 | `epaint_default_fonts::EGUI_ICONS`, `epaint_default_fonts::EMOJI_ICON` (dependency font inputs) | John Slegers | [egui 6d518fc7](https://github.com/storytold/egui/tree/6d518fc799681571963842f95b55a6b68431b15a/crates/epaint_default_fonts/fonts), [emoji-icon-font](https://github.com/jslegers/emoji-icon-font) | MIT (Copyright (c) 2014 John Slegers; full upstream text in `NOTICE`) | egui-icons.ttf is the five-glyph subset, included by default_fonts independently of monochrome_emoji_fonts; emoji-icon-font.ttf is the full monochrome fallback. Dependency assets unmodified here; no font file copied into this repository. |
 
+## Interface colours
+
+| Path | Author | Source | Licence | Use |
+|---|---|---|---|---|
+| `crates/ui-egui/src/palette.rs` (the whole steps of the `gray` and `cyan` scales) | Tailwind Labs, Inc. | [Tailwind CSS v3.4.17](https://github.com/tailwindlabs/tailwindcss/blob/v3.4.17/src/public/colors.js) (`src/public/colors.js`) | MIT (Copyright (c) Tailwind Labs, Inc.; full text in `NOTICE`) | The sRGB values of steps 50 to 950, as published. The steps between them (75, 150 … 925) are FigCraft's own OKLab midpoints of two neighbours. No Tailwind code is included. |
+
 ## Arabic interface catalog
 
 | Path | Contributor | Source | Licence | Review |

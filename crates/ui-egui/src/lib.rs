@@ -31,6 +31,7 @@ pub mod icons;
 pub mod live;
 pub mod menus;
 mod packed;
+pub mod palette;
 pub mod pending_open;
 pub mod popover;
 pub mod present;
