@@ -229,6 +229,47 @@ or forward slashes. A configuration from before 0.19 that passes only `["mcp"]` 
 both --automation-read-root and --automation-write-root`): add both roots, as above, or turn on the
 ArtCraft Launcher's agents switch for FigCraft.
 
+### MCP over HTTP on the server
+
+A [`figcraft-server`](server.md) with accounts (`accounts = true` or `web_dir`) answers MCP at
+`https://YOUR-SERVER/mcp`, so an AI client reaches the files of a FigCraft account without
+installing anything. It is MCP's Streamable HTTP transport with JSON answers: each `POST` carries
+one JSON-RPC message or a batch; notifications are answered `202`; `GET` is `405` (the server
+never starts a stream). `initialize` answers with an `Mcp-Session-Id`, which the client sends
+back on every later request (`DELETE` ends the session). Sessions end after 30 idle minutes, and
+an account keeps at most four (a fifth takes the oldest one's place).
+
+**Add it to Claude.** In Claude (claude.ai, Claude Desktop, mobile) add a custom connector with the
+URL `https://YOUR-SERVER/mcp`; in Claude Code:
+
+```sh
+claude mcp add --transport http figcraft https://YOUR-SERVER/mcp
+```
+
+The first request is answered `401` with a `WWW-Authenticate` header that points at the server's
+OAuth metadata, and the client opens your browser: you sign in to the FigCraft server as you
+always do (the password is never given to the client), see which app asks for what, and press
+*Allow*. The client gets a token that works for an hour and renews itself; it is good for `mcp`
+and, when it asked for it, `files`. *Connected apps* in your account (`/account/connections`)
+lists what you allowed and ends any of it at once. Clients that can't register themselves are
+given a client id by the operator through `POST /oauth/register` (RFC 7591, public clients only).
+
+**What the agent can do.** Everything the other tools do in a design (create, inspect, comments,
+screenshots, exports as data, `run_command`), on **your account's files only**: `list_files`
+lists them, `open_file {file}` opens one as the file in front and `create_file {name}` makes a
+new one. A file is opened by joining its live session, so people with it open in the browser see
+the agent work as it happens, under the agent's name, and what they change shows up for the agent.
+Files are saved as they change; there is no *Save*.
+
+**What it can't.** There is no file system: `open_file` takes an id, not a path; `save_file` and
+`sync_mappings` don't exist; and every command that reads or writes a path (`file.open`,
+`file.save`, `export` with `path`, …) is refused, as are plugin directories, libraries from other
+servers and any network but the server itself. `figcraft-cli mcp` is a different thing and still
+needs both automation roots. A token reaches only its own account: another account's file id
+is answered like a file that doesn't exist. Requests a browser makes from another site (an
+`Origin` that isn't the server's) are refused, a token may make 240 requests a minute, and a request
+may be 1 MiB.
+
 ## Conventions agents must know
 
 - Coordinates are **page units** (1 unit = 1 px at 100% zoom), x right, **y down**.

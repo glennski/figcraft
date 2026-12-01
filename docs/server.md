@@ -53,8 +53,8 @@ Releases also ship it ready-built for Linux (`figcraft-server-<version>-linux-x8
 Set `web_dir` (`--web-dir DIR`: the folder of a web build, with its `index.html`) or
 `accounts = true` and the same port also answers plain HTTP: a sign-in page, the first-run setup
 and the web editor. Without either, none of this exists and the server behaves as described in the
-rest of this page. The design (what comes next: the API, OAuth, MCP over HTTP, files that belong
-to accounts) is in [`server-accounts.md`](server-accounts.md); this is what runs today.
+rest of this page. The design (what comes next: the API, files that belong to accounts) is in
+[`server-accounts.md`](server-accounts.md); this is what runs today.
 
 - **The first account.** While there is none, every page leads to `/setup`. The server logs a
   line (`no account yet: open … and enter the setup token …`) and keeps the token in `setup.token`
@@ -72,6 +72,14 @@ to accounts) is in [`server-accounts.md`](server-accounts.md); this is what runs
   (`accounts.json`, `sessions.json`). Wrong guesses are limited per address (10 in 15 minutes) and
   per account (5), and a wrong password and an unknown email look the same. The pages are plain
   HTML without JavaScript.
+- **Apps and AI agents** sign in with OAuth 2.1 (authorization code with PKCE, public clients,
+  `/.well-known/oauth-authorization-server`, `/oauth/register`, `/oauth/authorize`, `/oauth/token`):
+  the person signs in as usual, sees which app asks for what and presses *Allow*. *Connected apps*
+  (`/account/connections`) lists what was allowed and ends it. `https://YOUR-SERVER/mcp` is MCP over
+  HTTP for those apps, acting on the signed-in account's files only and with no file system: how to
+  add it to Claude is in [`mcp.md`](mcp.md#mcp-over-http-on-the-server), the protocol details in
+  [`server-accounts.md`](server-accounts.md#oauth-21-and-mcp). Registered apps are kept in
+  `oauth-clients.json`.
 - **The web editor** is the `web_dir`, served only to signed-in people (everyone else is sent to
   `/login`). It is a build of `apps/figcraft-web` (`trunk build --release`, or the `dist/web` of
   [`packaging/web/package.sh`](../packaging/web/package.sh)); the Docker image has it built in.
@@ -440,7 +448,8 @@ behaves as before (blocked addresses, report rates and the limits on
 <data>/server.json             where the running server listens (read by the commands)
 <data>/server.key              the server key
 <data>/accounts.json           the accounts (accounts mode): id, name, email, Argon2id hash of the password
-<data>/sessions.json           sessions and tokens of accounts, as SHA-256 hashes only
+<data>/sessions.json           sessions and tokens of accounts, as SHA-256 hashes only (with the client and scopes of each token)
+<data>/oauth-clients.json      the apps that registered through /oauth/register (id, name, redirect URIs, scopes)
 <data>/setup.token             the first-run setup token, until the first account exists
 <data>/files/<id>/meta.json    the file's name, when it was created and last changed
 <data>/files/<id>/links.json   its links: id, access, label, created, SHA-256 of the token, for

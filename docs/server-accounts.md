@@ -43,7 +43,7 @@ embedding is wanted), `Referrer-Policy: no-referrer` and, unless a handler says 
 `Cache-Control: no-store`. The server answers at the root of its host name: its links are
 absolute paths (`/login`), so it can't live under a path prefix of another site.
 
-Status: `setup`, `login` and `assets` are built; `api`, `oauth` and `mcp` are not yet.
+Status: `setup`, `login`, `assets`, `oauth` and `mcp` are built; `api` is not yet.
 
 ## Accounts
 
@@ -71,6 +71,7 @@ Status: `setup`, `login` and `assets` are built; `api`, `oauth` and `mcp` are no
 | Access token | `fct_…` | `Authorization: Bearer` | 1 hour |
 | Refresh token | `fcr_…` | request body only | 90 days, rotated on use |
 | WebSocket ticket | `fcw_…` | the hello's token as `acct.fcw_…` | 60 s, single use |
+| Authorization code | `fcc_…` | the redirect's query, then the token request | 60 s, single use, in memory |
 
 The cookie is `__Host-figcraft` only when the server knows it is behind TLS (a `wss://`
 `public_url`); over plain HTTP, which browsers refuse that prefix on, it is `figcraft` without
@@ -115,24 +116,55 @@ session (snapshot + log, resume, merge).
 
 ## OAuth 2.1 and MCP
 
-The server is its own authorization server: metadata at `/.well-known/oauth-authorization-server`
-(RFC 8414) and `/.well-known/oauth-protected-resource` (RFC 9728, resource `/mcp`);
-`POST /oauth/register` (RFC 7591, public clients only); `GET/POST /oauth/authorize` (needs the
-web session, otherwise `/login?next=…`; shows what the client asks for; **authorization code with
-PKCE S256 only**; the redirect URI is registered exactly, except loopback URIs
-(`http://127.0.0.1:<any port>/…`, RFC 8252) which match on host and path); `POST /oauth/token`
-(`authorization_code`, `refresh_token`). Scopes: `files` (list, open and edit the account's
-files) and `mcp`. A client registered by the desktop app's name is pre-registered as
-`figcraft-desktop` (public, loopback redirect). `/account/connections` lists granted clients and
-revokes them.
+The server is its own authorization server (`web/oauth.rs`). Where it says it is: with a
+`public_url` that, always; without one the request's `Host` is repeated only when it names this
+machine (`localhost`, a loopback address, the address it listens on), otherwise the listen address
+is. A client can't make the server put another site's name in a document or a challenge.
 
-`POST /mcp` is MCP's Streamable HTTP transport (JSON responses): it needs a bearer token with
-scope `mcp`; without one it answers `401` with `WWW-Authenticate: Bearer
-resource_metadata="<…/.well-known/oauth-protected-resource>"`, which is how a client such as
-Claude finds the sign-in. Tools act on the token's account only (its files), through a headless
-engine session that joins the file's live session, so people in the browser see the agent's
-edits live. The server's MCP has **no** file-system access (`file.*` commands that name a path are
-refused); exports come back as data. (`figcraft-cli mcp` keeps requiring both automation roots.)
+| Endpoint | What it does |
+|---|---|
+| `GET /.well-known/oauth-authorization-server` | RFC 8414 metadata: issuer, `authorization_endpoint`, `token_endpoint`, `registration_endpoint`, scopes `files mcp`, response type `code`, grants `authorization_code` and `refresh_token`, auth method `none`, challenge method `S256`, `authorization_response_iss_parameter_supported` |
+| `GET /.well-known/oauth-protected-resource` (also `…/mcp`) | RFC 9728 metadata: `resource` is `<base>/mcp`, `authorization_servers`, `scopes_supported` `["mcp"]`, bearer in the header |
+| `POST /oauth/register` | RFC 7591, JSON, **public clients only** (`token_endpoint_auth_method` absent or `none`). One to five redirect URIs (at most 512 bytes each): `https`, or `http` to `localhost`, `127.0.0.1` or `[::1]`; no user information, no fragment. A name (100 characters, whitespace collapsed), scopes, grant and response types it can have. 10 registrations per address per 15 minutes (only kept ones count); at most 500 clients are kept in `oauth-clients.json` (the oldest client nobody holds a credential for makes room, else `503`) |
+| `GET/POST /oauth/authorize` | needs the web session, else `303 /login?next=<the whole request>`. Checks the client, the redirect URI (exact; a loopback URI matches on host, path and query, any port), `response_type=code`, `code_challenge` with `S256` only, scopes the client may have (none asked: all of them), `resource` (when sent: this server's `/mcp` or base). A client or redirect that doesn't check out is told to the person on a page, never redirected to; any other error goes to the client (`error`, `state`, `iss`). The consent page names the client, the account, what each scope means and where the browser goes back to; *Allow*/*Deny* post the same fields with the session's CSRF value. Its CSP lets the form end only at `self` and the client's own origin (a redirect after a form is checked against `form-action`), and it can't be framed |
+| `POST /oauth/token` | form-encoded, errors as RFC 6749 JSON. `authorization_code`: code, `client_id`, `redirect_uri` (as authorized), `code_verifier` (43 to 128 characters). `refresh_token`: the token, `client_id` (the one it was made for), optionally the same `scope`. Any client secret or `Authorization` header is `invalid_client`. 30 failures per address per 15 minutes, then `429` |
+| `GET /account/connections`, `POST /account/connections/revoke` | the apps the signed-in account allowed (one line per client, with its scopes) and a *Revoke* per client: its access and refresh tokens end and its MCP sessions close |
+
+A code (`fcc_…`) is single use, lives 60 seconds, is kept in memory (hash only) and is bound to
+client, redirect URI, challenge, account and scope. It is used up the first time it is presented,
+whatever comes of it; presented again it ends the tokens it made (`invalid_grant`). Access tokens
+last an hour and refresh tokens 90 days, rotated on use; each credential carries the scopes it was
+granted (`files`: list, open and edit the account's files; `mcp`: use `/mcp`) and the client it
+was made for; a credential without scopes (first-party, from before them) is all of them. The desktop
+app's client `figcraft-desktop` is built in: redirects `http://127.0.0.1/callback`,
+`http://[::1]/callback` and `http://localhost/callback` on any port. There is no revocation endpoint
+(RFC 7009): *Connected apps* is how access ends. `POST` from a browser that says it came from another
+site is refused by the router, so browser-resident clients can't use the token or registration
+endpoints (there is no CORS on them; the metadata documents allow any origin).
+
+`POST /mcp` is MCP's Streamable HTTP transport with JSON answers (`web/mcp.rs`): it needs a
+bearer token with scope `mcp`; without one it answers `401` with `WWW-Authenticate: Bearer
+resource_metadata="<base>/.well-known/oauth-protected-resource"` (plus `error="invalid_token"` for
+a token that is wrong, ran out or was revoked), and `403` `insufficient_scope` for a token without
+`mcp`. Tools act on the token's account only, through a headless engine session (one per MCP
+session, on a thread of its own) that joins the file's live session, so people in the browser see
+the agent's edits live. The server's MCP has **no** file-system access: its session runs with an
+empty set of automation roots (every path is refused, every network is off) and the one server it
+may join is this one; `open_file` takes a file id, `save_file` and `sync_mappings` don't exist, and
+exports come back as data. (`figcraft-cli mcp` keeps requiring both automation roots.)
+Limits: 1 MiB a request, 24 MiB an answer, 240 requests a minute per token, four sessions per
+account (the oldest makes room), 64 in all, 30 idle minutes, 120 seconds to answer. A request
+with an `Origin` that isn't the server's is `403` (rebinding), `Accept` must allow
+`application/json`, `Content-Type` must be `application/json`, an `MCP-Protocol-Version` must be one
+`figcraft-mcp` supports; `GET` is `405`; `DELETE` with the session id ends a session.
+
+**Where files come from.** The MCP tools list, create and open files through `web::mcp::AccountFiles`
+(`list(account)`, `create(account, name)`, `link(account, file, local)`); `start_with(cfg, files)`
+takes it, and `start` uses `NoFiles` (nothing to list) until the account-owned files of
+[Files belong to accounts](#files-belong-to-accounts) are wired in. `open_file` checks the id against
+`list` of the token's account before asking for a link, so another account's file is the same
+refusal as one that doesn't exist. The link is a `ws://` invite to this server; `mcp::ticket_link`
+makes the one the store admits: `ws://<local>/?file=<id>&token=acct.<fcw_ ticket>`.
 
 ## Desktop and web clients
 
