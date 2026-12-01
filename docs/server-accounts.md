@@ -278,6 +278,16 @@ starts a new session.
 ## Docker
 
 `packaging/server/Dockerfile` builds the server **and** the web client (`trunk`) into one image
-with `figcraft-cli`; `packaging/server/docker-compose.yml` runs it with a data volume and an
-optional Caddy for TLS (`--profile tls`). First start prints the setup token to the container log.
-How to run it, make accounts and back up: `packaging/server/README.md`.
+with `figcraft-cli`. Two compose files run it, with the same project name and data volume
+(`figcraft-data`) but not the same service names:
+
+- `docker-compose.yml` builds from a checkout (`docker compose up -d --build`): service
+  `figcraft`, optional Caddy as profile `tls` with `Caddyfile.docker` (`FIGCRAFT_HOST`).
+- `docker-compose.release.yml` is the template of the release (`package-compose.sh` fills in the
+  image, version and clone URL and zips it with `.env.example`, a `Caddyfile` and a README):
+  service `figcraft-server` pulling `ghcr.io/storytold/figcraft-server:<version>`, optional Caddy
+  as profile `caddy`. Don't switch from one to the other on a running install without
+  `docker compose down` first (the services have different names).
+
+First start prints the setup token to the container log. How to run it, make accounts and back
+up: `packaging/server/README.md` (from a checkout) or the README in the release's zip.
