@@ -70,6 +70,11 @@ impl Room {
         &mut self.people[i].s
     }
 
+    /// Person `i`'s client id in the session.
+    pub(crate) fn id(&self, i: usize) -> u32 {
+        self.people[i].id
+    }
+
     fn route(&mut self, out: Vec<Outgoing>) {
         for o in out {
             let (msg, to): (ServerMsg, Vec<usize>) = match o {

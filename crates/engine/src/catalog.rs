@@ -98,6 +98,8 @@ pub static MENU: &[MenuItem] = &[
     m!("View", "Slices", "view.slices"),
     m!("View", "Comments", "view.comments"),
     m!("View", "Multiplayer cursors", "view.multiplayerCursors"),
+    // FigCraft's own (in `OWN`): the cursors of the agent swarm.
+    m!("View", "Agent cursors", "view.agentCursors"),
     m!("View", SEP, ""),
     m!("View/Outlines", "Show outlines", "view.outlines"),
     m!("View/Outlines", "Show outlines for selection", "view.outlinesSelection"),
@@ -308,7 +310,7 @@ pub fn items() -> impl Iterator<Item = &'static MenuItem> {
 
 /// Items the parity count leaves out (as it does the `collab.` ones): FigCraft's own, and the
 /// navigation bar's auto-hide, whose place in the reference menu isn't recorded here.
-const OWN: [&str; 8] = [
+const OWN: [&str; 9] = [
     "edit.duplicateAsInstances",
     "file.newFromTemplate",
     "file.newBoard",
@@ -317,6 +319,7 @@ const OWN: [&str; 8] = [
     "image.crop",
     "text.directionAuto",
     "view.autoHideNavBar",
+    "view.agentCursors",
 ];
 
 /// Coverage: (implemented, total, missing ids). `extra` lists ids implemented by the UI layer.

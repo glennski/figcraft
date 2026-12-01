@@ -9,6 +9,7 @@
 // Tests make and inspect files directly; shipped code goes through `file_access` (clippy.toml).
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
 
+pub mod activity;
 mod assets;
 mod automation;
 mod boards;
@@ -27,6 +28,7 @@ pub mod measure;
 pub mod proto_run;
 mod selection;
 mod sharing;
+pub mod swarm;
 pub use assets::components;
 pub use assets::library;
 pub use assets::library_server;
@@ -175,6 +177,9 @@ pub struct Session {
     pub agent: Option<String>,
     /// Where an attached AI agent last worked ([`Session::agent_presence_at`]): display only.
     pub agent_presence: Option<agent::AgentPresence>,
+    /// Where an attached agent and the other people of a live session changed the document
+    /// lately, for the agent cursor swarm ([`swarm`]): display only.
+    pub activity: activity::Activity,
 }
 
 impl Default for Session {
@@ -185,6 +190,8 @@ impl Default for Session {
 
 #[cfg(test)]
 mod a11y_keys_tests;
+#[cfg(test)]
+mod activity_tests;
 #[cfg(test)]
 mod agent_presence_tests;
 #[cfg(test)]
@@ -697,6 +704,8 @@ mod style_vars_tests;
 mod styles_behaviour_tests;
 #[cfg(test)]
 mod svg_import_tests;
+#[cfg(test)]
+mod swarm_tests;
 #[cfg(test)]
 mod tailwind_tests;
 #[cfg(test)]
