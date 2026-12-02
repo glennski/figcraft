@@ -1,0 +1,244 @@
+name: Prerelease (unsigned)
+
+# A prerelease without signing secrets, started by hand from main. release.yml needs the Apple,
+# Windows and Linux signing secrets and runs only on refs/heads/release. This workflow reuses the
+# shared build jobs in their dry-run mode (nothing signed, no macOS) and adds what that mode leaves
+# out: an ad-hoc signed macOS build, the Docker setup, the ghcr.io server image and the GitHub
+# prerelease itself. Windows and macOS builds are unsigned: expect SmartScreen and Gatekeeper
+# warnings. Not built: web (its wasm is over the 25 MiB per-file cap that packaging/web/package.sh
+# enforces) and FreeBSD aarch64.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Prerelease version, e.g. 0.19.1-rc.1 (must carry a -suffix)"
+        type: string
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: prerelease-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Version is a prerelease
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require a semver prerelease suffix
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9A-Za-z.-]+$ ]]; then
+            echo "::error::'$VERSION' is not a prerelease version (x.y.z-suffix)"
+            exit 1
+          fi
+
+  credits:
+    needs: [check]
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: storytold/craft-common-actions/.github/workflows/refresh-contributors.yml@main
+
+  build:
+    needs: [check, credits]
+    permissions:
+      contents: write
+      packages: write
+    uses: storytold/craft-common-actions/.github/workflows/release.yml@main
+    with:
+      dry-run: true
+      app-name: reissbrett
+      app-title: Reissbrett
+      version: ${{ inputs.version }}
+      craft-fonts-ref: 37827adc41fd165f9a9234ac40f94dbad353aa69
+      has-server: true
+      has-web: false
+      freebsd-architectures: '["x86_64"]'
+      contributors-artifact: ${{ needs.credits.outputs.artifact-name }}
+
+  macos:
+    name: macOS universal (ad-hoc signed)
+    needs: [check, credits]
+    runs-on: macos-15
+    timeout-minutes: 300
+    permissions:
+      contents: read
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: 0
+      RUST_BACKTRACE: 1
+      INPUT_VERSION: ${{ inputs.version }}
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@v2.23.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - id: v
+        uses: storytold/craft-common-actions/actions/resolve-version@main
+        with:
+          input-version: ${{ inputs.version }}
+          app-title: Reissbrett
+      - name: Load refreshed contributor credits
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.credits.outputs.artifact-name }}
+          path: contributors
+      - uses: storytold/craft-common-actions/actions/export-app-build-env@main
+        with:
+          app-name: reissbrett
+          version: ${{ steps.v.outputs.version }}
+          date: ${{ steps.v.outputs.date }}
+      - uses: storytold/craft-common-actions/actions/checkout-craft-fonts@main
+        with:
+          ref: 37827adc41fd165f9a9234ac40f94dbad353aa69
+      - uses: storytold/craft-common-actions/actions/checkout-craft-i18n@main
+      - id: rust
+        uses: storytold/craft-common-actions/actions/rust-channel@main
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+      - uses: step-security/dtolnay-rust-toolchain@8dd607977d06adf4ed49b190381e74c17a9dd25f # v1.0.0
+        with:
+          toolchain: ${{ steps.rust.outputs.toolchain }}
+          targets: ${{ steps.rust.outputs.targets }}
+          components: ${{ steps.rust.outputs.components }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: release-macos-universal
+          save-if: false
+      - name: Apply version override
+        run: cargo xtask version set "${{ steps.v.outputs.version }}"
+      # No MACOS_SIGN_IDENTITY and no Apple credentials: package.sh signs ad hoc and does not notarize.
+      - name: Build and package (ad-hoc signed, not notarized)
+        env:
+          CRAFT_FONTS_DIR: ${{ github.workspace }}/craft-fonts
+          CRAFT_FONTS_REQUIRED: "1"
+        run: packaging/macos/package.sh --arch universal
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-macos
+          path: dist/release/*
+          if-no-files-found: error
+
+  # Collects every release-* artifact into a draft, adds the Docker setup, and leaves the draft
+  # for `publish`. The image the Docker setup points at is pushed in between (server-image).
+  draft:
+    name: Draft prerelease
+    needs: [build, macos]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      OWNER: ${{ github.repository_owner }}
+      GIT_URL: ${{ github.server_url }}/${{ github.repository }}.git
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@v2.23.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      # No signing-key: the Linux packages and SHA256SUMS.txt are published unsigned.
+      - uses: storytold/craft-common-actions/actions/draft-release@main
+        with:
+          version: ${{ needs.build.outputs.version }}
+          app-title: Reissbrett
+          prerelease: "true"
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Package the Docker setup and attach it
+        run: |
+          set -euo pipefail
+          export IMAGE="ghcr.io/${OWNER,,}/reissbrett-server"
+          export DIST="$RUNNER_TEMP/docker-assets"
+          tag="v$VERSION"
+          packaging/server/package-compose.sh "$VERSION"
+          cd "$DIST"
+          files=(docker-compose.yml "reissbrett-server-$VERSION-docker.zip")
+          gh release download "$tag" --pattern 'SHA256SUMS.txt' --dir . --clobber
+          awk -v a="${files[0]}" -v b="${files[1]}" '{ n = $2; sub(/^[*]/, "", n) } n != a && n != b' SHA256SUMS.txt >SHA256SUMS.new
+          sha256sum -- "${files[@]}" >>SHA256SUMS.new
+          mv SHA256SUMS.new SHA256SUMS.txt
+          gh release upload "$tag" --clobber -- "${files[@]}" SHA256SUMS.txt
+
+  # The server image on ghcr.io, for amd64 and arm64. The first push of a package is private;
+  # see docs/releasing.md, "The server image". Pushed only once the draft exists.
+  server-image:
+    name: Server image on ghcr.io
+    needs: [build, draft]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      OWNER: ${{ github.repository_owner }}
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@v2.23.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out craft-fonts
+        uses: storytold/craft-common-actions/actions/checkout-craft-fonts@main
+        with:
+          ref: 37827adc41fd165f9a9234ac40f94dbad353aa69
+      - name: Apply version override
+        run: cargo run --locked -q -p xtask -- version set "$VERSION"
+      - uses: docker/setup-qemu-action@v4.4.0
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@v4.4.1
+      - uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # A prerelease gets only its version tag, never `latest`.
+      - uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          file: packaging/server/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/reissbrett-server:${{ needs.build.outputs.version }}
+          build-contexts: |
+            craft-fonts=craft-fonts
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.build.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=MIT OR Apache-2.0
+
+  publish:
+    name: Publish prerelease
+    needs: [build, draft, server-image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the draft as a prerelease
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          gh release edit "$TAG" --draft=false --prerelease
+          echo "Published prerelease $TAG ($(gh release view "$TAG" --json assets --jq '.assets | length') assets)." >> "$GITHUB_STEP_SUMMARY"
