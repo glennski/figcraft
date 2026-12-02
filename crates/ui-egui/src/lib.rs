@@ -11,7 +11,14 @@
 pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
     icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/de.glennski.reissbrett.png")),
     accent: Some([palette::CYAN_500.r(), palette::CYAN_500.g(), palette::CYAN_500.b()]),
-    ..craft_update::suite::REISSBRETT
+    id: "reissbrett",
+    name: "Reißbrett",
+    // Releases come from this fork; assets named figcraft-* from before the rename still count.
+    repo: "glennski/figcraft",
+    former_ids: &["figcraft"],
+    former_names: &["FigCraft"],
+    bundle_id_override: Some("de.glennski.reissbrett"),
+    ..craft_update::suite::FIGCRAFT
 };
 
 pub mod a11y;
