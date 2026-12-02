@@ -196,10 +196,10 @@ debug = false
 
 # These crates keep opt-level 1: their hot loops are slow unoptimised, and their deep recursion
 # (render, .fig import, the plug-in host) overflows the fixed thread stacks at opt-level 0.
-[profile.dev.package.figcraft-render]
+[profile.dev.package.reissbrett-render]
 opt-level = 1
 
-[profile.dev.package.figcraft-format]
+[profile.dev.package.reissbrett-format]
 opt-level = 1
 
 [profile.dev.package.reissbrett-plugin]
@@ -228,7 +228,7 @@ panic = "abort"
 opt-level = 3
 [profile.web-release.package.tiny-skia-path]
 opt-level = 3
-[profile.web-release.package.figcraft-render]
+[profile.web-release.package.reissbrett-render]
 opt-level = "z"
 
 # Keep the complete egui family and native event bridge on reviewed fork commits.
