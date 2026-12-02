@@ -11,9 +11,14 @@
 # plain collaboration server as before. `docker stop` sends SIGTERM: the server saves open files
 # and stops gracefully.
 #
-# Fonts: FigCraft embeds the optional craft-fonts checkout (CRAFT_FONTS_DIR, see .cargo/config.toml)
-# when it sits next to the repository at build time. This build has none and uses the fonts egui
-# ships plus what the viewer's browser offers.
+# Fonts: FigCraft embeds the optional craft-fonts checkout (CRAFT_FONTS_DIR, see .cargo/config.toml).
+# The browser has no system fonts, so the web editor can't draw text without it. Pass a checkout of
+# storytold/craft-fonts as a named build context (the release workflow does):
+#
+#   docker build -f packaging/server/Dockerfile --build-context craft-fonts=../craft-fonts ...
+#
+# Without it the context is empty and the build carries on with the fonts egui ships.
+FROM scratch AS craft-fonts
 
 # --- the web client ---------------------------------------------------------------------------
 FROM rust:1-bookworm AS web
@@ -23,6 +28,8 @@ RUN rustup target add wasm32-unknown-unknown \
  && cargo install trunk --locked ${TRUNK_VERSION:+--version "$TRUNK_VERSION"}
 WORKDIR /src
 COPY . .
+COPY --from=craft-fonts / /craft-fonts
+ENV CRAFT_FONTS_DIR=/craft-fonts
 # Writes /src/dist/web (Trunk.toml: dist = "../../dist/web").
 RUN cd apps/figcraft-web && trunk build --release
 
@@ -30,6 +37,8 @@ RUN cd apps/figcraft-web && trunk build --release
 FROM rust:1-bookworm AS build
 WORKDIR /src
 COPY . .
+COPY --from=craft-fonts / /craft-fonts
+ENV CRAFT_FONTS_DIR=/craft-fonts
 RUN cargo build --release --locked -p figcraft-server -p figcraft-cli \
  && mkdir -p /out/data \
  && printf 'listen = "0.0.0.0:47900"\ndata = "/data"\nweb_dir = "/srv/figcraft-web"\n' > /out/server.toml
