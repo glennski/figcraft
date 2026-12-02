@@ -20,3 +20,6 @@ __pycache__/
 /.nightly-input
 /craft-i18n
 /craft-fonts
+
+# Portable toolchain (rustup/cargo), local only
+/.bin/
