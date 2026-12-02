@@ -23,9 +23,9 @@ pub struct Args {
     pub unknown: Vec<String>,
 }
 
-/// An invite link rather than a file (`reissbrett:` links, in any case).
+/// An invite link rather than a file (`figcraft:` links, in any case).
 pub fn is_invite(arg: &str) -> bool {
-    arg.get(..9).is_some_and(|s| s.eq_ignore_ascii_case("reissbrett:"))
+    arg.get(..9).is_some_and(|s| s.eq_ignore_ascii_case("figcraft:"))
 }
 
 /// The path a local `file://` URL names (`%XX` escapes decoded); `None` for anything else.

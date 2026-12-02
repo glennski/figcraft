@@ -57,7 +57,7 @@ fn invite_links_join_instead_of_opening() {
     let a = parse(&args(&["design.figcraft", "FIGCRAFT://join/?host=h:1&file=f&token=t"]));
     assert_eq!(a.files, args(&["design.figcraft"]));
     assert_eq!(a.join.as_deref(), Some("FIGCRAFT://join/?host=h:1&file=f&token=t"));
-    assert!(is_invite("reissbrett:join") && !is_invite("reissbrett.svg") && !is_invite("fig") && !is_invite("ü€reissbrett:"));
+    assert!(is_invite("figcraft:join") && !is_invite("reissbrett.svg") && !is_invite("fig") && !is_invite("ü€figcraft:"));
 }
 
 #[test]
