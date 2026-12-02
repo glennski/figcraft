@@ -13,7 +13,7 @@
   "method": {
     "kind": "generated derivative of the project-owned icon (packaging/nightly-icons.py)",
     "transform": "Map each pixel along the stable icon's lightness line to the Nightly's colours: a pixel's lightness between the stable field edge (gray-950) and the glyph (gray-50) says how much glyph it holds, and the Nightly field runs from cyan-950 (edge) to cyan-900 (centre) to the cyan-300 glyph, so the field's shading and the glyph's antialiasing are kept and alpha is untouched. The frames at 1024, 512, 256, 128, 64, 48, 32 and 16 px are premultiplied area averages of the master (the 48 px one is a fractional 21.33:1, not a crop). Windows frames are 32bpp DIBs up to 128 px plus one 256 px PNG; the macOS slots are PNG payloads. No badge, crescent or letter.",
-    "generator_sha256": "b018ae937c9498b543ae365c82b5cf29c18adf918cea9523f283bfef512f1002",
+    "generator_sha256": "113ddd937300a9501c931daad1f5376ab8cf24fd956a75f0cbb0e661883d9327",
     "stable_palette": {
       "field_centre": "#111827",
       "field_edge": "#030712",

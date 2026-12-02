@@ -22,7 +22,7 @@ reissbrett-svg = { workspace = true }
 reissbrett-pdf = { workspace = true }
 reissbrett-vectordrawable = { workspace = true }
 craft-docpath = { workspace = true }
-figcraft-plugin = { workspace = true }
+reissbrett-plugin = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 # `clock`: the local UTC offset handed to plugins (craft-i18n already enables it, wasmbind too).

@@ -35,7 +35,7 @@ reissbrett-engine = { path = "crates/engine" }
 reissbrett-ui-egui = { path = "crates/ui-egui" }
 reissbrett-mcp = { path = "crates/mcp" }
 reissbrett-collab-net = { path = "crates/collab-net" }
-figcraft-plugin = { path = "crates/plugin" }
+reissbrett-plugin = { path = "crates/plugin" }
 reissbrett-agent = { path = "crates/agent" }
 
 # Keep every craft-libs crate on one rev.
@@ -202,7 +202,7 @@ opt-level = 1
 [profile.dev.package.figcraft-format]
 opt-level = 1
 
-[profile.dev.package.figcraft-plugin]
+[profile.dev.package.reissbrett-plugin]
 opt-level = 1
 
 [profile.release]

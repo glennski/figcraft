@@ -1,5 +1,5 @@
 //! Plugins: WebAssembly modules that act on the document through the same commands as the menus,
-//! CLI and MCP server, inside the sandbox of `figcraft-plugin`. This module is the policy: which
+//! CLI and MCP server, inside the sandbox of `reissbrett-plugin`. This module is the policy: which
 //! commands a plugin may call (its manifest's permissions, and never files, other documents, the
 //! undo history, dialogs or plugins), one undo step per run or panel callback, the panels plugins
 //! keep open, their settings and the installed-plugin list kept in the preferences. Widgets (plugin

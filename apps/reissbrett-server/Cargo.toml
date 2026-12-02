@@ -22,7 +22,7 @@ reissbrett-collab-net = { workspace = true }
 # Checking a team library before keeping it (read as files using it read it).
 reissbrett-format = { workspace = true }
 # Checking plugin bundles before the plugin directory keeps them (never run here).
-figcraft-plugin = { workspace = true }
+reissbrett-plugin = { workspace = true }
 # The agents MCP over HTTP serves: a headless engine session per MCP session (docs/server-accounts.md).
 reissbrett-mcp = { workspace = true }
 reissbrett-engine = { workspace = true }

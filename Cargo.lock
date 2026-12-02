@@ -2857,7 +2857,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "28dea519a9695b9977216879a3ebfddf92f1c08c05d984f8996aecd6ecdc811d"
 
 [[package]]
-name = "figcraft-plugin"
+name = "reissbrett-plugin"
 version = "0.19.0"
 dependencies = [
  "reissbrett-color",
@@ -6080,7 +6080,7 @@ dependencies = [
  "craft-heif",
  "craft-raw",
  "deunicode",
- "figcraft-plugin",
+ "reissbrett-plugin",
  "image",
  "log",
  "regex",
@@ -6228,7 +6228,7 @@ dependencies = [
  "crc32fast",
  "ctrlc",
  "env_logger",
- "figcraft-plugin",
+ "reissbrett-plugin",
  "getrandom 0.4.3",
  "log",
  "reissbrett-collab",
