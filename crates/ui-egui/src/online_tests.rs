@@ -487,7 +487,7 @@ fn the_team_list_of_the_preferences_server_shows_and_a_row_joins_its_file() {
     let shapes = menu(&mut h, "Pricing");
     click(&mut h, &shapes, "Copy browser link");
     let link = format!("figcraft://join?server={SERVER}&file=t2&team=1");
-    let browser = format!("{web}#join=reissbrett%3A%2F%2Fjoin%3Fserver%3Dwss%3A%2F%2Fshare.example%2F%26file%3Dt2%26team%3D1");
+    let browser = format!("{web}#join=figcraft%3A%2F%2Fjoin%3Fserver%3Dwss%3A%2F%2Fshare.example%2F%26file%3Dt2%26team%3D1");
     assert_eq!(script.lock().unwrap().copied, [link, browser]);
     // A click joins the file by its team list link.
     let shapes = h.frames(1);

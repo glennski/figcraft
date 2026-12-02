@@ -8,7 +8,7 @@ fn join_takes_the_rest_of_the_fragment() {
     let link = "figcraft://join?host=192.168.1.20:47900&file=abc&token=AbCdEfGhIjKlMnOpQrStUv";
     assert_eq!(join_link(&format!("#join={link}")), Some(link), "a pasted link keeps its own &s");
     assert_eq!(join_link(&format!("#x=1&join={link}")), Some(link), "after other entries");
-    assert_eq!(join_link("#join=reissbrett%3A%2F%2Fjoin%3Fhost%3Dh"), Some("reissbrett%3A%2F%2Fjoin%3Fhost%3Dh"), "escaped, decoded later");
+    assert_eq!(join_link("#join=figcraft%3A%2F%2Fjoin%3Fhost%3Dh"), Some("figcraft%3A%2F%2Fjoin%3Fhost%3Dh"), "escaped, decoded later");
     assert_eq!(join_link("join=K7M-2QX-9TD"), Some("K7M-2QX-9TD"), "a join code, no leading #");
 }
 
