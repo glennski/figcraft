@@ -29,7 +29,7 @@ pub struct Desktop {
 
 /// The settings folder's name in the platform folder, as it always was (the suite keeps existing
 /// folder names), and craft-settings' app id: `REISSBRETT_CONFIG_DIR` names another folder.
-const APP_ID: &str = "Reißbrett";
+const APP_ID: &str = "Reissbrett";
 
 /// Where the preferences, recovery copies and installed plugins live ([`settings_dir`]), or the
 /// Nightly's private profile.
@@ -60,7 +60,7 @@ fn platform_dir() -> Option<PathBuf> {
 /// The settings folder by the suite's rules (craft-settings), from what `probe` sees:
 /// `REISSBRETT_CONFIG_DIR` (set but empty: none, nothing read or written); a `portable` file next
 /// to the executable (next to the `.app` on macOS), which puts them in `config/` beside it; else
-/// `Reißbrett` in the platform folder, where they always were. A portable folder without
+/// `Reissbrett` in the platform folder, where they always were. A portable folder without
 /// preferences yet starts with a copy of the platform folder's, so an existing copy that becomes
 /// portable keeps its settings; the original stays for an installed app. No platform folder: none.
 pub(crate) fn settings_dir(probe: &craft_settings::Probe) -> Option<PathBuf> {

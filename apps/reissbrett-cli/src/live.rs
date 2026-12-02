@@ -21,7 +21,7 @@ pub const LAUNCHER_APP_ID: &str = "reissbrett";
 /// The app's name in messages and its agent folder's name.
 const APP_NAME: &str = "Reißbrett";
 /// The settings folder's name in the platform folder, as the app has it (`services::APP_ID`).
-const SETTINGS_ID: &str = "Reißbrett";
+const SETTINGS_ID: &str = "Reissbrett";
 
 /// The stable app's settings folder, resolved as the app does (`apps/reissbrett/src/services.rs`):
 /// `REISSBRETT_CONFIG_DIR`, a `portable` marker beside the executable, else `Reißbrett` in the

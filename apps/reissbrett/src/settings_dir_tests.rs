@@ -45,7 +45,7 @@ fn loaded_name(dir: PathBuf) -> Option<String> {
 #[test]
 fn without_a_marker_the_settings_stay_where_they_always_were() {
     let root = root("installed");
-    let old = root.join("appdata").join("Reißbrett");
+    let old = root.join("appdata").join("Reissbrett");
     write_prefs(&old, &prefs("Ada"));
     let dir = settings_dir(&probe(&root, Some(root.join("appdata")), None));
     assert_eq!(dir, Some(old.clone()), "the folder every earlier version used");
@@ -57,7 +57,7 @@ fn without_a_marker_the_settings_stay_where_they_always_were() {
 #[test]
 fn a_portable_marker_keeps_the_settings_next_to_the_executable_and_takes_the_old_ones() {
     let root = root("portable");
-    let old = root.join("appdata").join("Reißbrett");
+    let old = root.join("appdata").join("Reissbrett");
     write_prefs(&old, &prefs("Ada"));
     std::fs::write(root.join("app").join("portable"), "").unwrap();
     let portable = root.join("app").join("config");
@@ -108,7 +108,7 @@ fn without_a_platform_folder_there_are_no_settings() {
 fn a_nightly_profile_replaces_every_stable_data_root() {
     let root = root("nightly");
     let profile = root.join("profiles").join("reissbrett");
-    let stable = root.join("appdata").join("Reißbrett");
+    let stable = root.join("appdata").join("Reissbrett");
     write_prefs(&stable, &prefs("stable user"));
     // The portable marker would decide for a stable start; the profile decides instead.
     std::fs::write(root.join("app").join("portable"), "").unwrap();
