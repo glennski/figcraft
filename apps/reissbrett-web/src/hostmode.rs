@@ -63,7 +63,7 @@ mod tests {
     #[test]
     fn a_save_of_the_host_s_file_is_not_save_as() {
         assert!(!save_as("Poster.figcraft", Some("Poster.figcraft")));
-        assert!(!save_as("poster.REISSBRETT", Some("Poster.figcraft")), "names compare without case");
+        assert!(!save_as("poster.FIGCRAFT", Some("Poster.figcraft")), "names compare without case");
         assert!(!save_as("design.json", Some("design.json")));
     }
 
