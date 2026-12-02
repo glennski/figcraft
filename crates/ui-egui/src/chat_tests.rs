@@ -8,7 +8,7 @@ use serde_json::json;
 
 use crate::chat::{Chat, Entry, ToolState};
 use crate::control::ControlReply;
-use figcraft_agent::ChatEvent;
+use reissbrett_agent::ChatEvent;
 
 #[test]
 fn streamed_text_and_tool_cards_fold_into_the_conversation() {
@@ -55,7 +55,7 @@ fn a_failed_tool_turns_its_card_red_and_the_turn_ends_on_done() {
 
 #[test]
 fn a_tool_call_becomes_a_control_request_and_its_answer_comes_back() {
-    let (bridge, remote) = figcraft_agent::bridge::pair("Test Agent", Arc::new(|| {}));
+    let (bridge, remote) = reissbrett_agent::bridge::pair("Test Agent", Arc::new(|| {}));
     let mut chat = Chat::default();
     chat.bridge = Some(bridge);
 
@@ -84,7 +84,7 @@ fn a_tool_call_becomes_a_control_request_and_its_answer_comes_back() {
 
 #[test]
 fn conversations_are_saved_per_document_and_do_not_share_a_slug() {
-    let dir = std::env::temp_dir().join(format!("figcraft-chat-ui-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("reissbrett-chat-ui-{}", std::process::id()));
     let mut chat = Chat::default();
     chat.chats_dir = Some(dir.clone());
     chat.doc_key = Some(crate::chat::slug("/work/a.figcraft"));
@@ -110,8 +110,8 @@ fn more_than_one_variant_asks_for_side_by_side_frames() {
 #[test]
 fn the_usage_line_shows_a_cost_only_when_prices_are_filled_in() {
     let mut chat = Chat::default();
-    chat.usage = figcraft_agent::Usage { input: 1_000_000, output: 0 };
-    chat.agents.providers.push(figcraft_agent::Provider::new("p", figcraft_agent::ApiKind::OpenAiCompletions, "https://x.test/v1"));
+    chat.usage = reissbrett_agent::Usage { input: 1_000_000, output: 0 };
+    chat.agents.providers.push(reissbrett_agent::Provider::new("p", reissbrett_agent::ApiKind::OpenAiCompletions, "https://x.test/v1"));
     chat.agents.active = 0;
     assert!(chat.usage_line().contains("1000000 in"), "{}", chat.usage_line());
     assert!(!chat.usage_line().contains('$'), "no price, no estimate");
@@ -128,7 +128,7 @@ fn the_permission_card_names_the_path_it_would_write() {
 
 #[test]
 fn a_new_chat_keeps_the_last_one_in_the_history_and_it_opens_again() {
-    let dir = std::env::temp_dir().join(format!("figcraft-chat-history-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("reissbrett-chat-history-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let mut chat = Chat::default();
     chat.chats_dir = Some(dir.clone());
@@ -153,13 +153,13 @@ fn a_new_chat_keeps_the_last_one_in_the_history_and_it_opens_again() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-fn node(s: &mut figcraft_engine::Session, params: serde_json::Value) -> Option<u64> {
+fn node(s: &mut reissbrett_engine::Session, params: serde_json::Value) -> Option<u64> {
     s.execute("node.create", &params).ok()?["id"].as_u64()
 }
 
 #[test]
 fn a_new_layer_counts_once_and_an_edited_child_counts_without_its_frame() {
-    let mut s = figcraft_engine::Session::new();
+    let mut s = reissbrett_engine::Session::new();
     let frame = node(&mut s, json!({"type": "frame", "x": 0, "y": 0, "width": 200, "height": 200})).expect("created");
     let child = node(&mut s, json!({"type": "rectangle", "parent": frame, "x": 10, "y": 10, "width": 20, "height": 20})).expect("created");
     let before = s.ds().expect("a document").doc.clone();
@@ -178,7 +178,7 @@ fn a_new_layer_counts_once_and_an_edited_child_counts_without_its_frame() {
 }
 
 /// One of the agent's calls, counted as the control handler counts it.
-fn agent_node(chat: &mut Chat, s: &mut figcraft_engine::Session, params: serde_json::Value) -> Option<u64> {
+fn agent_node(chat: &mut Chat, s: &mut reissbrett_engine::Session, params: serde_json::Value) -> Option<u64> {
     let before = chat.before_agent_call(s)?;
     let id = node(s, params);
     chat.after_agent_call(s, before);
@@ -187,7 +187,7 @@ fn agent_node(chat: &mut Chat, s: &mut figcraft_engine::Session, params: serde_j
 
 #[test]
 fn an_answer_can_be_undone_only_while_nothing_else_changed_after_it() {
-    let mut s = figcraft_engine::Session::new();
+    let mut s = reissbrett_engine::Session::new();
     let mut chat = Chat::default();
     chat.begin_turn(&s);
     agent_node(&mut chat, &mut s, json!({"type": "rectangle", "x": 0, "y": 0, "width": 20, "height": 20})).expect("created");
@@ -216,7 +216,7 @@ fn an_answer_can_be_undone_only_while_nothing_else_changed_after_it() {
 
 #[test]
 fn an_answer_mixed_with_the_persons_edits_is_not_offered_for_undo() {
-    let mut s = figcraft_engine::Session::new();
+    let mut s = reissbrett_engine::Session::new();
     let mut chat = Chat::default();
     chat.begin_turn(&s);
     agent_node(&mut chat, &mut s, json!({"type": "rectangle", "x": 0, "y": 0, "width": 20, "height": 20})).expect("created");
@@ -230,7 +230,7 @@ fn an_answer_mixed_with_the_persons_edits_is_not_offered_for_undo() {
 
 #[test]
 fn an_agent_step_the_person_undid_and_replaced_is_not_offered_for_undo() {
-    let mut s = figcraft_engine::Session::new();
+    let mut s = reissbrett_engine::Session::new();
     let mut chat = Chat::default();
     chat.begin_turn(&s);
     agent_node(&mut chat, &mut s, json!({"type": "rectangle", "x": 0, "y": 0, "width": 20, "height": 20})).expect("created");
@@ -257,7 +257,7 @@ fn an_at_sign_starts_a_mention_only_at_a_word_start_and_before_the_cursor() {
 
 #[test]
 fn a_mention_offers_components_before_other_layers_of_the_same_name() {
-    let mut s = figcraft_engine::Session::new();
+    let mut s = reissbrett_engine::Session::new();
     let frame = node(&mut s, json!({"type": "frame", "name": "Button row", "x": 0, "y": 0, "width": 200, "height": 60})).expect("created");
     let component = node(&mut s, json!({"type": "component", "name": "Button", "x": 300, "y": 0, "width": 80, "height": 32})).expect("created");
     node(&mut s, json!({"type": "rectangle", "name": "Card", "x": 0, "y": 100, "width": 20, "height": 20})).expect("created");
@@ -272,7 +272,7 @@ fn a_mention_offers_components_before_other_layers_of_the_same_name() {
 
 #[test]
 fn the_design_system_goes_once_per_conversation_until_it_changes() {
-    let mut app = crate::FigApp::new(figcraft_engine::Session::new(), Box::new(crate::NoServices));
+    let mut app = crate::FigApp::new(reissbrett_engine::Session::new(), Box::new(crate::NoServices));
     assert!(crate::chat::design_system(&mut app).is_none(), "an empty file has none to tell");
     node(&mut app.session, json!({"type": "component", "name": "Button", "x": 0, "y": 0, "width": 80, "height": 32})).expect("created");
     let first = crate::chat::design_system(&mut app).expect("the components are told");
@@ -284,10 +284,10 @@ fn the_design_system_goes_once_per_conversation_until_it_changes() {
 
 #[test]
 fn the_brief_becomes_variables_and_styles_in_one_undo_step_and_again_without_copies() {
-    use figcraft_agent::brief::{Brief, Existing};
-    let mut s = figcraft_engine::Session::new();
+    use reissbrett_agent::brief::{Brief, Existing};
+    let mut s = reissbrett_engine::Session::new();
     let brief = Brief::default();
-    let run = |s: &mut figcraft_engine::Session| {
+    let run = |s: &mut reissbrett_engine::Session| {
         let existing =
             Existing::from_lists(&s.execute("variable.list", &json!({})).expect("variables"), &s.execute("style.list", &json!({})).expect("styles"));
         s.execute("command.batch", &json!({"label": "Design system", "commands": brief.steps(&existing)}))
@@ -298,7 +298,7 @@ fn the_brief_becomes_variables_and_styles_in_one_undo_step_and_again_without_cop
     let vars = s.execute("variable.list", &json!({})).expect("variables");
     let theme = vars["collections"].as_array().into_iter().flatten().find(|c| c["name"] == "Theme").expect("a Theme collection");
     assert_eq!(theme["modes"].as_array().map(Vec::len), Some(2), "Light and Dark");
-    let count = |s: &mut figcraft_engine::Session| {
+    let count = |s: &mut reissbrett_engine::Session| {
         let v = s.execute("variable.list", &json!({})).expect("variables")["variables"].as_array().map_or(0, Vec::len);
         let st = s.execute("style.list", &json!({})).expect("styles").as_array().map_or(0, Vec::len);
         (v, st)
@@ -316,7 +316,7 @@ fn the_brief_becomes_variables_and_styles_in_one_undo_step_and_again_without_cop
 
 #[test]
 fn the_agent_is_told_the_pages_and_a_named_page_means_its_frames() {
-    let mut app = crate::FigApp::new(figcraft_engine::Session::new(), Box::new(crate::NoServices));
+    let mut app = crate::FigApp::new(reissbrett_engine::Session::new(), Box::new(crate::NoServices));
     let home = node(&mut app.session, json!({"type": "frame", "name": "Home", "x": 0, "y": 0, "width": 390, "height": 844})).expect("created");
     app.session.execute("page.add", &json!({"name": "Checkout"})).expect("a page");
     let pages = app.session.execute("page.list", &json!({})).expect("pages");

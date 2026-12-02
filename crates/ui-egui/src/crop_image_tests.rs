@@ -5,9 +5,9 @@
 
 use base64::Engine as _;
 use egui::{Event, Key, Modifiers, Pos2, vec2};
-use figcraft_color::{ImageScaleMode, PaintKind};
-use figcraft_doc::NodeId;
-use figcraft_engine::Session;
+use reissbrett_color::{ImageScaleMode, PaintKind};
+use reissbrett_doc::NodeId;
+use reissbrett_engine::Session;
 use serde_json::json;
 
 use crate::layers_drag_tests::Ui;
@@ -229,11 +229,11 @@ fn a_drag_whose_gesture_was_committed_under_the_button_shows_no_message() {
 }
 
 /// The first paint, an image, of `id`'s fills (`fills`) or strokes, or of region `region` of a vector.
-fn image_at(u: &Ui, id: NodeId, fills: bool, region: Option<usize>) -> figcraft_color::ImagePaint {
+fn image_at(u: &Ui, id: NodeId, fills: bool, region: Option<usize>) -> reissbrett_color::ImagePaint {
     let n = u.app.session.doc().unwrap().node(id).unwrap();
     let list = match region {
         Some(r) => match &n.kind {
-            figcraft_doc::NodeKind::Vector { network } => network.regions[r].fills.clone().unwrap(),
+            reissbrett_doc::NodeKind::Vector { network } => network.regions[r].fills.clone().unwrap(),
             _ => panic!("not a vector"),
         },
         None if fills => n.fills.clone(),
@@ -340,7 +340,7 @@ fn a_double_click_in_crop_mode_keeps_cropping_and_vector_edit_ends_crop_mode() {
     u.drag_to(from, to);
     u.button(to, false);
     let n = u.app.session.doc().unwrap().node(layer).unwrap().clone();
-    assert!((n.width - 150.0).abs() < 1e-6 && matches!(n.kind, figcraft_doc::NodeKind::Rectangle), "the side crops; the layer stays a rectangle");
+    assert!((n.width - 150.0).abs() < 1e-6 && matches!(n.kind, reissbrett_doc::NodeKind::Rectangle), "the side crops; the layer stays a rectangle");
     u.app.run("vector.edit.begin", json!({"id": layer}));
     u.frame(vec![]);
     assert_eq!(u.app.ui.crop, None, "editing the points ends crop mode");
@@ -372,7 +372,7 @@ fn in_crop_mode_the_images_corners_scale_freely_and_with_shift_in_proportion() {
     let image_size = |u: &Ui, layer: NodeId| {
         let n = u.app.session.doc().unwrap().node(layer).unwrap().clone();
         let (_, Some(c)) = mode(u, layer) else { panic!("a crop") };
-        let (x0, y0, x1, y1) = figcraft_color::ImagePaint::crop_rect(c);
+        let (x0, y0, x1, y1) = reissbrett_color::ImagePaint::crop_rect(c);
         ((x1 - x0) * n.width, (y1 - y0) * n.height)
     };
     for shift in [false, true] {
@@ -424,7 +424,7 @@ fn in_auto_layout_a_side_dragged_past_the_image_leaves_no_empty_strip() {
     u.button(to, false);
     let n = u.app.session.doc().unwrap().node(layer).unwrap().clone();
     let (_, Some(c)) = mode(&u, layer) else { panic!("a crop") };
-    let (x0, y0, x1, y1) = figcraft_color::ImagePaint::crop_rect(c);
+    let (x0, y0, x1, y1) = reissbrett_color::ImagePaint::crop_rect(c);
     assert!(x0 <= 1e-9 && y0 <= 1e-9 && x1 >= 1.0 - 1e-9 && y1 >= 1.0 - 1e-9, "the image covers the layer: {:?}", (x0, y0, x1, y1));
     assert!(n.width >= 1.0 && n.height >= 1.0, "{} x {}", n.width, n.height);
     assert!(u.app.session.ds().unwrap().vector_edit.is_none());

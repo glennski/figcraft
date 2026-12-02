@@ -1,11 +1,11 @@
 //! Live session state and the `collab.*` commands against a scripted link (the real one, over
-//! the network, is tested in `figcraft-collab-net`).
+//! the network, is tested in `reissbrett-collab-net`).
 
 use std::sync::{Arc, Mutex};
 
-use figcraft_collab::message::{ClientMsg, ServerMsg};
-use figcraft_collab::{Client, Limits, Outgoing, Server};
-use figcraft_doc::{Document, NodeId};
+use reissbrett_collab::message::{ClientMsg, ServerMsg};
+use reissbrett_collab::{Client, Limits, Outgoing, Server};
+use reissbrett_doc::{Document, NodeId};
 use serde_json::json;
 
 use crate::live::{Access, Event, HostOptions, LiveLink, Peer, Presence, PublishOptions, Role, SessionInfo, Status};
@@ -36,6 +36,9 @@ pub(crate) struct Script {
     pub(crate) removed: Vec<(u64, u32)>,
     /// The scripted link's answer to an automation server allowlist check.
     pub(crate) automation_join_allowed: bool,
+    /// The link takes requests in the background and holds them in `net` until a test answers.
+    pub(crate) background: bool,
+    pub(crate) net: Vec<(u64, crate::live::NetRequest)>,
 }
 
 pub(crate) struct Mock(pub(crate) Arc<Mutex<Script>>);
@@ -97,6 +100,13 @@ impl LiveLink for Mock {
         s.left += 1;
         s.ended.push(session);
     }
+    fn background(&mut self, job: u64, req: crate::live::NetRequest) -> bool {
+        let mut s = self.0.lock().unwrap();
+        if s.background {
+            s.net.push((job, req));
+        }
+        s.background
+    }
     fn presence(&mut self, session: u64, p: &Presence) {
         let mut s = self.0.lock().unwrap();
         s.sent_to.push(session);
@@ -116,12 +126,12 @@ impl LiveLink for Mock {
 
 #[test]
 fn confined_headless_session_may_reach_only_an_explicitly_allowed_server() {
-    let dir = std::env::temp_dir().join(format!("figcraft-join-allow-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("reissbrett-join-allow-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let roots = Arc::new(
         crate::file_access::Roots::new(&[], &[dir.to_string_lossy().into_owned()])
             .unwrap()
-            .with_allowed_servers(vec!["wss://figcraft.example.com/".into()]),
+            .with_allowed_servers(vec!["wss://reissbrett.example.com/".into()]),
     );
     let script = Arc::new(Mutex::new(Script { automation_join_allowed: true, ..Script::default() }));
     let mut s = Session::new();
@@ -131,7 +141,7 @@ fn confined_headless_session_may_reach_only_an_explicitly_allowed_server() {
         assert!(
             s.execute(
                 "collab.join",
-                &json!({"link": "figcraft://join?server=wss://figcraft.example.com/&file=0123456789abcdef&token=AbCdEfGhIjKlMnOpQrStUv"})
+                &json!({"link": "figcraft://join?server=wss://reissbrett.example.com/&file=0123456789abcdef&token=AbCdEfGhIjKlMnOpQrStUv"})
             )
             .is_ok()
         );
@@ -146,15 +156,15 @@ fn confined_headless_session_may_reach_only_an_explicitly_allowed_server() {
         // and no other.
         assert!(s.execute("collab.publish", &json!({"server": "wss://elsewhere.example.com/?key=k"})).is_err());
         assert!(s.execute("collab.share", &json!({"via": "online", "server": "wss://elsewhere.example.com/"})).is_err());
-        assert!(s.execute("collab.publish", &json!({"server": "wss://figcraft.example.com/?key=k"})).is_ok());
-        assert!(s.execute("collab.share", &json!({"via": "online", "server": "wss://figcraft.example.com/"})).is_ok());
+        assert!(s.execute("collab.publish", &json!({"server": "wss://reissbrett.example.com/?key=k"})).is_ok());
+        assert!(s.execute("collab.share", &json!({"via": "online", "server": "wss://reissbrett.example.com/"})).is_ok());
         assert!(s.execute("collab.host", &json!({})).is_err());
         assert!(s.execute("collab.share", &json!({"via": "local"})).is_err());
-        assert!(s.execute("plugin.directory.list", &json!({"server": "wss://figcraft.example.com/"})).is_err());
+        assert!(s.execute("plugin.directory.list", &json!({"server": "wss://reissbrett.example.com/"})).is_err());
     });
     assert_eq!(script.lock().unwrap().joined.len(), 1);
     let published: Vec<String> = script.lock().unwrap().published.iter().map(|o| o.server.clone()).collect();
-    assert_eq!(published, ["wss://figcraft.example.com/?key=k", "wss://figcraft.example.com/"]);
+    assert_eq!(published, ["wss://reissbrett.example.com/?key=k", "wss://reissbrett.example.com/"]);
     assert!(script.lock().unwrap().hosted.is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -562,15 +572,15 @@ fn a_guest_opens_the_hosts_file_as_a_new_tab() {
 fn hosting_commands_check_what_they_are_given() {
     let mut s = Session::new();
     // The publish server preference: a WebSocket address without a key, or nothing.
-    assert_eq!(s.execute("pref.publishServer", &json!({"url": " wss://figcraft.example.com/ "})).unwrap()["url"], "wss://figcraft.example.com/");
-    for bad in ["https://figcraft.example.com/", "wss://host/?key=secret", "wss://a b/"] {
+    assert_eq!(s.execute("pref.publishServer", &json!({"url": " wss://reissbrett.example.com/ "})).unwrap()["url"], "wss://reissbrett.example.com/");
+    for bad in ["https://reissbrett.example.com/", "wss://host/?key=secret", "wss://a b/"] {
         assert!(s.execute("pref.publishServer", &json!({"url": bad})).is_err(), "{bad}");
     }
-    assert_eq!(s.prefs.publish_server, "wss://figcraft.example.com/", "a refused address changes nothing");
+    assert_eq!(s.prefs.publish_server, "wss://reissbrett.example.com/", "a refused address changes nothing");
     s.execute("pref.publishServer", &json!({"url": ""})).unwrap();
     assert!(s.prefs.publish_server.is_empty());
     // No network here: the server can't be asked, nothing can be reported.
-    let e = s.execute("collab.serverInfo", &json!({"server": "wss://figcraft.example.com/"})).unwrap_err().to_string();
+    let e = s.execute("collab.serverInfo", &json!({"server": "wss://reissbrett.example.com/"})).unwrap_err().to_string();
     assert!(e.contains("desktop app or the MCP server"), "{e}");
     let e = s.execute("collab.manageFile", &json!({"server": "wss://x/", "file": "f", "owner": "o", "action": "explode"})).unwrap_err().to_string();
     assert!(e.contains("`action` must be"), "{e}");

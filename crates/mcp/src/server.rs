@@ -3,14 +3,14 @@
 use std::io::{BufRead, Read, Write};
 use std::sync::Arc;
 
-use figcraft_engine::file_access::{Roots, confined};
+use reissbrett_engine::file_access::{Roots, confined};
 
 use serde_json::{Value, json};
 
 use crate::backend::Backend;
 use crate::prompts;
 use crate::resources;
-use crate::tools::{call_tool, tool_definitions};
+use crate::tools::{ToolResult, call_tool, tool_definitions};
 
 /// The MCP revision we implement.
 pub const PROTOCOL_VERSION: &str = "2025-06-18";
@@ -28,7 +28,7 @@ pub const RESOURCE_NOT_FOUND: i64 = -32002;
 const MAX_LINE: usize = 32 * 1024 * 1024;
 
 /// The `instructions` string sent on initialize.
-pub const INSTRUCTIONS: &str = "FigCraft is an interface design tool: pages hold frames, \
+pub const INSTRUCTIONS: &str = "Reißbrett is an interface design tool: pages hold frames, \
 groups, shapes, text, components and instances, with auto layout, styles, variables and prototyping. \
 Coordinates are page units (1 unit = 1 px at 100% zoom), x right and y DOWN. create_node and set_properties \
 take x/y RELATIVE TO THE PARENT (the page when there is no parent, so page coordinates); inspect_document \
@@ -60,9 +60,29 @@ A layer link the user copied (Copy link to selection, Cmd/Ctrl+L: figcraft://nod
 goes, and as that layer's resource. \
 prompts/list has workflows, including fix_comments, design_review and implement_design (build the selected design in a codebase).";
 
+/// What a host adds to the standard tools: its own tools, replacing the standard ones of the same
+/// name, and the standard ones that mean nothing there (a server with no file system has no
+/// `open_file` of a path).
+pub trait Extension {
+    /// The host's tool definitions, as `tools/list` has them.
+    fn tools(&self) -> Vec<Value>;
+
+    /// Standard tools this host doesn't have (not listed, refused when called).
+    fn removed(&self) -> &[&'static str] {
+        &[]
+    }
+
+    /// Run the host's tool `name` (one of [`Extension::tools`]) on `backend`.
+    fn call(&mut self, backend: &mut dyn Backend, name: &str, args: &Value) -> ToolResult;
+
+    /// What `initialize` tells the agent about this host, in place of the note on automation roots.
+    fn instructions(&self) -> String;
+}
+
 /// An MCP server bound to one backend.
 pub struct Server {
     backend: Box<dyn Backend>,
+    extension: Option<(Box<dyn Extension>, Vec<String>)>,
     initialized: bool,
     /// The automation roots every request's file access is confined to (`--automation-read-root`,
     /// `--automation-write-root`), if any.
@@ -130,11 +150,18 @@ fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
 
 impl Server {
     pub fn new(backend: Box<dyn Backend>) -> Self {
-        Self { backend, initialized: false, roots: None, agent: String::new() }
+        Self { backend, extension: None, initialized: false, roots: None, agent: String::new() }
+    }
+
+    /// Add the tools of `extension` (see [`Extension`]).
+    pub fn with_extension(mut self, extension: Box<dyn Extension>) -> Self {
+        let own = extension.tools().iter().filter_map(|t| t.get("name").and_then(Value::as_str).map(String::from)).collect();
+        self.extension = Some((extension, own));
+        self
     }
 
     /// Confine the files every request reads and writes to `roots` (see
-    /// [`figcraft_engine::file_access`]).
+    /// [`reissbrett_engine::file_access`]).
     pub fn with_roots(mut self, roots: Option<Roots>) -> Self {
         self.roots = roots.map(Arc::new);
         self
@@ -241,6 +268,9 @@ impl Server {
 
     /// What `initialize` says about the automation roots.
     fn roots_note(&self) -> String {
+        if let Some((x, _)) = &self.extension {
+            return format!(" {}", x.instructions());
+        }
         let Some(r) = &self.roots else { return String::new() };
         let j = r.to_json();
         let files = format!(" Files: only these folders may be read: {}; written: {} (any other path is refused).", j["read"], j["write"]);
@@ -262,6 +292,17 @@ impl Server {
         }
     }
 
+    /// The tools `tools/list` has: the standard ones, less and plus the extension's.
+    fn tools(&self) -> Vec<Value> {
+        let mut tools = tool_definitions();
+        if let Some((x, own)) = &self.extension {
+            let removed = x.removed();
+            tools.retain(|t| t.get("name").and_then(Value::as_str).is_some_and(|n| !own.iter().any(|o| o == n) && !removed.contains(&n)));
+            tools.extend(x.tools());
+        }
+        tools
+    }
+
     /// The backend, acting as the client's agent.
     fn as_agent(&mut self) -> AsAgent<'_> {
         AsAgent { inner: self.backend.as_mut(), agent: &self.agent }
@@ -280,17 +321,26 @@ impl Server {
                         "resources": {"subscribe": false, "listChanged": false},
                         "prompts": {"listChanged": false},
                     },
-                    "serverInfo": {"name": "figcraft", "title": "FigCraft", "version": env!("CARGO_PKG_VERSION")},
+                    "serverInfo": {"name": "reissbrett", "title": "Reißbrett", "version": env!("CARGO_PKG_VERSION")},
                     "instructions": format!("{INSTRUCTIONS} Backend: {}.{}", self.backend.describe(), self.roots_note()),
                 }))
             }
             "ping" => Ok(json!({})),
-            "tools/list" => Ok(json!({"tools": tool_definitions()})),
+            "tools/list" => Ok(json!({"tools": self.tools()})),
             "tools/call" => {
                 let name = params.get("name").and_then(Value::as_str).ok_or((INVALID_PARAMS, "missing tool `name` (a string)".to_string()))?;
                 let args = params.get("arguments").cloned().unwrap_or(Value::Null);
                 if !(args.is_object() || args.is_null()) {
                     return Err((INVALID_PARAMS, "`arguments` must be an object".into()));
+                }
+                if let Some((x, own)) = self.extension.as_mut() {
+                    if own.iter().any(|n| n == name) {
+                        let mut agent = AsAgent { inner: self.backend.as_mut(), agent: &self.agent };
+                        return Ok(x.call(&mut agent, name, &args).to_value());
+                    }
+                    if x.removed().contains(&name) {
+                        return Err((INVALID_PARAMS, format!("unknown tool `{name}`")));
+                    }
                 }
                 if !crate::tools::TOOL_NAMES.contains(&name) {
                     return Err((INVALID_PARAMS, format!("unknown tool `{name}`")));

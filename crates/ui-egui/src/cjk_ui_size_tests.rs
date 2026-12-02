@@ -16,7 +16,7 @@ fn width(scripts: u8, text: &str) -> f32 {
 /// A machine with no Chinese face skips the check (CI has few fonts).
 #[test]
 fn ideographs_draw_larger_than_the_text_size_and_latin_does_not_change() {
-    figcraft_text::scan_system_fonts();
+    reissbrett_text::scan_system_fonts();
     if faces(HAN, "zh-Hans", &|_| false).is_empty() {
         eprintln!("no Chinese face on this system; skipping");
         return;

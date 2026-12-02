@@ -1,16 +1,16 @@
 [package]
-name = "figcraft-agent"
+name = "reissbrett-agent"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "FigCraft's in-app agent: provider adapters, the tool-call loop and the bridge to the open window"
+description = "Reissbrett's in-app agent: provider adapters, the tool-call loop and the bridge to the open window"
 
 [lints]
 workspace = true
 
 [dependencies]
-figcraft-mcp = { workspace = true }
-figcraft-color = { workspace = true }
+reissbrett-mcp = { workspace = true }
+reissbrett-color = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 base64 = { workspace = true }
@@ -21,5 +21,5 @@ log = { workspace = true }
 ureq = { workspace = true }
 
 [dev-dependencies]
-figcraft-engine = { workspace = true }
+reissbrett-engine = { workspace = true }
 proptest = { workspace = true }

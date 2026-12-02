@@ -1,4 +1,4 @@
-//! The hub every host runs, for one file (a session the app hosts) or many (`figcraft-server`):
+//! The hub every host runs, for one file (a session the app hosts) or many (`reissbrett-server`):
 //! a WebSocket listener, a reader and a writer thread per connection, and one hub thread that owns
 //! a collaboration core [`Server`] per open file and routes its messages.
 //!
@@ -30,12 +30,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use figcraft_collab::message::{
+use reissbrett_collab::message::{
     self, Access, Admin, AdminReply, ClientMsg, Hello, HostInfo, LibraryReply, LibraryReq, Manage, OpenHosting, OpenLibrary, OpenPlugins, PROTOCOL,
     PluginReply, PluginReq, Presence, Resolve, ResolveTeam, ServerMsg, reads_hosting,
 };
-use figcraft_collab::{Outgoing, Server};
-use figcraft_engine::live::{Event, MAX_NAME, PEOPLE, sanitize};
+use reissbrett_collab::{Outgoing, Server};
+use reissbrett_engine::live::{Event, MAX_NAME, PEOPLE, sanitize};
 use tungstenite::handshake::server::{ErrorResponse, Request, Response};
 use tungstenite::protocol::frame::coding::CloseCode;
 use tungstenite::protocol::{CloseFrame, Role, WebSocket};
@@ -49,6 +49,7 @@ use crate::throttle::{PRESENCE_INTERVAL, Throttle, earliest};
 mod backend;
 mod conn;
 mod hosting;
+mod http;
 mod limits;
 mod queue;
 
@@ -57,6 +58,7 @@ pub use conn::{SIGNAL_BURST, SIGNAL_RATE};
 use conn::{encode, reason, refuse, refused};
 pub use hosting::Hosting;
 pub(crate) use hosting::{Local, clean_name};
+pub use http::{HttpRequest, HttpResponse, HttpService};
 pub use limits::{Admission, Block, ip_blocks, ip_key};
 pub use queue::wide_block;
 #[cfg(test)]
@@ -169,8 +171,10 @@ struct Hub<B> {
 
 impl<B: Backend> Hub<B> {
     fn run(mut self, rx: &Receiver<HubIn>) {
+        let every = self.backend.recheck_every();
+        let mut next_check = every.map(|e| Instant::now() + e);
         'run: loop {
-            let due = earliest(self.rooms.values().flat_map(|r| r.throttles.values().map(Throttle::due)));
+            let due = earliest(self.rooms.values().flat_map(|r| r.throttles.values().map(Throttle::due)).chain([next_check]));
             let first = match due {
                 Some(d) => match rx.recv_timeout(d.saturating_duration_since(Instant::now())) {
                     Ok(m) => Some(m),
@@ -194,6 +198,12 @@ impl<B: Backend> Hub<B> {
             }
             self.flush_due(Instant::now());
             self.send_out();
+            if let (Some(every), Some(at)) = (every, next_check)
+                && Instant::now() >= at
+            {
+                self.recheck();
+                next_check = Some(Instant::now() + every);
+            }
         }
         self.send_out();
         self.backend.stop(self.rooms.iter_mut().map(|(f, r)| (f.as_str(), &mut r.server)).collect());
@@ -358,7 +368,7 @@ impl<B: Backend> Hub<B> {
             && let Some(room) = self.rooms.get(file)
             && let Err(reason) = self.backend.room(file, &room.server, n)
         {
-            let reject = ServerMsg::Branch(Box::new(figcraft_collab::BranchEvent::Rejected { id: req.id().to_string(), reason }));
+            let reject = ServerMsg::Branch(Box::new(reissbrett_collab::BranchEvent::Rejected { id: req.id().to_string(), reason }));
             return self.queue(file, vec![Outgoing::To(id, reject)]);
         }
         let Some(room) = self.rooms.get_mut(file) else { return };
@@ -584,26 +594,7 @@ impl<B: Backend> Hub<B> {
             self.conns.get(&conn).is_some_and(|c| matches!(c.kind, Kind::Managing { comments: true } | Kind::Hosting { comments: true, .. }));
         self.answer(conn, &ServerMsg::Admin(Box::new(handled.reply.for_reader(comments))));
         for (file, link) in handled.revoked {
-            let with = |joined: bool| -> Vec<u64> {
-                let uses = |c: &Conn| match &c.kind {
-                    Kind::Joined { file: f, link: Some(l), .. } => joined && *f == file && *l == link,
-                    Kind::Library { file: f, link: Some(l), .. } => !joined && *f == file && *l == link,
-                    _ => false,
-                };
-                self.conns.iter().filter(|(_, c)| uses(c)).map(|(k, _)| *k).collect()
-            };
-            let (people, libraries) = (with(true), with(false));
-            // People in the file are told the session is over for them, as when a host stops (they
-            // keep their copy; nothing retries); a library request is refused.
-            for conn in &people {
-                if let Some(c) = self.conns.get(conn)
-                    && c.out.tx.try_send(Out::Close(CloseCode::Away, STOPPED.into())).is_err()
-                {
-                    shutdown(&c.sock);
-                }
-                self.gone(*conn);
-            }
-            self.kick(&libraries, "the link you joined with was revoked");
+            self.cut(&file, &link, STOPPED, "the link you joined with was revoked");
         }
         if let Some(file) = handled.removed {
             let users: Vec<u64> = self
@@ -620,6 +611,49 @@ impl<B: Backend> Hub<B> {
         if let Some(ip) = handled.blocked {
             let users: Vec<u64> = self.conns.iter().filter(|(_, c)| c.ip == ip).map(|(k, _)| *k).collect();
             self.kick(&users, "this server no longer accepts connections from your address");
+        }
+    }
+
+    /// Disconnect whoever joined `file` with `link`: people in the file are told `people` (the
+    /// session's end for them; they keep their copy and nothing retries), a library request is
+    /// refused with `library`.
+    fn cut(&mut self, file: &str, link: &str, people: &str, library: &str) {
+        let with = |joined: bool| -> Vec<u64> {
+            let uses = |c: &Conn| match &c.kind {
+                Kind::Joined { file: f, link: Some(l), .. } => joined && f == file && l == link,
+                Kind::Library { file: f, link: Some(l), .. } => !joined && f == file && l == link,
+                _ => false,
+            };
+            self.conns.iter().filter(|(_, c)| uses(c)).map(|(k, _)| *k).collect()
+        };
+        let (joined, libraries) = (with(true), with(false));
+        for conn in &joined {
+            if let Some(c) = self.conns.get(conn)
+                && c.out.tx.try_send(Out::Close(CloseCode::Away, reason(people))).is_err()
+            {
+                shutdown(&c.sock);
+            }
+            self.gone(*conn);
+        }
+        self.kick(&libraries, library);
+    }
+
+    /// Ask the backend whether the links people are connected with still hold
+    /// ([`Backend::still_valid`]); whoever's doesn't is disconnected with its reason.
+    fn recheck(&mut self) {
+        let held: HashSet<(String, String)> = self
+            .conns
+            .values()
+            .filter_map(|c| match &c.kind {
+                Kind::Joined { file, link: Some(l), .. } | Kind::Library { file, link: Some(l), .. } => Some((file.clone(), l.clone())),
+                _ => None,
+            })
+            .collect();
+        for (file, link) in held {
+            if let Err(why) = self.backend.still_valid(&file, &link) {
+                log::info!("event=disconnected file={file} reason={why:?}");
+                self.cut(&file, &link, &why, &why);
+            }
         }
     }
 
@@ -821,3 +855,6 @@ mod barred_tests;
 
 #[cfg(test)]
 mod preauth_tests;
+
+#[cfg(test)]
+mod http_tests;

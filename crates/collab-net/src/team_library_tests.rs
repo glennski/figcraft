@@ -2,8 +2,8 @@
 //! asks the server for the file's link first, on a connection of its own, then opens the library
 //! with it; an answer about another file, or a join code, opens nothing.
 
-use figcraft_collab::message::{Access, ClientMsg, LibraryReply, LibraryReq, ServerMsg};
-use figcraft_engine::live::{Event, NetReply, NetRequest};
+use reissbrett_collab::message::{Access, ClientMsg, LibraryReply, LibraryReq, ServerMsg};
+use reissbrett_engine::live::{Event, NetReply, NetRequest};
 
 use crate::exchange::{self, Next};
 use crate::exchange_tests::{FILE, TOKEN, background, library};

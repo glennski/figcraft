@@ -24,7 +24,7 @@ fn a_library_is_opened_only_from_this_computer() {
 fn a_local_library_path_is_still_followed() {
     let mut s = Session::new();
     // Refused for being absent, not for where it is: the gate let it through.
-    let missing = std::env::temp_dir().join("figcraft-no-such-library.figcraft");
+    let missing = std::env::temp_dir().join("reissbrett-no-such-library.figcraft");
     let e = s.fetch_library(&missing.to_string_lossy(), false).expect_err("the file does not exist");
     assert!(!e.to_string().contains("only from this computer"), "a local path must not be refused as remote: {e}");
 }

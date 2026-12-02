@@ -6,7 +6,7 @@ use crate::Session;
 use crate::components::tests::{ex, idv};
 use crate::devinspect::dev_mode_allows;
 use crate::tools::{PointerEvent, PointerKind, ToolId};
-use figcraft_doc::{DevStatus, NodeId};
+use reissbrett_doc::{DevStatus, NodeId};
 use serde_json::{Value, json};
 
 fn ev(kind: PointerKind, x: f64, y: f64) -> PointerEvent {

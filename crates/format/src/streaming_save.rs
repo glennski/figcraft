@@ -16,7 +16,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use craft_zip::Compression;
-use figcraft_doc::{Document, ImageData, ImageLoader, PublishedLibrary};
+use reissbrett_doc::{Document, ImageData, ImageLoader, PublishedLibrary};
 
 use crate::{
     BRANCH_INDEX, Branch, BranchState, FiniteValue, FormatError, NativeBranchEntry, NativeBranchIndex, NativeBranchState, NativeVersionEntry,

@@ -6,7 +6,7 @@
 use serde_json::{Value, json};
 
 use crate::Session;
-use figcraft_doc::{NodeId, NodeKind};
+use reissbrett_doc::{NodeId, NodeKind};
 
 fn ex(s: &mut Session, cmd: &str, p: Value) -> Value {
     match s.execute(cmd, &p) {

@@ -14,7 +14,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use figcraft_color::{Color, Oklch};
+use reissbrett_color::{Color, Oklch};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -512,7 +512,7 @@ impl Brief {
                 json!({"command": "style.create", "params": {"type": "text", "name": name, "value": value}})
             });
         }
-        // FigCraft's design review checks against the same choices.
+        // Reißbrett's design review checks against the same choices.
         out.push(json!({"command": "design.configure", "params": self.review_settings()}));
         // Shadows.
         for (name, y, blur, spread, alpha) in self.shadows() {
@@ -636,7 +636,7 @@ pub fn tool_definition() -> Value {
 
 /// Run a command on the file the operation started in (`document`, from `doc.list`), so a tab the
 /// person switches to meanwhile is never written to; a file closed meanwhile fails the call.
-fn exec(b: &mut dyn figcraft_mcp::Backend, document: Option<u64>, cmd: &str, params: Value) -> Result<Value, String> {
+fn exec(b: &mut dyn reissbrett_mcp::Backend, document: Option<u64>, cmd: &str, params: Value) -> Result<Value, String> {
     let mut request = json!({"command": cmd, "params": params});
     if let Some(d) = document {
         request["document"] = json!(d);
@@ -645,7 +645,7 @@ fn exec(b: &mut dyn figcraft_mcp::Backend, document: Option<u64>, cmd: &str, par
 }
 
 /// The id of the file in front, which the whole operation then works in.
-fn front_document(b: &mut dyn figcraft_mcp::Backend) -> Option<u64> {
+fn front_document(b: &mut dyn reissbrett_mcp::Backend) -> Option<u64> {
     let list = exec(b, None, "doc.list", json!({})).ok()?;
     list.as_array()?.iter().find(|d| d.get("active").and_then(Value::as_bool) == Some(true))?.get("id")?.as_u64()
 }
@@ -660,7 +660,7 @@ pub fn is_page(name: &str) -> bool {
 /// The design system page's id, and its guidelines text layer (id, text), each if there.
 type Found = (Option<u64>, Option<(u64, String)>);
 
-fn find(b: &mut dyn figcraft_mcp::Backend, doc: Option<u64>) -> Result<Found, String> {
+fn find(b: &mut dyn reissbrett_mcp::Backend, doc: Option<u64>) -> Result<Found, String> {
     let pages = exec(b, doc, "page.list", json!({}))?;
     let Some(page) = pages
         .as_array()
@@ -684,14 +684,14 @@ fn find(b: &mut dyn figcraft_mcp::Backend, doc: Option<u64>) -> Result<Found, St
 
 /// Answer a `design_system` call through the window (or file) the agent works in: the text for
 /// the model, and whether it worked.
-pub fn call(b: &mut dyn figcraft_mcp::Backend, args: &Value) -> (String, bool) {
+pub fn call(b: &mut dyn reissbrett_mcp::Backend, args: &Value) -> (String, bool) {
     match run(b, args) {
         Ok(text) => (text, true),
         Err(e) => (format!("design_system failed: {e}"), false),
     }
 }
 
-fn run(b: &mut dyn figcraft_mcp::Backend, args: &Value) -> Result<String, String> {
+fn run(b: &mut dyn reissbrett_mcp::Backend, args: &Value) -> Result<String, String> {
     let doc = front_document(b);
     let (page, guidelines) = find(b, doc)?;
     let vars = exec(b, doc, "variable.list", json!({}))?;
@@ -837,9 +837,9 @@ mod tests {
     }
 
     /// The engine as the agent's tools see it, without a window.
-    struct Engine(figcraft_engine::Session);
+    struct Engine(reissbrett_engine::Session);
 
-    impl figcraft_mcp::Backend for Engine {
+    impl reissbrett_mcp::Backend for Engine {
         fn call(&mut self, method: &str, params: Value) -> Result<Value, String> {
             match method {
                 "engine.execute" => {
@@ -861,7 +861,7 @@ mod tests {
 
     #[test]
     fn the_agent_makes_the_design_system_page_with_one_call_and_reads_it_back() {
-        let mut engine = Engine(figcraft_engine::Session::new());
+        let mut engine = Engine(reissbrett_engine::Session::new());
         let (text, ok) = call(&mut engine, &json!({}));
         assert!(ok && text.contains("no '00 · Design System' page"), "{text}");
 

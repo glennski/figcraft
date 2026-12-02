@@ -1,6 +1,6 @@
 //! #2092: of the faces of one family and style, a loaded one draws first (the latest load first),
 //! then an installed one, then the built-in one, so a document drawn with an older version of a
-//! built-in family (Inter 3.19 where FigCraft embeds 4.x) measures with that version.
+//! built-in family (Inter 3.19 where Reißbrett embeds 4.x) measures with that version.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -61,7 +61,7 @@ fn an_installed_style_the_built_in_family_has_is_read_and_drawn() {
         eprintln!("skipping: no font to stand in");
         return;
     };
-    let dir = std::env::temp_dir().join(format!("figcraft-precedence-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("reissbrett-precedence-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("temp dir");
     let path = dir.join("BrandSans-Regular.ttf");
     std::fs::write(&path, bytes).expect("font file");

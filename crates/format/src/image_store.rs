@@ -20,7 +20,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use figcraft_doc::{ImageData, ImageLoader};
+use reissbrett_doc::{ImageData, ImageLoader};
 use sha2::Digest;
 
 use crate::MAX_MEMBER;

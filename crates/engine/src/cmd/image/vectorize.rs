@@ -1,10 +1,10 @@
 //! Vectorize (`image.vectorize`): a layer's image fills traced into filled vector layers, one per
-//! colour, grouped in the layer's place ([`figcraft_pathops::trace`]).
+//! colour, grouped in the layer's place ([`reissbrett_pathops::trace`]).
 
-use figcraft_color::{Color, Paint, PaintKind};
-use figcraft_doc::{Document, Node, NodeId, NodeKind, VectorNetwork};
-use figcraft_geom::{Affine, BezPath, Rect, Shape};
-use figcraft_pathops::trace::{TraceOptions, trace};
+use reissbrett_color::{Color, Paint, PaintKind};
+use reissbrett_doc::{Document, Node, NodeId, NodeKind, VectorNetwork};
+use reissbrett_geom::{Affine, BezPath, Rect, Shape};
+use reissbrett_pathops::trace::{TraceOptions, trace};
 use serde_json::{Value, json};
 
 use crate::params::{boolean, get, num, req_targets};
@@ -103,7 +103,7 @@ fn traced(doc: &Document, id: NodeId, colors: usize, detail: f64) -> Result<Vec<
     // Finer detail: more pixels, smaller specks kept, outlines held closer to the pixels.
     let side = (256.0 + 768.0 * detail).min(f64::from(native.max(64)));
     let scale = side / n.width.max(n.height).max(1e-9);
-    let pix = figcraft_render::render_area(&scratch, &[cid], Rect::new(0.0, 0.0, n.width, n.height), scale)
+    let pix = reissbrett_render::render_area(&scratch, &[cid], Rect::new(0.0, 0.0, n.width, n.height), scale)
         .ok_or_else(|| bad(CMD, "the layer is too large or too small to trace"))?;
     let opts = TraceOptions { colors, speckle: (24.0 - 22.0 * detail).round() as usize, tolerance: 2.0 - detail };
     let back = Affine::scale(1.0 / scale);

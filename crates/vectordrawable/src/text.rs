@@ -1,15 +1,15 @@
 //! Text layers as glyph outlines, one path per styled run.
 
-use figcraft_color::Paint;
-use figcraft_doc::{Node, NodeKind};
-use figcraft_geom::{Affine, BezPath};
+use reissbrett_color::Paint;
+use reissbrett_doc::{Node, NodeKind};
+use reissbrett_geom::{Affine, BezPath};
 
 /// Text layer `n`'s glyph and decoration outlines grouped by style, in layer space, each with the
 /// fills it paints in (its own, else the layer's). `None` for other layers and text that doesn't
 /// lay out.
 pub(crate) fn runs(n: &Node) -> Option<Vec<(BezPath, Vec<Paint>)>> {
     let NodeKind::Text(_) = &n.kind else { return None };
-    let (layout, dy) = figcraft_text::layout_node(n)?;
+    let (layout, dy) = reissbrett_text::layout_node(n)?;
     let mut by_style: std::collections::BTreeMap<usize, BezPath> = std::collections::BTreeMap::new();
     for g in &layout.glyphs {
         by_style.entry(g.style).or_default().extend(g.path().elements().iter().copied());

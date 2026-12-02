@@ -2,8 +2,8 @@
 //! offers the stroke and point erasers, and for the point eraser its three sizes.
 
 use egui::{Event, Id, LayerId, Modifiers, Order, PointerButton, Pos2, Rect};
-use figcraft_engine::Session;
-use figcraft_engine::board::{ERASER_SIZES, EraserMode};
+use reissbrett_engine::Session;
+use reissbrett_engine::board::{ERASER_SIZES, EraserMode};
 use serde_json::json;
 
 use crate::canvas::ink_bar::eraser_cell;
@@ -42,7 +42,7 @@ fn the_eraser_bar_picks_the_mode_and_the_point_erasers_size() {
     assert!(point_bar.width() > stroke_bar.width(), "wider with the sizes");
     click(&mut u, eraser_cell(point_bar, 4).center());
     assert_eq!(u.app.session.tool.board.eraser_size, ERASER_SIZES[2].1, "the large size");
-    assert_eq!(u.app.session.ink_tip(figcraft_geom::Point::ZERO, 1.0).map(|t| t.1), Some(2.0 * ERASER_SIZES[2].1), "the tip as wide as it reaches");
+    assert_eq!(u.app.session.ink_tip(reissbrett_geom::Point::ZERO, 1.0).map(|t| t.1), Some(2.0 * ERASER_SIZES[2].1), "the tip as wide as it reaches");
     // Back to the stroke eraser.
     let point_bar = eraser_bar(&u).expect("the bar");
     click(&mut u, eraser_cell(point_bar, 0).center());

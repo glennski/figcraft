@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use crate::Session;
 use crate::components::tests::{ex, healthy, idv};
-use figcraft_doc::NodeId;
+use reissbrett_doc::NodeId;
 
 /// A main component named `name` at `x`, made from a 120×40 frame holding a "Button" text: the
 /// component and the text.

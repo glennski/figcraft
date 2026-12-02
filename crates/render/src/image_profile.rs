@@ -6,8 +6,8 @@
 
 use std::io::Cursor;
 
-use figcraft_color::ColorProfile;
 use moxcms::{Chromaticity, ColorPrimaries, DataColorSpace, Layout, ParsingOptions, ProfileText, ToneReprCurve, TransformOptions, XyY};
+use reissbrett_color::ColorProfile;
 
 /// The most bytes an embedded profile may have; bigger ones are ignored.
 pub const MAX_ICC_BYTES: usize = 4 << 20;

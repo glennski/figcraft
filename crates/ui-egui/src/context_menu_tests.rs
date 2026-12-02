@@ -5,7 +5,7 @@
 use std::sync::{Arc, Mutex};
 
 use egui::Pos2;
-use figcraft_engine::Session;
+use reissbrett_engine::Session;
 use serde_json::json;
 
 use crate::layers_drag_tests::Ui;
@@ -141,7 +141,7 @@ fn copying_a_link_from_a_frames_name_label_links_that_frame() {
 
 /// Two overlapping rectangles, the upper one locked; the menu opens on the overlap with nothing
 /// selected. Returns the app's UI and the ids (lower, locked).
-fn overlap_ui() -> (Ui, figcraft_doc::NodeId, figcraft_doc::NodeId) {
+fn overlap_ui() -> (Ui, reissbrett_doc::NodeId, reissbrett_doc::NodeId) {
     let mut s = Session::new();
     let lower = id(&s.execute("shape.rectangle", &json!({"x": 100, "y": 100, "width": 80, "height": 80, "name": "Lower"})).unwrap());
     let upper = id(&s.execute("shape.rectangle", &json!({"x": 120, "y": 120, "width": 80, "height": 80, "name": "Upper"})).unwrap());

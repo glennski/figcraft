@@ -4,7 +4,7 @@
 use crate::components::tests::{ex, idv};
 use crate::params::id_of;
 use crate::{EngineError, Session};
-use figcraft_doc::*;
+use reissbrett_doc::*;
 use serde_json::{Value, json};
 
 pub(crate) fn code(s: &mut Session, id: NodeId, lang: &str) -> String {
@@ -162,7 +162,7 @@ fn sets_connect_through_the_set_and_round_trip_as_json() {
     assert_eq!(r["warnings"].as_array().unwrap().len(), 3, "{r}");
     assert_eq!(code(&mut t, i2, "swiftui"), "Button(state: .hover)\n");
     // Through a file, as JSON text.
-    let path = std::env::temp_dir().join(format!("figcraft-connect-{}.json", std::process::id()));
+    let path = std::env::temp_dir().join(format!("reissbrett-connect-{}.json", std::process::id()));
     let path = path.to_string_lossy().to_string();
     ex(&mut s, "codeConnect.export", json!({"path": path}));
     let mut u = Session::new();
@@ -364,7 +364,7 @@ fn a_file_from_before_stays_as_it_was() {
 
 #[test]
 fn listing_answers_what_an_agent_asks() {
-    let dir = std::env::temp_dir().join(format!("figcraft-connect-list-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("reissbrett-connect-list-{}", std::process::id()));
     std::fs::create_dir_all(dir.join("src")).unwrap();
     std::fs::write(dir.join("src/button.tsx"), "").unwrap();
     let mut s = Session::new();
@@ -394,9 +394,9 @@ fn listing_answers_what_an_agent_asks() {
 
 #[test]
 fn exporting_keeps_what_other_designs_put_in_the_file() {
-    let dir = std::env::temp_dir().join(format!("figcraft-connect-others-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("reissbrett-connect-others-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("figcraft.connect.json");
+    let path = dir.join("reissbrett.connect.json");
     std::fs::write(&path, r#"{"version":1,"project":{"name":"shop"},"links":[{"component":"Other","language":"react","name":"Other","template":"<Other />"},{"component":"Button","language":"react","name":"Old","template":"<Old />"}]}"#).unwrap();
     let mut s = Session::new();
     ex(&mut s, "file.new", json!({}));
@@ -482,7 +482,7 @@ fn an_import_with_malformed_values_keeps_the_link_there() {
 
 #[test]
 fn exporting_over_a_file_it_cant_read_is_refused() {
-    let dir = std::env::temp_dir().join(format!("figcraft-connect-unread-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("reissbrett-connect-unread-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let mut s = Session::new();
     ex(&mut s, "file.new", json!({}));
@@ -496,7 +496,7 @@ fn exporting_over_a_file_it_cant_read_is_refused() {
         assert_eq!(std::fs::read(&path).unwrap(), bytes, "{name} is left as it was");
     }
     // A file that isn't there yet is written.
-    let new = dir.join("figcraft.connect.json");
+    let new = dir.join("reissbrett.connect.json");
     let _ = std::fs::remove_file(&new);
     ex(&mut s, "codeConnect.export", json!({"path": new}));
     assert!(new.exists());

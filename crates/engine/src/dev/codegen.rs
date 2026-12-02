@@ -6,8 +6,8 @@
 //! their iOS and Android code syntax in SwiftUI and Compose. The output is a starting point, not a
 //! pixel-exact translation.
 
-use figcraft_color::{Color, Gradient, GradientKind, ImagePaint, ImageScaleMode, Paint, PaintKind};
-use figcraft_doc::{
+use reissbrett_color::{Color, Gradient, GradientKind, ImagePaint, ImageScaleMode, Paint, PaintKind};
+use reissbrett_doc::{
     ContentAlign, CrossAlign, Document, EffectKind, LayoutMode, LetterSpacing, LineHeight, MainAlign, Node, NodeId, NodeKind, Shadow, Sizing,
     TextAlignH, TextCase, TextDecoration, Variable,
 };
@@ -466,7 +466,7 @@ const PADDING: [[&str; 3]; 4] = [
     ["paddingLeft", "paddingHorizontal", "padding"],
 ];
 
-/// What code for `platform` (a [`figcraft_doc::CODE_PLATFORMS`] key) writes for a value of `n`: the
+/// What code for `platform` (a [`reissbrett_doc::CODE_PLATFORMS`] key) writes for a value of `n`: the
 /// code syntax of the variable bound to the first of `fields` that has one, else `value`. Without a
 /// code syntax the value stays: a name made up here wouldn't exist in the code it lands in.
 fn named(doc: &Document, n: &Node, platform: &str, fields: &[&str], value: String) -> String {
@@ -578,7 +578,7 @@ mod tests {
     fn css_gradient_folds_in_paint_opacity() {
         let mut s = Session::new();
         let f = id_of(&s.execute("frame.create", &json!({"x": 0, "y": 0, "width": 200, "height": 100})).unwrap()["id"]).unwrap();
-        let mut p = figcraft_color::Paint::gradient(figcraft_color::Gradient::default_for(figcraft_color::GradientKind::Linear, Color::BLACK));
+        let mut p = reissbrett_color::Paint::gradient(reissbrett_color::Gradient::default_for(reissbrett_color::GradientKind::Linear, Color::BLACK));
         p.opacity = 0.5;
         s.doc_mut().unwrap().get_mut(f).unwrap().fills = vec![p];
         let css = code_for(s.doc().unwrap(), f, CodeLang::Css);
@@ -587,13 +587,13 @@ mod tests {
     }
 
     /// The measured frame: white at the bottom, a 20% gradient above it, 50% black on top.
-    fn layered_frame(s: &mut Session) -> figcraft_doc::NodeId {
+    fn layered_frame(s: &mut Session) -> reissbrett_doc::NodeId {
         let f = id_of(&s.execute("frame.create", &json!({"x": 0, "y": 0, "width": 200, "height": 120})).unwrap()["id"]).unwrap();
-        let mut g = figcraft_color::Paint::gradient(figcraft_color::Gradient::default_for(figcraft_color::GradientKind::Linear, Color::BLACK));
+        let mut g = reissbrett_color::Paint::gradient(reissbrett_color::Gradient::default_for(reissbrett_color::GradientKind::Linear, Color::BLACK));
         g.opacity = 0.2;
-        let mut top = figcraft_color::Paint::solid(Color::BLACK);
+        let mut top = reissbrett_color::Paint::solid(Color::BLACK);
         top.opacity = 0.5;
-        s.doc_mut().unwrap().get_mut(f).unwrap().fills = vec![figcraft_color::Paint::solid(Color::WHITE), g, top];
+        s.doc_mut().unwrap().get_mut(f).unwrap().fills = vec![reissbrett_color::Paint::solid(Color::WHITE), g, top];
         f
     }
 
@@ -618,7 +618,7 @@ mod tests {
     fn one_solid_fill_stays_a_plain_colour() {
         let mut s = Session::new();
         let f = id_of(&s.execute("frame.create", &json!({"x": 0, "y": 0, "width": 200, "height": 100})).unwrap()["id"]).unwrap();
-        s.doc_mut().unwrap().get_mut(f).unwrap().fills = vec![figcraft_color::Paint::solid(Color::WHITE)];
+        s.doc_mut().unwrap().get_mut(f).unwrap().fills = vec![reissbrett_color::Paint::solid(Color::WHITE)];
         let css = code_for(s.doc().unwrap(), f, CodeLang::Css);
         assert!(css.contains("background: #FFFFFF;\n"), "{css}");
         assert!(!css.contains("gradient"), "{css}");
@@ -667,7 +667,7 @@ mod tests {
 
         // CSS owns the node's rotation and opacity, so the embedded asset must not bake them in.
         s.doc_mut().unwrap().get_mut(check).unwrap().opacity = 0.5;
-        s.doc_mut().unwrap().get_mut(check).unwrap().transform = figcraft_geom::Affine::rotate(30f64.to_radians());
+        s.doc_mut().unwrap().get_mut(check).unwrap().transform = reissbrett_geom::Affine::rotate(30f64.to_radians());
         let transformed = code_for(s.doc().unwrap(), icon, CodeLang::Html);
         assert!(transformed.contains("opacity: 0.5;"), "{transformed}");
         assert!(transformed.contains("transform: rotate("), "{transformed}");
@@ -727,8 +727,8 @@ mod tests {
         )
         .unwrap();
         s.doc_mut().unwrap().get_mut(vector).unwrap().effects = vec![
-            figcraft_doc::Effect { kind: EffectKind::LayerBlur(figcraft_doc::Blur::uniform(8.0)), visible: true },
-            figcraft_doc::Effect { kind: EffectKind::DropShadow(Shadow { radius: 4.0, offset: (3.0, 4.0), ..Default::default() }), visible: true },
+            reissbrett_doc::Effect { kind: EffectKind::LayerBlur(reissbrett_doc::Blur::uniform(8.0)), visible: true },
+            reissbrett_doc::Effect { kind: EffectKind::DropShadow(Shadow { radius: 4.0, offset: (3.0, 4.0), ..Default::default() }), visible: true },
         ];
         let html = code_for(s.doc().unwrap(), vector, CodeLang::Html);
         assert!(!html.contains("filter: blur(") && !html.contains("box-shadow:"), "the SVG owns these effects: {html}");
@@ -1029,17 +1029,18 @@ mod tests {
     }
 
     /// White, a 20% default linear gradient of black, then 50% black: bottom to top.
-    fn three_fills() -> Vec<figcraft_color::Paint> {
-        let mut gradient = figcraft_color::Paint::gradient(figcraft_color::Gradient::default_for(figcraft_color::GradientKind::Linear, Color::BLACK));
+    fn three_fills() -> Vec<reissbrett_color::Paint> {
+        let mut gradient =
+            reissbrett_color::Paint::gradient(reissbrett_color::Gradient::default_for(reissbrett_color::GradientKind::Linear, Color::BLACK));
         gradient.opacity = 0.2;
-        let mut top = figcraft_color::Paint::solid(Color::BLACK);
+        let mut top = reissbrett_color::Paint::solid(Color::BLACK);
         top.opacity = 0.5;
-        vec![figcraft_color::Paint::solid(Color::WHITE), gradient, top]
+        vec![reissbrett_color::Paint::solid(Color::WHITE), gradient, top]
     }
 
     /// A 200 x `h` layer of `kind` (`frame`, `rectangle` or `ellipse`, a rectangle with corner
     /// radius 8) with exactly `fills`.
-    fn fill_layer(s: &mut Session, kind: &str, h: f64, fills: Vec<figcraft_color::Paint>) -> NodeId {
+    fn fill_layer(s: &mut Session, kind: &str, h: f64, fills: Vec<reissbrett_color::Paint>) -> NodeId {
         let id = match kind {
             "frame" => id_of(&s.execute("frame.create", &json!({"x": 0, "y": 0, "width": 200, "height": h})).unwrap()["id"]).unwrap(),
             _ => id_of(&s.execute(&format!("shape.{kind}"), &json!({"x": 0, "y": 0, "width": 200, "height": h})).unwrap()["id"]).unwrap(),
@@ -1051,8 +1052,8 @@ mod tests {
         id
     }
 
-    fn one_gradient(s: &mut Session, g: figcraft_color::Gradient) -> NodeId {
-        fill_layer(s, "frame", 120.0, vec![figcraft_color::Paint::gradient(g)])
+    fn one_gradient(s: &mut Session, g: reissbrett_color::Gradient) -> NodeId {
+        fill_layer(s, "frame", 120.0, vec![reissbrett_color::Paint::gradient(g)])
     }
 
     const SWIFT_WHITE: &str = "Color(red: 1, green: 1, blue: 1, opacity: 1)";
@@ -1083,9 +1084,9 @@ mod tests {
         ];
         assert_eq!(mods, want.iter().map(String::as_str).collect::<Vec<_>>(), "{code}");
         assert!(!code.contains(".background("), "{code}");
-        let mut half = figcraft_color::Paint::solid(Color::BLACK);
+        let mut half = reissbrett_color::Paint::solid(Color::BLACK);
         half.opacity = 0.5;
-        let e = fill_layer(&mut s, "ellipse", 120.0, vec![figcraft_color::Paint::solid(Color::WHITE), half]);
+        let e = fill_layer(&mut s, "ellipse", 120.0, vec![reissbrett_color::Paint::solid(Color::WHITE), half]);
         let code = code_for(s.doc().unwrap(), e, CodeLang::SwiftUi);
         assert!(code.contains(&format!(".overlay(Ellipse().fill({SWIFT_HALF}))")), "{code}");
     }
@@ -1145,7 +1146,7 @@ mod tests {
 
     #[test]
     fn native_gradients_are_written_as_gradients() {
-        use figcraft_color::{Gradient, GradientKind};
+        use reissbrett_color::{Gradient, GradientKind};
         let mut s = Session::new();
         let radial = one_gradient(&mut s, Gradient::default_for(GradientKind::Radial, Color::BLACK));
         let doc = s.doc().unwrap();
@@ -1189,10 +1190,10 @@ mod tests {
 
     #[test]
     fn one_solid_fill_is_unchanged_in_native_code() {
-        let mut hidden = figcraft_color::Paint::solid(Color::BLACK);
+        let mut hidden = reissbrett_color::Paint::solid(Color::BLACK);
         hidden.visible = false;
         let mut s = Session::new();
-        for fills in [vec![figcraft_color::Paint::solid(Color::WHITE)], vec![figcraft_color::Paint::solid(Color::WHITE), hidden]] {
+        for fills in [vec![reissbrett_color::Paint::solid(Color::WHITE)], vec![reissbrett_color::Paint::solid(Color::WHITE), hidden]] {
             let f = fill_layer(&mut s, "frame", 100.0, fills);
             let doc = s.doc().unwrap();
             let sw = code_for(doc, f, CodeLang::SwiftUi);
@@ -1214,14 +1215,14 @@ mod tests {
 
     /// White, a photo, then 50% black (bottom to top) on a layer of `kind`, and the name the photo's
     /// file goes by in the asset handoff.
-    fn photo_under_overlay(s: &mut Session, kind: &str, mode: figcraft_color::ImageScaleMode) -> (NodeId, String) {
+    fn photo_under_overlay(s: &mut Session, kind: &str, mode: reissbrett_color::ImageScaleMode) -> (NodeId, String) {
         let bytes = b"\x89PNG\r\n\x1a\nphoto".to_vec();
-        let hash = figcraft_format::image_hash(&bytes);
-        let data = figcraft_doc::ImageData::new(std::sync::Arc::new(bytes), 4, 3);
+        let hash = reissbrett_format::image_hash(&bytes);
+        let data = reissbrett_doc::ImageData::new(std::sync::Arc::new(bytes), 4, 3);
         s.doc_mut().unwrap().images.insert(hash.clone(), data);
-        let mut overlay = figcraft_color::Paint::solid(Color::BLACK);
+        let mut overlay = reissbrett_color::Paint::solid(Color::BLACK);
         overlay.opacity = 0.5;
-        let fills = vec![figcraft_color::Paint::solid(Color::WHITE), figcraft_color::Paint::image(hash.clone(), mode), overlay];
+        let fills = vec![reissbrett_color::Paint::solid(Color::WHITE), reissbrett_color::Paint::image(hash.clone(), mode), overlay];
         (fill_layer(s, kind, 120.0, fills), crate::asset_handoff::file_stem(&hash).to_string())
     }
 
@@ -1232,7 +1233,7 @@ mod tests {
 
     #[test]
     fn native_code_keeps_an_image_fill_between_the_fills_around_it() {
-        use figcraft_color::ImageScaleMode;
+        use reissbrett_color::ImageScaleMode;
         let mut s = Session::new();
         for kind in ["frame", "rectangle"] {
             let (id, stem) = photo_under_overlay(&mut s, kind, ImageScaleMode::Fill);
@@ -1258,7 +1259,7 @@ mod tests {
 
     #[test]
     fn native_image_fills_follow_their_scale_mode_and_opacity() {
-        use figcraft_color::ImageScaleMode;
+        use reissbrett_color::ImageScaleMode;
         let mut s = Session::new();
         let (fit, stem) = photo_under_overlay(&mut s, "frame", ImageScaleMode::Fit);
         let (tile, _) = photo_under_overlay(&mut s, "frame", ImageScaleMode::Tile);
@@ -1278,7 +1279,7 @@ mod tests {
     #[test]
     fn native_code_says_a_pattern_fill_is_left_out() {
         let mut s = Session::new();
-        let f = fill_layer(&mut s, "frame", 120.0, vec![figcraft_color::Paint::solid(Color::WHITE), figcraft_color::Paint::pattern(1)]);
+        let f = fill_layer(&mut s, "frame", 120.0, vec![reissbrett_color::Paint::solid(Color::WHITE), reissbrett_color::Paint::pattern(1)]);
         let doc = s.doc().unwrap();
         for lang in [CodeLang::SwiftUi, CodeLang::Compose, CodeLang::Flutter] {
             let code = code_for(doc, f, lang);

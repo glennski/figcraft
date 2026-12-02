@@ -2,7 +2,7 @@
 //! server keeps, those published with the key included, and `collab.manageFile` with the key
 //! removes one; both go as the server's operator, with no owner token.
 
-use figcraft_collab::message::{Admin, OwnedFile};
+use reissbrett_collab::message::{Admin, OwnedFile};
 use serde_json::json;
 
 use crate::online_tests::{SERVER, session};

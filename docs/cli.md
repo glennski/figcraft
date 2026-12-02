@@ -1,15 +1,15 @@
-# figcraft-cli
+# reissbrett-cli
 
-FigCraft without a window: inspect, export, convert and render documents, run command scripts, list
+Reißbrett without a window: inspect, export, convert and render documents, run command scripts, list
 commands, serve MCP, publish plugins and code connect mappings, and measure performance. Build it with
-`cargo build --release -p figcraft-cli` (binary `target/release/figcraft-cli`).
+`cargo build --release -p reissbrett-cli` (binary `target/release/reissbrett-cli`).
 
 Follows [RFC-0018](https://github.com/storytold/craft-contrib/blob/main/rfcs/0018-cli-conventions.md),
-the command-line conventions the Craft apps share. `figcraft-cli --help` is the source of truth for
+the command-line conventions the Craft apps share. `reissbrett-cli --help` is the source of truth for
 the flags; this page explains what they do.
 
-`figcraft-cli --help` (or `-h`, `help`, `help <subcommand>`) prints help on stdout and exits with
-0. So does `--help` or `-h` after a subcommand (`figcraft-cli mcp --help`), even after a mistake on
+`reissbrett-cli --help` (or `-h`, `help`, `help <subcommand>`) prints help on stdout and exits with
+0. So does `--help` or `-h` after a subcommand (`reissbrett-cli mcp --help`), even after a mistake on
 the same line. `--version` (or `-V`, also after a subcommand) prints the version. Bad arguments are usage errors, caught
 before any work starts: an option the subcommand doesn't take, an option given twice (only the
 automation roots repeat), a missing or bad value (`--scale 0`, `--format bmp`, `--attach nope`)
@@ -18,12 +18,12 @@ Failures exit with 1. The CLI never panics on input.
 
 A value that starts with `-` is written with `=`, for example `--filter=--json`, so an option never
 takes the next option as its value. Put options before `--` to pass a filename beginning with a
-dash, for example `figcraft-cli info --json -- --drawing.figcraft`. Every argument after `--` is
+dash, for example `reissbrett-cli info --json -- --drawing.figcraft`. Every argument after `--` is
 literal, including a filename named `--no-system-fonts`.
 
 Exit codes: 0 for success, 1 for a failure, 2 for a usage error, and 128 plus the signal number
 when a signal ends the process. Output goes to stdout and diagnostics to stderr; a closed stdout
-(`figcraft-cli commands | head -1`) ends the run quietly instead of with a panic.
+(`reissbrett-cli commands | head -1`) ends the run quietly instead of with a panic.
 
 Writing over the input is refused: `convert` and `run` with an output that is the input file
 (`--out` the same file as `--in`), and `export -o` or `render -o` naming the file they read, exit
@@ -32,7 +32,7 @@ mean it. `--in-place` with a different output file is a usage error too. `connec
 saves into the design file by design, as described below.
 
 Environment variables are declared on their flags, so `--help` shows them: `--no-system-fonts`
-reads `FIGCRAFT_NO_SYSTEM_FONTS` and `plugin publish --key` reads `FIGCRAFT_SERVER_KEY` (its value
+reads `REISSBRETT_NO_SYSTEM_FONTS` and `plugin publish --key` reads `REISSBRETT_SERVER_KEY` (its value
 is never shown in help or in errors). A blank variable counts as unset. The flag wins over the
 variable. No destructive flag has an environment fallback.
 
@@ -46,7 +46,7 @@ Still as before, and a known gap against the RFC:
 From the workspace root, run:
 
 ```sh
-cargo run -p figcraft-cli --example man-and-completions -- target/cli-docs
+cargo run -p reissbrett-cli --example man-and-completions -- target/cli-docs
 ```
 
 The example reuses the CLI's clap definitions without running a command, scanning fonts or opening
@@ -58,14 +58,14 @@ The directory contains completions for five shells:
 
 | Shell | File |
 |---|---|
-| Bash | `figcraft-cli.bash` |
-| Elvish | `figcraft-cli.elv` |
-| Fish | `figcraft-cli.fish` |
-| PowerShell | `_figcraft-cli.ps1` |
-| Zsh | `_figcraft-cli` |
+| Bash | `reissbrett-cli.bash` |
+| Elvish | `reissbrett-cli.elv` |
+| Fish | `reissbrett-cli.fish` |
+| PowerShell | `_reissbrett-cli.ps1` |
+| Zsh | `_reissbrett-cli` |
 
-It also contains `figcraft-cli.1` and one man page per subcommand, including nested commands such
-as `figcraft-cli-plugin-publish.1`. For example, `man target/cli-docs/figcraft-cli-export.1` shows
+It also contains `reissbrett-cli.1` and one man page per subcommand, including nested commands such
+as `reissbrett-cli-plugin-publish.1`. For example, `man target/cli-docs/reissbrett-cli-export.1` shows
 the export subcommand's options. Generating these files doesn't install them: the Linux packages (tar, deb, rpm) put the man pages
 in `/usr/share/man/man1` and the Bash, Zsh and Fish completions in the shells' system directories
 (the deb also links the Zsh one into Debian's `vendor-completions`), and the FreeBSD package
@@ -74,10 +74,10 @@ puts them under `/usr/local` (`man/man1`, `share/bash-completion`, `share/zsh/si
 
 ## Fonts
 
-Text lays out and renders with the same fonts as the desktop app: the fonts built into FigCraft
+Text lays out and renders with the same fonts as the desktop app: the fonts built into Reißbrett
 plus the installed system fonts. The system fonts are indexed once per run, the first time text is
 laid out (about 60 ms warm on a Windows machine with ~900 font files; a run without text skips it).
-Every subcommand takes `--no-system-fonts` (or set `FIGCRAFT_NO_SYSTEM_FONTS=1`, which the desktop
+Every subcommand takes `--no-system-fonts` (or set `REISSBRETT_NO_SYSTEM_FONTS=1`, which the desktop
 app honours too) to use only the built-in fonts, for renders that come out the same on every
 machine, e.g. in CI.
 
@@ -95,8 +95,8 @@ On macOS, fonts activated through Adobe Fonts are read where Creative Cloud keep
 (`~/Library/Application Support/Adobe/CoreSync/plugins/livetype`), so they're available while
 they're active there. Files without an extension are read when they start like a font file.
 
-The collaboration server is a binary of its own, `figcraft-server` (`cargo build --release -p
-figcraft-server`): it keeps files with share links and serves their live sessions, and its
+The collaboration server is a binary of its own, `reissbrett-server` (`cargo build --release -p
+reissbrett-server`): it keeps files with share links and serves their live sessions, and its
 `key`, `files`, `links`, `reports`, `block-ip` and `check` subcommands manage them (a server can
 be open to the public: [server.md](server.md#running-a-public-server)). See [server.md](server.md).
 
@@ -118,7 +118,7 @@ so are `.sketch` files saved by Sketch 48 or newer;
 `info` lists what wasn't imported as `note:` lines.
 
 ```text
-$ figcraft-cli info app.figcraft
+$ reissbrett-cli info app.figcraft
 app.figcraft — App (412 nodes, 6 styles, 12 variables, 3 images)
 page 1 "Screens": 380 nodes, 4 top-level
   2 FRAME "Home" 393.0×852.0
@@ -134,8 +134,8 @@ and comments. Prints the counts that differ (`interactions: 120 → 98 (-22)`), 
 exits 1 when a count differs, so a CI job can check a round trip:
 
 ```text
-$ figcraft-cli convert design.fig roundtrip.fig
-$ figcraft-cli diff design.fig roundtrip.fig
+$ reissbrett-cli convert design.fig roundtrip.fig
+$ reissbrett-cli diff design.fig roundtrip.fig
 ```
 
 `--json` prints both files' counts and loader notes, `same`, and `changed: {kind: {a, b}}`. Counts
@@ -159,12 +159,12 @@ are identical.
 - `--node` takes a layer id (`12` or `0:12`) or a layer name.
 - `--format fig` (or an `<out>` ending in `.fig`) writes the whole file as `.fig`, experimental:
   written from public format notes, including variables with their modes and bindings and shared
-  styles with their layer links. Checked by opening it again in FigCraft and, on the example
+  styles with their layer links. Checked by opening it again in Reißbrett and, on the example
   documents and small test files, in other software; other apps may not open every file. What was
   left out (comments, Developer Mode data, some bindings and settings…) is printed as `note:` lines;
   `docs/file-format-parity.md` lists what was checked and what is unchecked.
 - `--format xml` (or an `<out>` ending in `.xml`) writes an Android Vector Drawable, e.g.
-  `figcraft-cli export app.figcraft --node Icon -o ic_icon.xml`. What the format can't draw is
+  `reissbrett-cli export app.figcraft --node Icon -o ic_icon.xml`. What the format can't draw is
   printed as `note:` lines; `--vd-compat` picks how it's handled: `bestEffort` (default:
   approximated), `exact` (left out) or `ignore` (no notes: overlapping layer opacity is dropped,
   even-odd fills keep `fillType="evenOdd"`, diamond gradients are left out). See
@@ -197,28 +197,28 @@ are identical.
   outside the bleed; the page boxes are set (MediaBox the sheet, BleedBox, TrimBox the frame).
   `--cmyk` writes CMYK colour, images included, converted from sRGB with the naive formula
   `K = 1 − max(R, G, B)`, `C = (1 − R − K) / (1 − K)` (M and Y alike): DeviceCMYK without an
-  output intent (no CMYK profile ships with FigCraft), so proof against your printer's profile.
+  output intent (no CMYK profile ships with Reißbrett), so proof against your printer's profile.
 
 For `--node`, a layer ID can refer to any page. For a layer name, the CLI looks for a
 case-sensitive exact match on the chosen page, then an exact match elsewhere in the document.
 If neither exists, it uses the first case-insensitive substring match on the chosen page.
 
 ```sh
-figcraft-cli export app.figcraft -o exports/ --scale 2
-figcraft-cli export app.figcraft -o hero.svg --node "Hero"
-figcraft-cli export app.figcraft -o screens.pdf --page "Screens"
-figcraft-cli export app.figcraft -o poster.pdf --node "Poster" --bleed 3mm --crop-marks --cmyk
-figcraft-cli export app.figcraft -o handoff.fig
+reissbrett-cli export app.figcraft -o exports/ --scale 2
+reissbrett-cli export app.figcraft -o hero.svg --node "Hero"
+reissbrett-cli export app.figcraft -o screens.pdf --page "Screens"
+reissbrett-cli export app.figcraft -o poster.pdf --node "Poster" --bleed 3mm --crop-marks --cmyk
+reissbrett-cli export app.figcraft -o handoff.fig
 ```
 
 ### `convert <in> <out> [--in-place] [--strict]`
 
-By extension. Inputs: `.figcraft`, `.json` (FigCraft or REST API file JSON), `.fig` (best effort), `.sketch` (Sketch 48 or newer, best effort),
+By extension. Inputs: `.figcraft`, `.json` (Reißbrett or REST API file JSON), `.fig` (best effort), `.sketch` (Sketch 48 or newer, best effort),
 `.penpot` (Penpot 2.x archive, best effort), `.svg` (an editable frame: groups,
 shapes, text, gradients, masks and effects; `info` lists what it left out as `note:` lines), `.png/.jpg/.webp/.gif/.tif/.bmp`
 (an image layer), camera raw files (`.rw2`, `.cr2`, `.cr3`, `.nef`, `.arw`, `.raf`, `.orf`, `.dng` and the other
 containers craft-raw reads: an image layer of the picture developed with the camera's as-shot white balance and a
-neutral tone curve; the document keeps that picture, not the raw file). Outputs: `.figcraft`, `.json` (FigCraft JSON, pretty-printed), `.svg`,
+neutral tone curve; the document keeps that picture, not the raw file). Outputs: `.figcraft`, `.json` (Reißbrett JSON, pretty-printed), `.svg`,
 `.png/.jpg/.webp` (the current page rendered at 1x with its background), `.pdf` (the current page's
 frames, one page each), `.fig` (the whole file, experimental, as `export --format fig`), `.penpot`
 (the whole file as a Penpot 2.x archive, as `export --format penpot`).
@@ -242,7 +242,7 @@ Runs commands in a headless session (a new document, or `--in`), printing one JS
 
 The script groups document edits into **one undo step**, like running the same commands through
 `command.batch` (the MCP tool `batch`, the control channel, and plugins). A step key
-other than `command`, `params` and `as`, or a parameter the command's doc (`figcraft-cli commands`)
+other than `command`, `params` and `as`, or a parameter the command's doc (`reissbrett-cli commands`)
 doesn't list, fails the script with an error naming it (`ids` and `id` are always taken). A step named
 with `"as"` can be used by later steps: `{"$ref": "name"}` in a step's params is the `id` in that
 step's result (`{"$step": n}` does the same by zero-based position), and `"field"` takes another key
@@ -264,7 +264,7 @@ result that would leave out or change content, as for `export`: the result lines
 file is not written, and the command exits 1.
 
 To keep going past a failed command, make a step a `command.batch` with `"onError": "continue"`
-([MCP server](mcp.md) has the rules). If a later top-level step fails, FigCraft rolls back that
+([MCP server](mcp.md) has the rules). If a later top-level step fails, Reißbrett rolls back that
 batch's document edits along with the script's other document edits.
 
 If a top-level step fails during execution, the CLI prints one JSON line with `"ok": false`, the
@@ -296,8 +296,8 @@ them and `file.newFromTemplate` opens one as the document the following steps (a
 
 ```sh
 echo '[{"command": "file.newFromTemplate", "params": {"template": "dashboard"}}]' > start.json
-figcraft-cli run start.json --out dashboard.figcraft
-figcraft-cli export dashboard.figcraft -o dashboard.png
+reissbrett-cli run start.json --out dashboard.figcraft
+reissbrett-cli export dashboard.figcraft -o dashboard.png
 ```
 
 ### Confining a run: `--automation-read-root DIR` / `--automation-write-root DIR`
@@ -311,10 +311,10 @@ reads and writes as the user who started it.
 
 ```sh
 # Renders in/doc.figcraft to out/ok.png and can touch nothing else.
-figcraft-cli render in/doc.figcraft -o out/ok.png \
+reissbrett-cli render in/doc.figcraft -o out/ok.png \
   --automation-read-root in --automation-write-root out
 
-figcraft-cli render in/doc.figcraft -o ./escaped.png \
+reissbrett-cli render in/doc.figcraft -o ./escaped.png \
   --automation-read-root in --automation-write-root out
 # error: automation path rejected: . is outside the folders that may be written: …/out
 ```
@@ -329,11 +329,11 @@ machines.
 
 ### `mcp [--attach PORT] [--automation-read-root DIR]… [--automation-write-root DIR]… [--automation-allow-server URL]…`
 
-Serve MCP on stdio. While the ArtCraft Launcher's AI agents switch names FigCraft, each call goes to
-the open FigCraft window (started when closed) and otherwise to a session without a window, which
+Serve MCP on stdio. While the ArtCraft Launcher's AI agents switch names Reißbrett, each call goes to
+the open Reißbrett window (started when closed) and otherwise to a session without a window, which
 uses the automation roots or else the agent folders (only the first write root is used there).
 Without the switch, or with `--headless`, it runs headless. `--attach` drives a running app started
-with `figcraft --control PORT`, reading that port's token file. See [mcp.md](mcp.md). The automation roots (each repeatable; existing
+with `reissbrett --control PORT`, reading that port's token file. See [mcp.md](mcp.md). The automation roots (each repeatable; existing
 folders) confine the files the agent's calls read (inside a read or write root) and write (inside a
 write root); everything else is refused ([mcp.md › Confining file access](mcp.md#confining-file-access)).
 Without the launcher's switch, or with `--headless`, headless MCP requires both
@@ -352,16 +352,16 @@ The one-shot `run` has no network link.
 ### `plugin publish <folder> --server ws://host:port/[?key=KEY] [--key KEY]`
 
 Publishes a plugin folder (`figcraft-plugin.json`, the module its `main` names, an optional `assets/`
-folder) to a `figcraft-server`'s plugin directory as a new version, and prints its name, version,
+folder) to a `reissbrett-server`'s plugin directory as a new version, and prints its name, version,
 size and SHA-256. The server's key comes from the address, from `--key` or, better, from the
-`FIGCRAFT_SERVER_KEY` environment variable (it then stays out of the shell history and process
+`REISSBRETT_SERVER_KEY` environment variable (it then stays out of the shell history and process
 lists); it is never printed. The bundle is checked before it is sent and again by the server. See
 [plugins.md](plugins.md#plugin-directories).
 
 ### `connect publish <file.figcraft> [--mappings FILE] [--dry-run]`
 
 Publishes a code repository's component mappings to a design file: each link in the mappings file
-(default `figcraft.connect.json` in the current folder, the file Developer Mode's **Export code
+(default `reissbrett.connect.json` in the current folder, the file Developer Mode's **Export code
 connections** and `codeConnect.export` write) connects every component or component set of that
 name to its code component for a language, replacing its link for that language, and the file is
 saved in place, written whole or not at all, with its version history. Links that don't fit (no
@@ -370,7 +370,7 @@ is linked, nothing is saved and the exit code is 1. `--dry-run` reports what wou
 without saving. Run it from the repository, for example in CI after the mappings change:
 
 ```sh
-figcraft-cli connect publish ../design/ui.figcraft --mappings figcraft.connect.json
+reissbrett-cli connect publish ../design/ui.figcraft --mappings reissbrett.connect.json
 ```
 
 It takes the automation roots like the other file subcommands. See

@@ -4,9 +4,9 @@
 use std::sync::Arc;
 
 use egui::{Id, Ui};
-use figcraft_color::Color;
-use figcraft_doc::{Document, NodeId};
-use figcraft_engine::selection_colors::{PaintTarget, SelectionColor, collect};
+use reissbrett_color::Color;
+use reissbrett_doc::{Document, NodeId};
+use reissbrett_engine::selection_colors::{PaintTarget, SelectionColor, collect};
 use serde_json::json;
 
 use crate::a11y::Tip;
@@ -134,7 +134,7 @@ pub fn section(app: &mut FigApp, ui: &mut Ui, doc: &Arc<Document>, ids: &[NodeId
                                 {
                                     if let Some(color) = Color::from_hex_or_name(&hex) {
                                         let mut paint = group.paint.clone();
-                                        paint.kind = figcraft_color::PaintKind::Solid { color: color.with_alpha(1.0) };
+                                        paint.kind = reissbrett_color::PaintKind::Solid { color: color.with_alpha(1.0) };
                                         if color.a < 1.0 {
                                             paint.opacity = color.a;
                                         }
@@ -194,7 +194,7 @@ mod tests {
     use super::*;
     use crate::NoServices;
     use egui::{Event, Pos2, RawInput, Rect, Shape, vec2};
-    use figcraft_engine::Session;
+    use reissbrett_engine::Session;
 
     struct Panel {
         ctx: egui::Context,

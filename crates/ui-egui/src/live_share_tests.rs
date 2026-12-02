@@ -9,12 +9,12 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use egui::{Event, Key, Shape};
-use figcraft_engine::figcraft_collab::code::{self, Local};
-use figcraft_engine::figcraft_collab::message::ClientMsg;
-use figcraft_engine::live::{
+use reissbrett_engine::live::{
     Access, DEFAULT_SERVER, Event as LiveEvent, HostOptions, LiveLink, NetReply, NetRequest, Peer, Presence, PublishOptions, Published, Role,
     SessionInfo, Shared as SharedLinks, SharedLink, Status, WayIn,
 };
+use reissbrett_engine::reissbrett_collab::code::{self, Local};
+use reissbrett_engine::reissbrett_collab::message::ClientMsg;
 use serde_json::json;
 
 use crate::live_tests::{Harness, has_text, text_center, texts};
@@ -111,9 +111,9 @@ impl LiveLink for Link {
         _: &str,
         file: &str,
         _: &str,
-        req: Option<figcraft_engine::figcraft_collab::message::Admin>,
-    ) -> Result<(figcraft_engine::live::HostInfo, Option<figcraft_engine::figcraft_collab::message::AdminReply>), String> {
-        use figcraft_engine::figcraft_collab::message::{Admin, AdminReply};
+        req: Option<reissbrett_engine::reissbrett_collab::message::Admin>,
+    ) -> Result<(reissbrett_engine::live::HostInfo, Option<reissbrett_engine::reissbrett_collab::message::AdminReply>), String> {
+        use reissbrett_engine::reissbrett_collab::message::{Admin, AdminReply};
         if matches!(req, Some(Admin::Remove { .. })) {
             self.0.lock().unwrap().removed.push(file.to_string());
         }
@@ -205,8 +205,8 @@ fn shared_on_the_server(h: &mut Harness, script: &Shared, shared: SharedLinks) -
 
 /// The session's document arrives (the host's welcome): it opens in a tab of its own.
 fn document_arrives(h: &mut Harness, script: &Shared) {
-    use figcraft_engine::figcraft_collab::message::ServerMsg;
-    use figcraft_engine::figcraft_collab::{Client, Limits, Outgoing, Server};
+    use reissbrett_engine::reissbrett_collab::message::ServerMsg;
+    use reissbrett_engine::reissbrett_collab::{Client, Limits, Outgoing, Server};
     let mut server = Server::new(h.app.session.doc().unwrap().clone(), "", Limits::default());
     let ClientMsg::Hello(me) = Client::hello("f", "", "Ada", "") else { panic!("no hello") };
     let (_, outs) = server.join(me).unwrap();
@@ -404,7 +404,7 @@ fn sharing_on_the_local_network_shows_its_longer_code() {
     assert!(has_text(&shapes, "Can view") && !has_text(&shapes, "Can comment"), "a view-only code too, no comment code");
     {
         let s = script.lock().unwrap();
-        assert!(s.hosted[0].short && s.hosted[0].view && s.hosted[0].bind == figcraft_engine::live::Bind::Lan && s.hosted[0].port.is_none());
+        assert!(s.hosted[0].short && s.hosted[0].view && s.hosted[0].bind == reissbrett_engine::live::Bind::Lan && s.hosted[0].port.is_none());
         assert!(s.published.is_empty(), "nothing goes to a server");
     }
     let shapes = click(&mut h, &shapes, "Copy code");
@@ -426,7 +426,7 @@ fn sharing_on_the_local_network_shows_its_longer_code() {
     h.app.ui.live.port = "6".into();
     click(&mut h, &shapes, "Start sharing");
     let s = script.lock().unwrap();
-    assert!(s.hosted[1].bind == figcraft_engine::live::Bind::Local && s.hosted[1].port == Some(6));
+    assert!(s.hosted[1].bind == reissbrett_engine::live::Bind::Local && s.hosted[1].port == Some(6));
 }
 
 /// Can view picked before a local network share starts: the view-only code is the one shown, so

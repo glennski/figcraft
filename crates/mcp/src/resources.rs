@@ -18,7 +18,7 @@ pub enum ReadError {
 pub fn list() -> Value {
     json!({"resources": [
         {"uri": DOC_URI, "name": "document", "title": "Active document", "description": "The active document as JSON (current page's layer tree, pages, styles, selection, history), like inspect_document.", "mimeType": "application/json"},
-        {"uri": COMMANDS_URI, "name": "commands", "title": "Command catalog", "description": "Every FigCraft command with label, menu, shortcut and parameter docs.", "mimeType": "application/json"},
+        {"uri": COMMANDS_URI, "name": "commands", "title": "Command catalog", "description": "Every Reißbrett command with label, menu, shortcut and parameter docs.", "mimeType": "application/json"},
         {"uri": COMMENTS_URI, "name": "comments", "title": "Open comments", "description": "Every open comment thread on every page, as JSON (the same objects as comment.list).", "mimeType": "application/json"},
     ]})
 }
@@ -40,8 +40,8 @@ pub fn read(b: &mut dyn Backend, uri: &str) -> Result<Value, ReadError> {
     if uri == COMMENTS_URI {
         return b.call("engine.execute", json!({"command": "comment.list", "params": {"page": "all", "filter": "open"}})).map_err(ReadError::Backend);
     }
-    if let Some(id) = uri.strip_prefix(figcraft_doc::NodeId::LINK_PREFIX) {
-        let Some(id) = figcraft_engine::params::id_of(&Value::String(id.to_string())) else { return Err(ReadError::NotFound(uri.into())) };
+    if let Some(id) = uri.strip_prefix(reissbrett_doc::NodeId::LINK_PREFIX) {
+        let Some(id) = reissbrett_engine::params::id_of(&Value::String(id.to_string())) else { return Err(ReadError::NotFound(uri.into())) };
         return match b.call("node.get", json!({"id": id.0, "depth": 2})) {
             Ok(Value::Null) => Err(ReadError::NotFound(uri.into())),
             Ok(v) => Ok(v),

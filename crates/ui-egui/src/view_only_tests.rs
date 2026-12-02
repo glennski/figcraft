@@ -3,8 +3,8 @@
 //! when there is nothing to present the window says why.
 
 use egui::{Event, Key, Modifiers, Pos2, pos2};
-use figcraft_doc::NodeId;
-use figcraft_engine::Session;
+use reissbrett_doc::NodeId;
+use reissbrett_engine::Session;
 use serde_json::{Value, json};
 
 use crate::present_tests::{Ui, id};
@@ -19,7 +19,7 @@ fn two_frames() -> (Vec<u8>, NodeId, NodeId) {
     };
     let (a, b) = (frame("A", 0.0), frame("B", 300.0));
     s.execute("select.set", &json!({"ids": []})).unwrap();
-    (figcraft_engine::cmd::file::file_bytes(s.ds().unwrap()).unwrap(), a, b)
+    (reissbrett_engine::cmd::file::file_bytes(s.ds().unwrap()).unwrap(), a, b)
 }
 
 /// A window that only presents the file whose contents arrive as `contents`, from frame `start`.
@@ -89,7 +89,7 @@ fn without_a_file_or_a_frame_the_window_says_why() {
     assert!(note(&u).contains("Proto.figcraft"), "{}", note(&u));
     assert_eq!(u.app.ui.last_error.as_deref(), Some("Couldn't download Proto.figcraft: 404 Not Found"), "the reason shows too");
 
-    let empty = figcraft_engine::cmd::file::file_bytes(Session::new().ds().unwrap()).unwrap();
+    let empty = reissbrett_engine::cmd::file::file_bytes(Session::new().ds().unwrap()).unwrap();
     let u = viewer(Ok(empty), None);
     assert!(u.app.ui.present.is_none());
     assert!(!note(&u).is_empty(), "a file with no frame has nothing to present");

@@ -24,8 +24,8 @@ PLIST = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(PLIST)
 COMMIT = "b" * 40
 VERSION = "0.18.1-nightly.20261124.4567.1.g" + COMMIT[:12]
-ASSET = f"figcraft-{VERSION}-macos-aarch64-nightly.zip"
-APP = "FigCraft Nightly.app"
+ASSET = f"reissbrett-{VERSION}-macos-aarch64-nightly.zip"
+APP = "Reissbrett Nightly.app"
 APP_NOTICES = ("README.md", "LICENSE-MIT", "LICENSE-APACHE", "NOTICE", "ATTRIBUTION.md")
 OPTIONAL_NOTICES = ("LICENSE", "COPYRIGHT")
 TEAM = "ABCDE12345"
@@ -102,7 +102,7 @@ elif name == "codesign":
         (target / "Contents/_CodeSignature").mkdir(exist_ok=True)
         (target / "Contents/_CodeSignature/CodeResources").write_bytes(b"sealed")
     if "-d" in args:
-        sys.stderr.write("Executable=%s\nIdentifier=ai.storyteller.figcraft.nightly\n"
+        sys.stderr.write("Executable=%s\nIdentifier=de.glennski.reissbrett.nightly\n"
                          "CodeDirectory v=20500 size=1 flags=0x10000(runtime) hashes=1+7 location=embedded\n"
                          "Authority=Developer ID Application: Generated Fixture (%s)\n"
                          "Timestamp=24 Nov 2026 at 17:00:00\nTeamIdentifier=%s\n" % (target, team, team))
@@ -165,10 +165,10 @@ class Fixture:
         app = stage / APP
         (app / "Contents/MacOS").mkdir(parents=True)
         (app / "Contents/Resources").mkdir()
-        exe = app / "Contents/MacOS/FigCraft"
-        exe.write_text(gui or f"#!/bin/sh\ntouch {self.ran}\necho 'FigCraft {version} (nightly-v1)'\n")
+        exe = app / "Contents/MacOS/Reissbrett"
+        exe.write_text(gui or f"#!/bin/sh\ntouch {self.ran}\necho 'Reissbrett {version} (nightly-v1)'\n")
         exe.chmod(0o755)
-        (app / "Contents/Resources/figcraft-nightly.icns").write_bytes(b"generated icon")
+        (app / "Contents/Resources/reissbrett-nightly.icns").write_bytes(b"generated icon")
         rendered = PLIST.render((HERE / "Info.plist.in").read_bytes(), version, COMMIT)
         (app / "Contents/Info.plist").write_bytes(rendered)
         for relative, data in (extra or {}).items():
@@ -193,7 +193,7 @@ class Fixture:
         for relative in (*notices, "packaging/env.sh", "packaging/nightly-common.sh", "packaging/nightly_paths.py",
                          "packaging/macos/nightly.sh", "packaging/macos/nightly-lib.sh",
                          "packaging/macos/Info.plist.in", "packaging/macos/nightly_plist.py",
-                         "assets/app-icon/figcraft-nightly.icns"):
+                         "assets/app-icon/reissbrett-nightly.icns"):
             target = checkout / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source / relative, target)
@@ -217,14 +217,14 @@ class Fixture:
         # The existing cargo stub fails for every invocation. Only this producer fixture emits a GUI.
         (self.bin / "cargo").write_text(
             '#!/bin/sh\nset -eu\n'
-            'gui="$CARGO_TARGET_DIR/aarch64-apple-darwin/release/figcraft"\n'
+            'gui="$CARGO_TARGET_DIR/aarch64-apple-darwin/release/reissbrett"\n'
             'mkdir -p "$(dirname "$gui")"\n'
-            "printf \"#!/bin/sh\\necho 'FigCraft %s (nightly-v1)'\\n\" \"$FIGCRAFT_VERSION\" >\"$gui\"\n",
+            "printf \"#!/bin/sh\\necho 'Reissbrett %s (nightly-v1)'\\n\" \"$REISSBRETT_VERSION\" >\"$gui\"\n",
         )
         result = self.run(checkout / "packaging/macos/nightly.sh", "--arch", "aarch64", **dict.fromkeys(SECRETS),
                           DIST=str(self.dist), CARGO_TARGET_DIR=str(self.root / "target"), CRAFT_FONTS_DIR=str(fonts),
-                          FIGCRAFT_BUILD_CHANNEL="nightly-v1", FIGCRAFT_VERSION=version,
-                          FIGCRAFT_BUILD_SHA=commit, FIGCRAFT_BUILD_DATE="2026-11-24")
+                          REISSBRETT_BUILD_CHANNEL="nightly-v1", REISSBRETT_VERSION=version,
+                          REISSBRETT_BUILD_SHA=commit, REISSBRETT_BUILD_DATE="2026-11-24")
         assert result.returncode == 0, result.stdout
         return self.dist / ASSET.replace(VERSION, version)
 
@@ -256,7 +256,7 @@ def lib(function, *args):
     return result.returncode, result.stdout.strip()
 
 
-DETAILS = (f"Identifier=ai.storyteller.figcraft.nightly\nCodeDirectory v=20500 size=1 flags=0x10000(runtime) hashes=1\n"
+DETAILS = (f"Identifier=de.glennski.reissbrett.nightly\nCodeDirectory v=20500 size=1 flags=0x10000(runtime) hashes=1\n"
            f"Authority=Developer ID Application: Generated Fixture ({TEAM})\nAuthority=Developer ID Certification Authority\n"
            f"Timestamp=24 Nov 2026\nTeamIdentifier={TEAM}\n")
 
@@ -264,8 +264,8 @@ DETAILS = (f"Identifier=ai.storyteller.figcraft.nightly\nCodeDirectory v=20500 s
 class Checks(unittest.TestCase):
     def test_the_version_comes_only_from_a_prepared_nightly_asset_name(self):
         self.assertEqual(lib("mac_nightly_version_from_asset", ASSET), (0, VERSION))
-        for name in (f"figcraft-0.18.1-macos-aarch64.zip", f"figcraft-{VERSION}-macos-universal-nightly.zip",
-                     f"figcraft-{VERSION}-linux-x86_64-nightly.tar.gz", ASSET.replace(".g", ".x"), "../" + ASSET):
+        for name in (f"reissbrett-0.18.1-macos-aarch64.zip", f"reissbrett-{VERSION}-macos-universal-nightly.zip",
+                     f"reissbrett-{VERSION}-linux-x86_64-nightly.tar.gz", ASSET.replace(".g", ".x"), "../" + ASSET):
             with self.subTest(name=name):
                 self.assertNotEqual(lib("mac_nightly_version_from_asset", name)[0], 0)
 
@@ -273,9 +273,9 @@ class Checks(unittest.TestCase):
         self.assertEqual(lib("mac_nightly_check_signature", DETAILS, TEAM)[0], 0)
         for broken in (DETAILS.replace("flags=0x10000(runtime)", "flags=0x0(none)"),
                        DETAILS.replace("Timestamp=24 Nov 2026\n", "Signed Time=24 Nov 2026\n"),
-                       "Identifier=figcraft-1234\nSignature=adhoc\nTeamIdentifier=not set\n",
-                       DETAILS.replace("ai.storyteller.figcraft.nightly", "ai.storyteller.figcraft"),
-                       DETAILS.replace("ai.storyteller.figcraft.nightly", "aiXstorytellerXfigcraftXnightly")):
+                       "Identifier=reissbrett-1234\nSignature=adhoc\nTeamIdentifier=not set\n",
+                       DETAILS.replace("de.glennski.reissbrett.nightly", "de.glennski.reissbrett"),
+                       DETAILS.replace("de.glennski.reissbrett.nightly", "aiXstorytellerXreissbrettXnightly")):
             with self.subTest(broken=broken):
                 self.assertNotEqual(lib("mac_nightly_check_signature", broken, TEAM)[0], 0)
         self.assertNotEqual(lib("mac_nightly_check_signature", DETAILS, "ZZZZZ99999")[0], 0, "another team")
@@ -283,16 +283,16 @@ class Checks(unittest.TestCase):
     def test_this_run_owns_only_a_keychain_named_for_the_app_inside_it(self):
         with tempfile.TemporaryDirectory() as work:
             # import-cert.sh puts the keychain in its own mktemp directory below the run directory.
-            nested = Path(work) / "figcraft-signing.AbCdEf"
+            nested = Path(work) / "reissbrett-signing.AbCdEf"
             nested.mkdir()
-            ours = nested / "figcraft-signing.keychain-db"
+            ours = nested / "reissbrett-signing.keychain-db"
             ours.write_bytes(b"keychain")
             self.assertEqual(lib("mac_nightly_keychain_is_ours", str(ours), work)[0], 0)
-            direct = Path(work) / "figcraft-signing.keychain-db"
+            direct = Path(work) / "reissbrett-signing.keychain-db"
             direct.write_bytes(b"keychain")
             self.assertEqual(lib("mac_nightly_keychain_is_ours", str(direct), work)[0], 0)
-            for label, path in (("another app's name", nested / "figcraft-ui-signing.keychain-db"),
-                                ("outside the run", str(Path(work).parent / "figcraft-signing.keychain-db")),
+            for label, path in (("another app's name", nested / "reissbrett-ui-signing.keychain-db"),
+                                ("outside the run", str(Path(work).parent / "reissbrett-signing.keychain-db")),
                                 ("a directory", str(nested)),
                                 ("missing", str(nested / "missing.keychain-db")),
                                 ("empty", "")):
@@ -300,7 +300,7 @@ class Checks(unittest.TestCase):
                     Path(path).write_bytes(b"keychain")
                 with self.subTest(label=label):
                     self.assertNotEqual(lib("mac_nightly_keychain_is_ours", path, work)[0], 0)
-            link = nested / "figcraft-signing.keychain-db"
+            link = nested / "reissbrett-signing.keychain-db"
             link.unlink()
             link.symlink_to(direct)
             self.assertNotEqual(lib("mac_nightly_keychain_is_ours", str(link), work)[0], 0, "never through a link")
@@ -346,13 +346,13 @@ class Sign(unittest.TestCase):
         self.assertFalse(self.f.ran.exists(), "the payload must never run in the signing step")
         self.assertEqual(self.f.input.read_bytes(), self.unsigned)
         signs = [call for call in calls if call[0] == "codesign" and "--sign" in call]
-        self.assertEqual([Path(call[-1]).name for call in signs], ["FigCraft", APP], "inside-out: executable, then bundle")
+        self.assertEqual([Path(call[-1]).name for call in signs], ["Reissbrett", APP], "inside-out: executable, then bundle")
         for call in signs:
             for flag in ("--force", "--timestamp", "runtime", str(HERE / "entitlements.plist"), IDENTITY):
                 self.assertIn(flag, call)
         # The keychain is the one import-cert.sh made in its own directory of this run.
         keychains = [call[call.index("--keychain") + 1] for call in signs]
-        self.assertTrue(all(Path(path).name == "figcraft-signing.keychain-db" for path in keychains), keychains)
+        self.assertTrue(all(Path(path).name == "reissbrett-signing.keychain-db" for path in keychains), keychains)
         self.assertTrue(all(Path(path).is_relative_to(self.f.temp) for path in keychains), keychains)
         order = [" ".join(call[:3]) for call in calls]
         submit = order.index("xcrun notarytool submit")
@@ -369,7 +369,7 @@ class Sign(unittest.TestCase):
             self.assertIn(f"{APP}/Contents/CodeResources", names, "stapled ticket inside the bundle")
             self.assertIn(f"{APP}/Contents/_CodeSignature/CodeResources", names)
             self.assertTrue(all(name.startswith(APP) for name in names))
-            mode = z.getinfo(f"{APP}/Contents/MacOS/FigCraft").external_attr >> 16
+            mode = z.getinfo(f"{APP}/Contents/MacOS/Reissbrett").external_attr >> 16
             self.assertTrue(mode & stat.S_IXUSR)
 
     def test_every_signing_and_notarization_secret_is_required(self):
@@ -397,7 +397,7 @@ class Sign(unittest.TestCase):
 
     def test_refuses_a_payload_that_is_not_the_exact_gui_only_nightly(self):
         cases = {
-            "cli": dict(extra={"Contents/MacOS/figcraft-cli": b"generated cli"}),
+            "cli": dict(extra={"Contents/MacOS/reissbrett-cli": b"generated cli"}),
             "version": dict(version=VERSION.replace("4567", "4568")),
         }
         for label, change in cases.items():
@@ -436,14 +436,14 @@ class Verify(unittest.TestCase):
         return self.f.run("nightly-verify.sh", "--input", self.f.input, *args, **{name: None for name in SECRETS}, **env)
 
     def test_asks_the_gui_its_version_with_an_empty_environment(self):
-        self.f.bundle(gui=f"#!/bin/sh\n[ -z \"$INHERITED\" ] || exit 9\necho 'FigCraft {VERSION} (nightly-v1)'\n")
+        self.f.bundle(gui=f"#!/bin/sh\n[ -z \"$INHERITED\" ] || exit 9\necho 'Reissbrett {VERSION} (nightly-v1)'\n")
         result = self.verify("--expect", "unsigned", INHERITED="generated")
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.f.bundle(gui="#!/bin/sh\necho 'FigCraft 0.18.1 (stable)'\n")
+        self.f.bundle(gui="#!/bin/sh\necho 'Reissbrett 0.18.1 (stable)'\n")
         self.assertNotEqual(self.verify("--expect", "unsigned").returncode, 0)
 
     def test_the_launcher_profile_form_must_answer_promptly_and_cleanly(self):
-        answer = f"echo 'FigCraft {VERSION} (nightly-v1)'"
+        answer = f"echo 'Reissbrett {VERSION} (nightly-v1)'"
         # The shared producer smoke's exact form, with a fresh profile directory.
         exact = ('#!/bin/sh\nif [ "$1" = --launch-profile ]; then\n'
                  '  [ "$#" = 5 ] && [ "$2" = nightly-v1 ] && [ "$3" = --profile-root ] && [ -d "$4" ] && [ "$5" = --version ] || exit 7\n'
@@ -490,7 +490,7 @@ class Build(unittest.TestCase):
         archive = f.package(fonts)
         source = HERE.parents[1]
         resources = f"{APP}/Contents/Resources"
-        icon = "figcraft-nightly.icns"
+        icon = "reissbrett-nightly.icns"
         notice_files = {name: (source / name).read_bytes() for name in APP_NOTICES}
         notice_files.update({name: (source / name).read_bytes() for name in OPTIONAL_NOTICES if (source / name).is_file()})
         notice_files.update({f"OFL-{family}.txt": data for family, data in fonts.items()})
@@ -498,7 +498,7 @@ class Build(unittest.TestCase):
         expected_files = {f"{resources}/docs/{name}": data for name, data in notice_files.items()}
         expected_files[f"{resources}/{icon}"] = (source / "assets/app-icon" / icon).read_bytes()
         contents = f"{APP}/Contents"
-        gui = f"{contents}/MacOS/FigCraft"
+        gui = f"{contents}/MacOS/Reissbrett"
         with zipfile.ZipFile(archive) as zipped:
             entries = zipped.infolist()
             names = {entry.filename for entry in entries}
@@ -523,7 +523,7 @@ class Build(unittest.TestCase):
         for name in ("APPLE_CERTIFICATE", "APPLE_PASSWORD", "MACOS_SIGN_IDENTITY", "WINDOWS_CERTIFICATE", "AZURE_CLIENT_SECRET", "LINUX_SIGNING_KEY"):
             with self.subTest(name=name):
                 result = f.run("nightly.sh", "--arch", "aarch64", **{**{key: None for key in SECRETS}, name: "generated"},
-                               FIGCRAFT_BUILD_CHANNEL="nightly-v1", FIGCRAFT_VERSION=VERSION)
+                               REISSBRETT_BUILD_CHANNEL="nightly-v1", REISSBRETT_VERSION=VERSION)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(name, result.stdout)
                 self.assertNotIn("cargo", [call[0] for call in f.calls()])

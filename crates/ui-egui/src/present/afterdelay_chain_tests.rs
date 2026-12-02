@@ -1,8 +1,8 @@
 //! A chain of variant After delay steps (Change to) plays to the end, each step's delay counted
 //! from when its variant appeared (#2352). Driven through egui headless on the harness's clock.
 
-use figcraft_doc::{NodeId, NodeKind};
-use figcraft_engine::Session;
+use reissbrett_doc::{NodeId, NodeKind};
+use reissbrett_engine::Session;
 use serde_json::{Value, json};
 
 use crate::present_tests::{Ui as Harness, id};
@@ -187,7 +187,7 @@ fn a_hover_variant_that_reverts_does_not_rerun_a_fired_delay() {
     let p = crate::tabs::shown_or_paused(&u.app).expect("presenting");
     assert!(fired.iter().all(|k| p.delays_fired.contains(k)), "the delay that ran before the hover is still marked as run: {:?}", p.delays_fired);
     let runs = p.design.as_ref().and_then(|d| d.variables.resolve(&count, &Default::default()));
-    assert_eq!(runs, Some(figcraft_doc::VariableValue::Number(1.0)), "A's delay ran once, not again after the hover");
+    assert_eq!(runs, Some(reissbrett_doc::VariableValue::Number(1.0)), "A's delay ran once, not again after the hover");
 }
 
 /// A delay that fires on the hover variant names that variant's interaction: after the revert it
@@ -244,14 +244,14 @@ fn a_delay_fired_on_a_hover_variant_does_not_block_the_restored_variants_delay()
         u.frame(vec![egui::Event::PointerMoved(on)]);
     }
     assert_eq!(shown(&u, inst, &variants), Some(1), "while hovering: the hover variant");
-    assert_eq!(value(&u, &hover_runs), Some(figcraft_doc::VariableValue::Number(1.0)), "the hover variant's delay ran");
+    assert_eq!(value(&u, &hover_runs), Some(reissbrett_doc::VariableValue::Number(1.0)), "the hover variant's delay ran");
     u.frame(vec![egui::Event::PointerMoved(away)]);
     u.frame(Vec::new());
     assert_eq!(shown(&u, inst, &variants), Some(0), "the hover left: A again");
     while u.time < start + 1.3 {
         u.frame(vec![egui::Event::PointerMoved(away)]);
     }
-    assert_eq!(value(&u, &a_runs), Some(figcraft_doc::VariableValue::Number(1.0)), "A's own delay at index 0 ran on its deadline");
+    assert_eq!(value(&u, &a_runs), Some(reissbrett_doc::VariableValue::Number(1.0)), "A's own delay at index 0 ran on its deadline");
 }
 
 /// A layer that only the hover variant has, with its own After delay that ran during the hover,
@@ -296,7 +296,7 @@ fn a_hover_variants_own_layer_leaves_no_fired_key_after_the_revert() {
     assert_eq!(shown(&u, inst, &variants), Some(1), "while hovering: the hover variant");
     let p = crate::tabs::shown_or_paused(&u.app).expect("presenting");
     let ran = p.design.as_ref().and_then(|d| d.variables.resolve(&runs, &Default::default()));
-    assert_eq!(ran, Some(figcraft_doc::VariableValue::Number(1.0)), "the hover variant's own layer ran its delay");
+    assert_eq!(ran, Some(reissbrett_doc::VariableValue::Number(1.0)), "the hover variant's own layer ran its delay");
     u.frame(vec![egui::Event::PointerMoved(away)]);
     u.frame(Vec::new());
     assert_eq!(shown(&u, inst, &variants), Some(0), "the hover left: A again");

@@ -1,11 +1,11 @@
 use super::*;
-use figcraft_doc::NodeKind;
+use reissbrett_doc::NodeKind;
 
 use crate::present_tests::{Ui, id};
 
 #[test]
 fn device_picker_reflows_without_resizing_the_saved_frame_and_can_revert() {
-    let mut session = figcraft_engine::Session::new();
+    let mut session = reissbrett_engine::Session::new();
     let frame = id(&session.execute("node.create", &json!({"type": "frame", "width": 894, "height": 844})).unwrap());
     let right =
         id(&session.execute("node.create", &json!({"type": "rectangle", "parent": frame, "x": 804, "y": 20, "width": 80, "height": 40})).unwrap());
@@ -46,7 +46,7 @@ fn device_picker_reflows_without_resizing_the_saved_frame_and_can_revert() {
 
 #[test]
 fn device_presets_show_their_screen_at_the_real_resolution_in_their_body() {
-    let mut session = figcraft_engine::Session::new();
+    let mut session = reissbrett_engine::Session::new();
     let frame = id(&session.execute("node.create", &json!({"type": "frame", "width": 894, "height": 844})).unwrap());
     let mut ui = Ui::new(session);
     ui.run("proto.present", json!({"start": frame}));
@@ -74,7 +74,7 @@ fn device_presets_show_their_screen_at_the_real_resolution_in_their_body() {
 #[test]
 fn a_phone_scrolls_only_what_the_frames_overflow_allows() {
     let on_phone = |overflow: &str| {
-        let mut session = figcraft_engine::Session::new();
+        let mut session = reissbrett_engine::Session::new();
         let frame = id(&session.execute("node.create", &json!({"type": "frame", "width": 894, "height": 844})).unwrap());
         session.execute("node.create", &json!({"type": "rectangle", "parent": frame, "x": 650, "y": 1050, "width": 80, "height": 80})).unwrap();
         session.execute("node.set", &json!({"id": frame, "props": {"overflow": overflow}})).unwrap();
@@ -431,7 +431,7 @@ fn smart_animate_frame_cost() {
     let n = 10;
     for k in 0..n {
         let tmp = smart_interpolate(&d, a, &d, b, f64::from(k) / f64::from(n));
-        assert!(figcraft_render::render_node(&tmp, b, 2.0).is_some());
+        assert!(reissbrett_render::render_node(&tmp, b, 2.0).is_some());
     }
     let per = t0.elapsed().as_secs_f64() * 1000.0 / f64::from(n);
     eprintln!("smart animate: {per:.2} ms per frame (80 layers, 400x800 px)");
@@ -439,7 +439,7 @@ fn smart_animate_frame_cost() {
 
 #[test]
 fn tall_frame_detail_plan_renders_the_view_at_device_scale() {
-    use figcraft_geom::Rect as PageRect;
+    use reissbrett_geom::Rect as PageRect;
     let bounds = PageRect::new(0.0, 0.0, 1440.0, 9701.0);
     let visible = PageRect::new(0.0, 0.0, 1440.0, 860.0);
     let side = 16382.0;
@@ -455,7 +455,7 @@ fn tall_frame_detail_plan_renders_the_view_at_device_scale() {
 
 #[test]
 fn presenting_a_tall_frame_on_a_hidpi_display_draws_the_view_at_device_scale() {
-    let mut session = figcraft_engine::Session::new();
+    let mut session = reissbrett_engine::Session::new();
     let frame = id(&session.execute("node.create", &json!({"type": "frame", "width": 1440, "height": 9701})).unwrap());
     session.execute("node.create", &json!({"type": "rectangle", "parent": frame, "x": 100, "y": 100, "width": 300, "height": 200})).unwrap();
     let mut ui = Ui::new(session);
@@ -477,7 +477,7 @@ fn presenting_a_tall_frame_on_a_hidpi_display_draws_the_view_at_device_scale() {
 
 /// A tall frame on a 2x display, presented, and the page area its detail texture shows.
 fn tall_hidpi(side: usize) -> Ui {
-    let mut session = figcraft_engine::Session::new();
+    let mut session = reissbrett_engine::Session::new();
     let frame = id(&session.execute("node.create", &json!({"type": "frame", "width": 1440, "height": 9701})).unwrap());
     session.execute("node.create", &json!({"type": "rectangle", "parent": frame, "x": 100, "y": 100, "width": 300, "height": 200})).unwrap();
     let mut ui = Ui::new(session);
@@ -488,7 +488,7 @@ fn tall_hidpi(side: usize) -> Ui {
     ui
 }
 
-fn detail_bounds(ui: &Ui) -> Option<figcraft_geom::Rect> {
+fn detail_bounds(ui: &Ui) -> Option<reissbrett_geom::Rect> {
     ui.app.ui.present.as_ref().and_then(|p| p.detail.as_ref().map(|(_, d)| d.bounds))
 }
 
@@ -519,9 +519,9 @@ fn a_view_a_rounding_error_past_the_frame_keeps_its_detail() {
     let now = ui.time;
     let p = ui.app.ui.present.as_mut().unwrap();
     let id = p.current;
-    let whole = figcraft_geom::Rect::new(0.0, 0.0, 1440.0, 9701.0);
+    let whole = reissbrett_geom::Rect::new(0.0, 0.0, 1440.0, 9701.0);
     // The screen-to-page round trip can put the view a hair outside the frame.
-    let view = figcraft_geom::Rect::new(-1e-9, 0.0, 1440.0 + 1e-9, 860.0);
+    let view = reissbrett_geom::Rect::new(-1e-9, 0.0, 1440.0 + 1e-9, 860.0);
     let first = p.detail_texture(&ctx, &doc, id, 2.0, whole, view, false, now).expect("a detail").tex.id();
     let again = p.detail_texture(&ctx, &doc, id, 2.0, whole, view, false, now).expect("a detail").tex.id();
     assert_eq!(again, first, "the same view reuses its detail instead of rendering a new one");
@@ -546,7 +546,7 @@ fn a_change_of_scale_renders_the_detail_once_the_view_is_still() {
 /// once the view settles a detail for it is rendered.
 #[test]
 fn a_moving_view_past_its_detail_shows_the_capped_frame_alone_until_it_settles() {
-    use figcraft_geom::Rect as R;
+    use reissbrett_geom::Rect as R;
     let mut ui = tall_hidpi(16_384);
     let ctx = ui.ctx.clone();
     let doc = ui.app.session.doc().unwrap().clone();
@@ -578,7 +578,7 @@ fn a_still_view_keeps_its_detail_at_fractional_scales() {
     // from the screen with rounding, a hair past the frame's edge.
     let mut with_detail = 0;
     for w in [1001.3, 1111.1, 1234.5, 1337.7, 1440.9, 1555.5, 1666.6, 1777.7, 1888.8, 1999.9, 2345.6] {
-        let mut session = figcraft_engine::Session::new();
+        let mut session = reissbrett_engine::Session::new();
         let frame = id(&session.execute("node.create", &json!({"type": "frame", "width": w, "height": 9701})).unwrap());
         session.execute("node.create", &json!({"type": "rectangle", "parent": frame, "x": 100, "y": 100, "width": 300, "height": 200})).unwrap();
         let mut ui = Ui::new(session);
@@ -597,7 +597,7 @@ fn a_still_view_keeps_its_detail_at_fractional_scales() {
 
 #[test]
 fn detail_plan_edge_cases() {
-    use figcraft_geom::Rect as R;
+    use reissbrett_geom::Rect as R;
     let bounds = R::new(0.0, 0.0, 1440.0, 9701.0);
     let side = 16382.0;
     // Nothing in view, an empty or invalid view, a bad scale: no detail.
@@ -625,7 +625,7 @@ fn detail_plan_edge_cases() {
 fn the_detail_replaces_the_whole_frame_texture_instead_of_drawing_over_it() {
     // A frame with no fill holding a 50% rectangle: both textures start from a transparent pixmap,
     // so drawn over each other the rectangle would count twice (75%, not 50%).
-    let mut session = figcraft_engine::Session::new();
+    let mut session = reissbrett_engine::Session::new();
     let frame = id(&session.execute("node.create", &json!({"type": "frame", "width": 1440, "height": 9701, "props": {"fills": []}})).unwrap());
     let r =
         id(&session.execute("node.create", &json!({"type": "rectangle", "parent": frame, "x": 0, "y": 0, "width": 1440, "height": 9701})).unwrap());
@@ -638,9 +638,9 @@ fn the_detail_replaces_the_whole_frame_texture_instead_of_drawing_over_it() {
 
     // The pixel's alpha is the rectangle's 0.5 in the whole-frame render and in the detail render.
     let doc = ui.app.session.doc().unwrap();
-    let alpha = |pix: &figcraft_render::Pixmap| pix.data()[3];
-    let whole = figcraft_render::render_node_at(doc, frame, 0.5, 0.0).unwrap();
-    let detail = figcraft_render::render_area_at(doc, &[frame], figcraft_geom::Rect::new(0.0, 0.0, 100.0, 100.0), 2.0, 0.0).unwrap();
+    let alpha = |pix: &reissbrett_render::Pixmap| pix.data()[3];
+    let whole = reissbrett_render::render_node_at(doc, frame, 0.5, 0.0).unwrap();
+    let detail = reissbrett_render::render_area_at(doc, &[frame], reissbrett_geom::Rect::new(0.0, 0.0, 100.0, 100.0), 2.0, 0.0).unwrap();
     assert!((i32::from(alpha(&whole)) - 128).abs() <= 1 && (i32::from(alpha(&detail)) - 128).abs() <= 1);
 
     // On screen, no whole-frame texture is drawn under the detail: one texture covers its centre.
@@ -699,7 +699,7 @@ fn pane_bar_buttons_paint_16pt() {
 fn without_a_device_fixed_and_sticky_layers_keep_to_the_window_to_the_end_of_the_page() {
     // Fixed (#2430): without a device, a frame taller than the window scrolled its content, then
     // panned whole through the window, taking a fixed header and a sticky bar off its top.
-    let mut session = figcraft_engine::Session::new();
+    let mut session = reissbrett_engine::Session::new();
     let frame =
         id(&session.execute("node.create", &json!({"type": "frame", "width": 1440, "height": 1200, "props": {"overflow": "vertical"}})).unwrap());
     let mut layer = |y: f64, height: f64, position: &str| {

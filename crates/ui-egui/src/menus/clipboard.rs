@@ -22,7 +22,7 @@ pub fn paste(app: &mut FigApp, event_text: Option<&str>, at: Option<(f64, f64)>)
         return;
     }
     // Only HTML that holds readable design data takes this path; other HTML pastes as before.
-    if let Some(html) = app.services.clipboard_get_html().filter(|h| figcraft_engine::cmd::edit::design_clipboard_buffer(h).is_some()) {
+    if let Some(html) = app.services.clipboard_get_html().filter(|h| reissbrett_engine::cmd::edit::design_clipboard_buffer(h).is_some()) {
         if dev_mode_refuses(app, "edit.paste") {
             return;
         }
@@ -67,7 +67,7 @@ pub fn paste(app: &mut FigApp, event_text: Option<&str>, at: Option<(f64, f64)>)
         // Finder also offers a filename and a TIFF icon. A copied image file supplies its own
         // pixels; a read error must not turn it into a successful paste of the icon.
         let image = if let Some(path) = file {
-            let read = figcraft_engine::file_access::read_capped(&path, figcraft_doc::ImageData::MAX_BYTES)
+            let read = reissbrett_engine::file_access::read_capped(&path, reissbrett_doc::ImageData::MAX_BYTES)
                 .map_err(|e| e.to_string())
                 .and_then(|bytes| with_pixel_size(bytes).ok_or_else(|| crate::unreadable(&path.to_string_lossy())));
             match read {
@@ -85,13 +85,13 @@ pub fn paste(app: &mut FigApp, event_text: Option<&str>, at: Option<(f64, f64)>)
                 return;
             }
             use base64::Engine as _;
-            let density = figcraft_format::pixel_density(&bytes);
-            let (w, h) = figcraft_format::placed_size(w, h, density, figcraft_engine::cmd::create::PLACED_IMAGE_MAX_SIDE);
+            let density = reissbrett_format::pixel_density(&bytes);
+            let (w, h) = reissbrett_format::placed_size(w, h, density, reissbrett_engine::cmd::create::PLACED_IMAGE_MAX_SIDE);
             let b64 = base64::engine::general_purpose::STANDARD.encode(bytes);
             // One selected layer that can have fills takes the image as its top fill.
             if let [target] = app.session.selection()[..]
                 && at.is_none()
-                && app.session.doc().ok().and_then(|d| d.node(target)).is_some_and(|n| figcraft_engine::cmd::create::accepts_image_fill(&n.kind))
+                && app.session.doc().ok().and_then(|d| d.node(target)).is_some_and(|n| reissbrett_engine::cmd::create::accepts_image_fill(&n.kind))
             {
                 app.run("image.place", json!({"data": b64, "target": target}));
                 return;
@@ -118,7 +118,7 @@ pub fn paste(app: &mut FigApp, event_text: Option<&str>, at: Option<(f64, f64)>)
     }
 }
 
-/// The marker FigCraft puts on the system clipboard for copied layers with no text/SVG mirror.
+/// The marker Reißbrett puts on the system clipboard for copied layers with no text/SVG mirror.
 fn is_clipboard_marker(text: &str) -> bool {
     text.starts_with("figcraft://clipboard/")
 }
@@ -127,27 +127,27 @@ fn is_clipboard_marker(text: &str) -> bool {
 /// thread, a prototype's link presents it, SVG imports, spreadsheet cells on a board make a table,
 /// a web address on a board makes a link card, anything else becomes a text layer.
 fn paste_text(app: &mut FigApp, text: &str, (cx, cy): (f64, f64), center: bool) {
-    let board = app.session.doc().is_ok_and(figcraft_engine::board::is_board);
+    let board = app.session.doc().is_ok_and(reissbrett_engine::board::is_board);
     if text.trim().starts_with("figcraft://comment/") {
         app.run("comment.open", json!({"link": text.trim()}));
-    } else if text.trim().starts_with(figcraft_engine::cmd::proto::PRESENT_LINK) {
+    } else if text.trim().starts_with(reissbrett_engine::cmd::proto::PRESENT_LINK) {
         app.run("proto.present", json!({"link": text.trim()}));
     } else if dev_mode_refuses(app, "edit.paste") {
         // Dev Mode: the note says why nothing was pasted.
-    } else if let Some((cells, more)) = board.then(|| figcraft_engine::board_table::spreadsheet_cells(text)).flatten() {
+    } else if let Some((cells, more)) = board.then(|| reissbrett_engine::board_table::spreadsheet_cells(text)).flatten() {
         // Centred in the view, or (Paste here) its top-left at the point.
         let mut params = json!({"cells": cells});
         if !center {
             (params["x"], params["y"]) = (json!(cx), json!(cy));
         }
         if app.run("board.table", params).is_some() && more {
-            let (rows, columns) = (figcraft_engine::board_table::MAX_ROWS, figcraft_engine::board_table::MAX_COLUMNS);
+            let (rows, columns) = (reissbrett_engine::board_table::MAX_ROWS, reissbrett_engine::board_table::MAX_COLUMNS);
             app.toast(trf(
                 "A table takes at most {rows} rows and {columns} columns: the rest wasn't pasted",
                 &[("rows", &rows.to_string()), ("columns", &columns.to_string())],
             ));
         }
-    } else if let Some(url) = board.then(|| figcraft_engine::board::web_address(text)).flatten() {
+    } else if let Some(url) = board.then(|| reissbrett_engine::board::web_address(text)).flatten() {
         // A card at once (centred in the view, or its top-left at the point), its preview when the
         // page answers: offline it stays a card naming the address and site.
         let mut params = json!({"url": url});
@@ -160,7 +160,7 @@ fn paste_text(app: &mut FigApp, text: &str, (cx, cy): (f64, f64), center: bool) 
                 app.failed("board.linkPreview", &e);
             }
         }
-    } else if figcraft_engine::looks_like_svg(text) {
+    } else if reissbrett_engine::looks_like_svg(text) {
         use base64::Engine as _;
         let b64 = base64::engine::general_purpose::STANDARD.encode(text.as_bytes());
         app.run_user("file.import", json!({"data": b64, "name": "Pasted SVG.svg", "x": cx, "y": cy, "center": center}));
@@ -201,13 +201,13 @@ fn encoded_clipboard_image(app: &mut FigApp) -> Option<Vec<u8>> {
 
 /// The text of a selection made only of text layers, one layer per line (None for any other
 /// selection, or when there is no text).
-pub(super) fn text_layers_text(doc: &figcraft_doc::Document, ids: &[figcraft_doc::NodeId]) -> Option<String> {
+pub(super) fn text_layers_text(doc: &reissbrett_doc::Document, ids: &[reissbrett_doc::NodeId]) -> Option<String> {
     let texts: Option<Vec<&str>> = ids.iter().map(|i| doc.node(*i).and_then(|n| n.kind.text()).map(|t| t.characters.as_str())).collect();
     texts.map(|t| t.join("\n")).filter(|t| !t.is_empty())
 }
 
 /// The layers as SVG text for other apps (None when the export fails).
-pub(super) fn figcraft_svg_export(doc: &figcraft_doc::Document, ids: &[figcraft_doc::NodeId]) -> Option<String> {
-    let bytes = figcraft_engine::cmd::file::export_bytes(doc, ids, figcraft_doc::ExportFormat::Svg, 1.0).ok()?;
+pub(super) fn reissbrett_svg_export(doc: &reissbrett_doc::Document, ids: &[reissbrett_doc::NodeId]) -> Option<String> {
+    let bytes = reissbrett_engine::cmd::file::export_bytes(doc, ids, reissbrett_doc::ExportFormat::Svg, 1.0).ok()?;
     String::from_utf8(bytes).ok()
 }

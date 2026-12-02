@@ -13,8 +13,8 @@ use serde_json::{Value, json};
 use crate::Session;
 use crate::params::id_of;
 use crate::tools::{Cursor, Handle, PointerEvent, PointerKind, handle_at, handle_cursor, resized_box, selection_box};
-use figcraft_doc::{NodeId, TextAutoResize};
-use figcraft_geom::{Point, Rect, is_flipped, rotation_degrees};
+use reissbrett_doc::{NodeId, TextAutoResize};
+use reissbrett_geom::{Point, Rect, is_flipped, rotation_degrees};
 
 fn ex(s: &mut Session, cmd: &str, p: Value) -> Value {
     s.execute(cmd, &p).unwrap_or_else(|e| panic!("{cmd}: {e}"))
@@ -116,7 +116,7 @@ fn command_resize_crops_image_pixels_and_round_trips() {
     let mut s = session();
     let layer = image_layer(&mut s);
     let original = s.doc().unwrap().clone();
-    let before = figcraft_render::render_node(&original, layer, 1.0).unwrap();
+    let before = reissbrett_render::render_node(&original, layer, 1.0).unwrap();
     let steps = undo_steps(&s);
     // Public crop documentation: Command (macOS) / Ctrl (elsewhere) quickly crops an image.
     // Moving the right edge must keep the left half's pixels, not recenter or scale them.
@@ -126,7 +126,7 @@ fn command_resize_crops_image_pixels_and_round_trips() {
     }
     s.pointer(&ev(PointerKind::Up, Point::new(100.0, 50.0), CMD)).unwrap();
     assert_eq!(size(&s, layer), (100.0, 100.0));
-    let after = figcraft_render::render_node(s.doc().unwrap(), layer, 1.0).unwrap();
+    let after = reissbrett_render::render_node(s.doc().unwrap(), layer, 1.0).unwrap();
     for y in 0..100usize {
         assert_eq!(&after.data()[y * 400..(y + 1) * 400], &before.data()[y * 800..y * 800 + 400], "row {y}: the image stays put");
     }
@@ -137,20 +137,20 @@ fn command_resize_crops_image_pixels_and_round_trips() {
     assert_eq!(s.doc().unwrap(), &original);
     ex(&mut s, "edit.redo", json!({}));
     assert_eq!(s.doc().unwrap(), &cropped);
-    let path = std::env::temp_dir().join(format!("figcraft-command-crop-{}.figcraft", std::process::id()));
+    let path = std::env::temp_dir().join(format!("reissbrett-command-crop-{}.figcraft", std::process::id()));
     ex(&mut s, "file.saveAs", json!({"path": path}));
     let mut reopened = session();
     ex(&mut reopened, "file.open", json!({"path": path}));
     assert_eq!(reopened.doc().unwrap().node(layer), cropped.node(layer));
     assert_eq!(reopened.doc().unwrap().images, cropped.images);
-    assert_eq!(figcraft_render::render_node(reopened.doc().unwrap(), layer, 1.0).unwrap().data(), after.data());
+    assert_eq!(reissbrett_render::render_node(reopened.doc().unwrap(), layer, 1.0).unwrap().data(), after.data());
     std::fs::remove_file(path).unwrap();
 }
 
 #[test]
 fn command_crop_keeps_image_placement_in_the_layers_axes() {
-    use figcraft_doc::color::{ImageScaleMode, PaintKind};
-    use figcraft_geom::Affine;
+    use reissbrett_doc::color::{ImageScaleMode, PaintKind};
+    use reissbrett_geom::Affine;
     // Each row exercises a distinct placement: Fill, Fit, and an existing affine Crop.
     // Geometry follows the existing resize rules; image pixels stay fixed in page space.
     let rows = [
@@ -219,7 +219,7 @@ fn ordinary_resize_and_scale_keep_image_fill_settings() {
 
 #[test]
 fn crop_mode_image_resizing_without_cmd_morphs_and_with_cmd_crops() {
-    use figcraft_doc::color::{ImageScaleMode, PaintKind};
+    use reissbrett_doc::color::{ImageScaleMode, PaintKind};
     let mut s = session();
     let layer = image_layer(&mut s);
     // Set the image fill mode to Crop without an explicit crop: fill.set initializes placement crop.
@@ -234,7 +234,7 @@ fn crop_mode_image_resizing_without_cmd_morphs_and_with_cmd_crops() {
     let PaintKind::Image(img) = &initial_node.fills[0].kind else { panic!("image fill") };
     let Some(initial_crop) = img.crop else { panic!("crop initialized") };
 
-    let before = figcraft_render::render_node(s.doc().unwrap(), layer, 1.0).unwrap();
+    let before = reissbrett_render::render_node(s.doc().unwrap(), layer, 1.0).unwrap();
     assert_eq!((before.width(), before.height()), (200, 100));
 
     // 1. Resize without Cmd (normal resize from bottom edge: 100 -> 50).
@@ -248,7 +248,7 @@ fn crop_mode_image_resizing_without_cmd_morphs_and_with_cmd_crops() {
     let PaintKind::Image(img) = &n.fills[0].kind else { panic!("image fill") };
     assert_eq!(img.crop, Some(initial_crop), "normal resize leaves crop transform unchanged");
 
-    let morphed = figcraft_render::render_node(s.doc().unwrap(), layer, 1.0).unwrap();
+    let morphed = reissbrett_render::render_node(s.doc().unwrap(), layer, 1.0).unwrap();
     assert_eq!((morphed.width(), morphed.height()), (200, 50));
 
     // 2. Resize with Cmd from right edge: 200 -> 100.
@@ -262,7 +262,7 @@ fn crop_mode_image_resizing_without_cmd_morphs_and_with_cmd_crops() {
     let PaintKind::Image(img) = &n.fills[0].kind else { panic!("image fill") };
     assert_ne!(img.crop, Some(initial_crop), "Cmd resize updates crop transform");
 
-    let cropped = figcraft_render::render_node(s.doc().unwrap(), layer, 1.0).unwrap();
+    let cropped = reissbrett_render::render_node(s.doc().unwrap(), layer, 1.0).unwrap();
     assert_eq!((cropped.width(), cropped.height()), (100, 50));
     // The remaining 100x50 pixels match the top-left 100x50 of morphed (pixels stayed still in layer space).
     for y in 0..50usize {
@@ -272,7 +272,7 @@ fn crop_mode_image_resizing_without_cmd_morphs_and_with_cmd_crops() {
 
 #[test]
 fn multi_layer_crop_mode_selection_computes_placement_per_node() {
-    use figcraft_doc::color::{ImageScaleMode, PaintKind};
+    use reissbrett_doc::color::{ImageScaleMode, PaintKind};
     let mut s = session();
     let layer1 = image_layer(&mut s); // 200 x 100
     let layer2 = id(&ex(&mut s, "shape.rectangle", json!({"x": 300, "y": 0, "width": 100, "height": 100})));
@@ -337,7 +337,7 @@ fn multi_layer_crop_mode_selection_computes_placement_per_node() {
 
 #[test]
 fn command_crop_preserves_each_image_fill_and_leaves_tiles() {
-    use figcraft_doc::color::{Color, ImageScaleMode, Paint, PaintKind};
+    use reissbrett_doc::color::{Color, ImageScaleMode, Paint, PaintKind};
     let mut s = session();
     let layer = image_layer(&mut s);
     let image = s.doc().unwrap().node(layer).unwrap().fills[0].clone();
@@ -381,7 +381,7 @@ fn command_resize_leaves_a_texts_fills() {
 }
 
 fn image_units_per_layer_unit(s: &Session, layer: NodeId) -> (f64, f64, f64, f64) {
-    use figcraft_doc::color::PaintKind;
+    use reissbrett_doc::color::PaintKind;
     let doc = s.doc().unwrap();
     let n = doc.node(layer).unwrap();
     let PaintKind::Image(img) = &n.fills[0].kind else { panic!("image fill") };
@@ -392,7 +392,7 @@ fn image_units_per_layer_unit(s: &Session, layer: NodeId) -> (f64, f64, f64, f64
 
 #[test]
 fn command_resize_crops_in_auto_layout_against_the_box_layout_leaves() {
-    use figcraft_doc::color::{ImageScaleMode, PaintKind};
+    use reissbrett_doc::color::{ImageScaleMode, PaintKind};
     for case in ["child", "child with a minimum width", "auto layout frame"] {
         let mut s = session();
         let image = image_layer(&mut s);
@@ -435,7 +435,7 @@ fn command_resize_crops_in_auto_layout_against_the_box_layout_leaves() {
 /// slides back along the image instead of running past its right edge.
 #[test]
 fn command_crop_slides_back_onto_the_image_when_layout_widens_the_layer() {
-    use figcraft_doc::color::{ImagePaint, PaintKind};
+    use reissbrett_doc::color::{ImagePaint, PaintKind};
     let mut s = session();
     let image = image_layer(&mut s);
     let frame = id(&ex(&mut s, "frame.create", json!({"x": 0, "y": 0, "width": 240, "height": 140})));
@@ -506,7 +506,7 @@ fn image_crop_detaches_a_bound_size_and_crops() {
             ex(&mut s, "variable.create", json!({"collection": "Tokens", "name": "bound", "type": "number", "value": value}));
             ex(&mut s, "variable.bind", json!({"ids": [layer], "field": field, "variable": "bound"}));
             let before = s.doc().unwrap().clone();
-            let pixels = figcraft_render::render_node(&before, layer, 1.0).unwrap();
+            let pixels = reissbrett_render::render_node(&before, layer, 1.0).unwrap();
             drag(&mut s, from, to, mods);
             let doc = s.doc().unwrap();
             let n = doc.node(layer).unwrap();
@@ -514,7 +514,7 @@ fn image_crop_detaches_a_bound_size_and_crops() {
             assert_eq!(doc.variables, before.variables, "{field}: do not edit the variable");
             assert_eq!((n.width, n.height), (w as f64, h as f64), "{field}");
             if mods.cmd {
-                let after = figcraft_render::render_node(doc, layer, 1.0).unwrap();
+                let after = reissbrett_render::render_node(doc, layer, 1.0).unwrap();
                 for y in 0..h {
                     assert_eq!(&after.data()[y * w * 4..(y + 1) * w * 4], &pixels.data()[y * 800..y * 800 + w * 4], "{field}: the image stays put");
                 }
@@ -570,7 +570,7 @@ fn resizing_and_flipping_one_layer() {
     ex(&mut s, "select.set", json!({"ids": [t]}));
     let (c, from) = (Point::new(50.0, 250.0), Point::new(110.0, 190.0));
     let a = (from - c).atan2() + 37f64.to_radians();
-    let to = c + figcraft_geom::Vec2::from_angle(a) * 80.0;
+    let to = c + reissbrett_geom::Vec2::from_angle(a) * 80.0;
     drag(&mut s, from, to, NONE);
     assert!(near(rotation(&s, t).abs(), 37.0), "a free turn: {}", rotation(&s, t));
     ex(&mut s, "edit.undo", json!({}));
@@ -591,7 +591,7 @@ fn rotate_drag_from(start: f64, turn: f64, m: Mods) -> f64 {
     let (c, corner) = (world * Point::new(50.0, 50.0), world * Point::ZERO);
     let from = corner + (corner - c) * 0.15;
     let a = (from - c).atan2() - turn.to_radians();
-    let to = c + figcraft_geom::Vec2::from_angle(a) * 80.0;
+    let to = c + reissbrett_geom::Vec2::from_angle(a) * 80.0;
     drag(&mut s, from, to, m);
     rotation(&s, r)
 }
@@ -627,7 +627,7 @@ fn rotate_drag_in_frame(frame_rot: f64, start: f64, turn: f64, m: Mods) -> f64 {
     let (c, corner) = (world * Point::new(60.0, 40.0), world * Point::ZERO);
     let from = corner + (corner - c) * 0.15;
     let a = (from - c).atan2() - turn.to_radians();
-    let to = c + figcraft_geom::Vec2::from_angle(a) * 80.0;
+    let to = c + reissbrett_geom::Vec2::from_angle(a) * 80.0;
     drag(&mut s, from, to, m);
     page(&s)
 }

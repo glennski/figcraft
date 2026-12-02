@@ -23,7 +23,7 @@ impl Drop for Folder {
 }
 
 fn folder(name: &str) -> Folder {
-    let dir = std::env::temp_dir().join(format!("figcraft-reopen-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("reissbrett-reopen-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     Folder(dir)
@@ -75,7 +75,7 @@ fn a_file_gone_since_is_skipped_and_one_that_wont_open_says_why() {
     let broken = saved(&mut s, &dir, "Broken");
     s.remember_open_files();
     std::fs::remove_file(&gone).unwrap();
-    std::fs::write(&broken, b"not a figcraft file").unwrap();
+    std::fs::write(&broken, b"not a reissbrett file").unwrap();
 
     let mut t = next_start(&s);
     let failed = t.reopen_files();

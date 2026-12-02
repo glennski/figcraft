@@ -1,7 +1,7 @@
 //! #2564: a plain click selects an image layer only where its pixels show; transparent pixels let the click through to what's underneath.
 
 use base64::Engine as _;
-use figcraft_doc::NodeId;
+use reissbrett_doc::NodeId;
 use serde_json::{Value, json};
 
 use crate::Session;
@@ -19,14 +19,14 @@ fn id(v: &Value) -> NodeId {
 /// A `side` × `side` PNG (base64): an opaque white disc of `radius` in the middle, transparent
 /// elsewhere.
 fn disc(side: u32, radius: f64) -> String {
-    let mut p = figcraft_render::Pixmap::new(side, side).unwrap();
+    let mut p = reissbrett_render::Pixmap::new(side, side).unwrap();
     let c = f64::from(side) / 2.0;
     for (i, px) in p.data_mut().chunks_exact_mut(4).enumerate() {
         let (x, y) = ((i as u32 % side) as f64 + 0.5, (i as u32 / side) as f64 + 0.5);
         let a = if (x - c).hypot(y - c) <= radius { 255 } else { 0 };
         px.copy_from_slice(&[a, a, a, a]);
     }
-    base64::engine::general_purpose::STANDARD.encode(figcraft_render::encode_png(&p).unwrap())
+    base64::engine::general_purpose::STANDARD.encode(reissbrett_render::encode_png(&p).unwrap())
 }
 
 /// A plain click at page point (x, y): what it selects.
@@ -53,7 +53,7 @@ fn a_rotated_images_transparent_corners_let_the_click_through() {
     let image = id(&ex(&mut s, "image.place", json!({"data": disc(200, 90.0), "x": 0, "y": 0, "width": 200, "height": 200})));
     ex(&mut s, "node.set", json!({"ids": [image], "props": {"rotation": 45}}));
     ex(&mut s, "select.none", json!({}));
-    let corner = s.doc().unwrap().world_transform(image) * figcraft_geom::Point::new(10.0, 10.0);
+    let corner = s.doc().unwrap().world_transform(image) * reissbrett_geom::Point::new(10.0, 10.0);
     assert_eq!(click(&mut s, corner.x, corner.y), vec![rect], "the turned clear corner lets the click through");
     assert_eq!(click(&mut s, 100.0, 100.0), vec![image], "the disc's middle is still the image");
 }

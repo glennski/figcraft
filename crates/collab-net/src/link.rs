@@ -5,13 +5,15 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use figcraft_collab::code;
-use figcraft_collab::message::{Access, Admin, AdminReply, ClientMsg, LibraryReply, LibraryReq, PluginReply, PluginReq};
-use figcraft_engine::live::{
-    Bind, Event, HostInfo, HostOptions, LiveLink, NO_SESSION, NetReply, NetRequest, PageInfo, Presence, PublishOptions, Published, Resume, Role,
-    SessionId, SessionInfo, Shared, WayIn, WebPage,
+use reissbrett_collab::code;
+use reissbrett_collab::message::{Access, Admin, AdminReply, ClientMsg, LibraryReply, LibraryReq, PluginReply, PluginReq};
+use reissbrett_engine::account::{AccountInfo, AccountReq};
+use reissbrett_engine::live::{
+    Bind, Event, FilesReply, FilesReq, HostInfo, HostOptions, LiveLink, NO_SESSION, NetReply, NetRequest, PageInfo, Presence, PublishOptions,
+    Published, Resume, Role, SessionId, SessionInfo, Shared, WayIn, WebPage,
 };
 
+use crate::account::Accounts;
 use crate::guest::{Guest, GuestConfig, Publish, upload_file};
 use crate::host::{Host, HostConfig};
 use crate::inbox::{Inbox, Waker};
@@ -53,13 +55,29 @@ pub struct NetLink {
     libraries: Inbox,
     /// Background library requests are out.
     fetching: Arc<AtomicBool>,
+    /// The server account the app is signed in to.
+    accounts: Accounts,
 }
 
 impl NetLink {
     /// `wake` is called (from network threads) whenever something arrives for the UI.
     pub fn new(wake: Waker) -> Self {
         let libraries = Inbox::new(wake.clone());
-        Self { limits: NetLimits::default(), sessions: Sessions::new(wake), guest: |c| c, libraries, fetching: Arc::default() }
+        Self {
+            limits: NetLimits::default(),
+            sessions: Sessions::new(wake),
+            guest: |c| c,
+            libraries,
+            fetching: Arc::default(),
+            accounts: Accounts::new(None, None),
+        }
+    }
+
+    /// With the server account `accounts` (kept in the settings folder, opening the browser the way
+    /// the app does) instead of one that keeps nothing and can't open a browser.
+    pub fn with_accounts(mut self, accounts: Accounts) -> Self {
+        self.accounts = accounts;
+        self
     }
 
     /// With other transport limits.
@@ -98,7 +116,7 @@ impl NetLink {
 }
 
 /// A new secret for a hosted session: one a join code can carry (`short`: 44 bits, see
-/// `figcraft_collab::code`), else a full one.
+/// `reissbrett_collab::code`), else a full one.
 fn session_secret(short: bool) -> Result<String, String> {
     match short {
         true => Ok(code::Local::new(Ipv4Addr::UNSPECIFIED, 0, token::random()?).token()),
@@ -173,7 +191,7 @@ impl LiveLink for NetLink {
             Bind::Addr(ip) => ip,
         };
         // A session shared with a join code: its secret is short enough to be typed with the
-        // address (see `figcraft_collab::code`); the code and the invite link name the same session.
+        // address (see `reissbrett_collab::code`); the code and the invite link name the same session.
         let file = if o.short { code::LOCAL_FILE.to_string() } else { token::file_id()? };
         let token = session_secret(o.short)?;
         // A way in for looking only: a second secret of the same kind, never the edit one.
@@ -191,7 +209,7 @@ impl LiveLink for NetLink {
             doc,
             name: o.name,
             limits: self.limits,
-            core: figcraft_collab::Limits::default(),
+            core: reissbrett_collab::Limits::default(),
             // Reachable from other machines: the token mustn't cross the network in the clear, so
             // the session serves TLS to its own certificate, which its links pin. A session with a
             // join code stays plain: a code has no room for the pin, and the code's joiners would
@@ -229,7 +247,14 @@ impl LiveLink for NetLink {
 
     fn join_resuming(&mut self, session: SessionId, link: &str, name: &str, resume: Option<Resume>) -> Result<(), String> {
         let (invite, lookup) = Invite::parse_join(link)?;
-        let cfg = GuestConfig { resume, ..self.guest_config(invite, lookup, name) };
+        // A file of the signed-in account says hello with the account's access token, made fresh
+        // for each connection; the app that has the file's copy (a `resume`) keeps trying from the
+        // first connection on, so it can work on the copy while the server is out of reach.
+        let (tokens, keep_trying) = match invite.account() {
+            true => (Some(self.accounts.token_source(&invite.server)?), resume.is_some()),
+            false => (None, false),
+        };
+        let cfg = GuestConfig { resume, tokens, keep_trying, ..self.guest_config(invite, lookup, name) };
         let inbox = self.sessions.inbox();
         let guest = Guest::start(cfg, inbox.clone()).map_err(|e| format!("can't start the connection: {e}"))?;
         self.started(session, Active::Guest(guest), inbox);
@@ -274,8 +299,16 @@ impl LiveLink for NetLink {
         crate::fetch::web(url)
     }
 
+    fn account(&mut self, req: AccountReq) -> Result<Option<AccountInfo>, String> {
+        self.accounts.handle(req)
+    }
+
+    fn account_files(&mut self, req: FilesReq) -> Result<FilesReply, String> {
+        self.accounts.files_request(req)
+    }
+
     fn background(&mut self, job: u64, req: NetRequest) -> bool {
-        let (inbox, limits) = (self.libraries.clone(), self.limits);
+        let (inbox, limits, accounts) = (self.libraries.clone(), self.limits, self.accounts.clone());
         let (failed, failure) = (inbox.clone(), req.failure());
         let spawned = std::thread::Builder::new().name("server-request".into()).spawn(move || {
             let reply = match req {
@@ -285,6 +318,8 @@ impl LiveLink for NetLink {
                 NetRequest::Hosting { server, file, owner, req } => NetReply::Hosting(hosting(&server, &file, &owner, req, &limits)),
                 NetRequest::Share { server, file, owner, revoke, create } => NetReply::Share(share(&server, &file, &owner, &revoke, create, &limits)),
                 NetRequest::Web { url } => NetReply::Web(crate::fetch::web(&url)),
+                NetRequest::Account(req) => NetReply::Account(accounts.handle(req)),
+                NetRequest::AccountFiles(req) => NetReply::AccountFiles(accounts.files_request(req)),
             };
             inbox.push(Event::Net { job, reply: Box::new(reply) });
         });
@@ -370,7 +405,7 @@ impl LiveLink for NetLink {
 fn upload(o: PublishOptions, limits: &NetLimits) -> Result<Published, String> {
     let (server, query) = Endpoint::parse(&o.server)?;
     let key = requests::server_key(o.key, query)
-        .ok_or("the server address needs the server's key (ws://host:port/?key=…; `figcraft-server key` prints it)")?;
+        .ok_or("the server address needs the server's key (ws://host:port/?key=…; `reissbrett-server key` prints it)")?;
     requests::key_over_tls(&server, Some(&key))?;
     upload_file(&server, Some(&key), &o.name, &o.doc, limits, CONNECT).map(|(_, published, _)| published)
 }

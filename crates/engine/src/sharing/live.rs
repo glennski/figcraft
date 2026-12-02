@@ -3,21 +3,21 @@
 //!
 //! The engine holds what everyone sees ([`Live`]: status, peers and their presence, who you
 //! follow) and the `collab.*` commands. The networking lives in a higher layer
-//! (`figcraft-collab-net`), which the app installs as a [`LiveLink`]: the engine never opens a
+//! (`reissbrett-collab-net`), which the app installs as a [`LiveLink`]: the engine never opens a
 //! socket, so nothing below the UI layer depends on networking. Without a link (the CLI, tests)
 //! the commands say live sessions aren't available.
 //!
 //! Peers, presence and document changes are the wire types of the collaboration core
-//! ([`figcraft_collab::message`]). Each participant runs a core [`Client`]: the host's session
+//! ([`reissbrett_collab::message`]). Each participant runs a core [`Client`]: the host's session
 //! document is the one it shared, a guest gets the host's file as a new tab from the welcome.
 //! Every command, gesture or group on the session document is synced as one batch and is one step
 //! of the user's own undo history ([`Session::record`]); undo and redo there take back only the
-//! user's own steps ([`figcraft_collab::Client::undo`]). Batches from the host's server are applied
+//! user's own steps ([`reissbrett_collab::Client::undo`]). Batches from the host's server are applied
 //! through the client and installed with [`Session::apply_remote`], which never touches the undo
 //! history. After a dropped connection the client resumes with its id and catches up; what it
 //! made meanwhile goes out then.
 //!
-//! A file can also live on a `figcraft-server`: `collab.publish` uploads the open document and
+//! A file can also live on a `reissbrett-server`: `collab.publish` uploads the open document and
 //! syncs that tab through the server, whose share links let others edit or only view. A view link
 //! makes the synced document read-only here (every edit is refused before it is sent; the server
 //! refuses it too).
@@ -31,7 +31,7 @@
 //! Sharing with a join code (`collab.share`): online, the open document is published to the
 //! server in Preferences and the server names its links with short codes; on the local network
 //! the app hosts and the code carries the host's address and the session's secret
-//! ([`figcraft_collab::code`]). `collab.join` takes a code of either kind, or an invite link.
+//! ([`reissbrett_collab::code`]). `collab.join` takes a code of either kind, or an invite link.
 //!
 //! Cursor chat (`collab.cursorChat`) and spotlights (`collab.spotlight`) travel as signals:
 //! short-lived presence the host passes on to everyone, never stored. A spotlight makes everyone
@@ -41,41 +41,48 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::net::IpAddr;
 use std::sync::Arc;
 
-use figcraft_collab::Client;
-use figcraft_collab::code::{self, Code};
-pub use figcraft_collab::message::Signal;
-use figcraft_collab::message::{Admin, AdminReply, ClientMsg, EditingText, LibraryReply, LibraryReq, PluginReply, PluginReq, ServerMsg};
+use reissbrett_collab::Client;
+use reissbrett_collab::code::{self, Code};
+pub use reissbrett_collab::message::Signal;
+use reissbrett_collab::message::{Admin, AdminReply, ClientMsg, EditingText, LibraryReply, LibraryReq, PluginReply, PluginReq, ServerMsg};
 
-pub use figcraft_collab::message::{Access, HostInfo, Resume, utc_date};
-use figcraft_doc::{Document, NodeId};
+pub use reissbrett_collab::message::{Access, HostInfo, Resume, utc_date};
+use reissbrett_doc::{Document, NodeId};
 use serde::Serialize;
 use serde_json::{Value, json};
 
-pub use figcraft_collab::message::{Peer, Presence};
+pub use reissbrett_collab::message::{Peer, Presence};
 
+use crate::account::{AccountInfo, AccountReq, AccountView};
 use crate::cmd::CommandSpec;
 use crate::collab::EngineRecompute;
 use crate::params::{get, num, req_string, string};
 use crate::tools::ToolId;
 use crate::{DocState, EngineError, Result, Session, TextEdit, ViewState, bad, spec};
 
+mod account;
 mod branches;
 mod events;
 mod host;
 mod join;
 mod sync;
 mod types;
+mod unified;
 
+pub(crate) use account::page_status;
+pub use account::{Signed, specs as account_specs};
 use host::unavailable;
 pub use host::{MAX_REPORT, hosting_json, with_key};
 pub(crate) use host::{clean_shared, share_answer};
 pub(crate) use join::start_join;
 pub use join::{can_remove_people, specs};
 pub use types::{
-    Bind, DEFAULT_SERVER, Event, HostOptions, LiveLink, MAX_NAME, MAX_PEERS, MAX_SELECTION, MAX_WEB_BYTES, NO_HOSTING, NO_SESSION, NO_WEB, NetReply,
-    NetRequest, ONLINE_OFF, PEOPLE, PageInfo, PublishOptions, Published, Role, SessionId, SessionInfo, Share, Shared, SharedLink, Status,
-    TOO_LARGE_TO_JOIN, Via, WayIn, WebPage, join_target, parse_color,
+    AccountFile, Bind, DEFAULT_SERVER, Event, FilesReply, FilesReq, HostOptions, LiveLink, MAX_NAME, MAX_PEERS, MAX_SELECTION, MAX_WEB_BYTES,
+    NO_ACCOUNT_FILES, NO_HOSTING, NO_SESSION, NO_WEB, NetReply, NetRequest, ONLINE_OFF, PEOPLE, PageInfo, PublishOptions, Published, Role, SessionId,
+    SessionInfo, Share, Shared, SharedLink, Status, TOO_LARGE_TO_JOIN, Via, WayIn, WebPage, join_target, parse_color,
 };
+pub(crate) use unified::Unified;
+pub use unified::{Draft, Row, SyncState, is_offline};
 
 /// The view a follow last applied: any other view means the user moved.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -152,6 +159,9 @@ pub struct Live {
     last_batch: Option<u64>,
     /// You were in this session and aren't now: what joining it again takes (`collab.reconnect`).
     stranded: Option<Stranded>,
+    /// The id of the file of your account this session is (`account.files.open`): it is saved on
+    /// the server as you edit, so it has nothing to save, and it has no invite link to share.
+    pub account: Option<String>,
 }
 
 /// What's kept of a session you joined once it can't go on by itself. The tab stays yours to work
@@ -161,7 +171,7 @@ struct Stranded {
     /// The invite link you joined with (it holds the token: never shown).
     link: String,
     /// The server's state when it stopped: what's different from it in the tab is your own work.
-    confirmed: Box<figcraft_collab::Replica>,
+    confirmed: Box<reissbrett_collab::Replica>,
     /// Who you were: the layers you made are in that client's id space.
     resume: Resume,
 }
@@ -176,6 +186,10 @@ impl Live {
     /// and URL are the edit way in, and a view-only share must not hand them out. Otherwise the
     /// session's own (online, the owner's: `share` has the links for others).
     pub fn invite(&self) -> (Option<&str>, Option<&str>) {
+        // A file of your account has no way in for others; the link only names it for you.
+        if self.account.is_some() {
+            return (None, None);
+        }
         let info = self.info.as_ref();
         match &self.share {
             Some(sh) if sh.via == Via::Local => info.and_then(|i| i.way_in(sh.access)).unzip(),
@@ -215,6 +229,7 @@ impl Live {
             server: std::mem::take(&mut self.server),
             published: self.published.take(),
             share: self.share.take(),
+            account: self.account.take(),
             stranded: Some(held),
             ..Live::default()
         };
@@ -247,7 +262,8 @@ impl Live {
     /// yours on a server that only you get into now, `None` no session (or one still on its way).
     pub fn shared(&self) -> Option<bool> {
         let there = matches!(self.status, Status::Live | Status::Reconnecting { .. });
-        there.then(|| self.share.as_ref().is_none_or(|s| s.links.is_some()))
+        // A file of your account is yours alone (nobody else has a way in to it).
+        there.then(|| self.account.is_none() && self.share.as_ref().is_none_or(|s| s.links.is_some()))
     }
 
     /// The name of the session's file, once known.
@@ -274,12 +290,20 @@ pub struct Lives {
     pub unsaved: bool,
     /// Servers that couldn't say what became of your files at the last `collab.files {refresh}`.
     pub servers: crate::online::Problems,
+    /// Who the app is signed in as on a server (`account.connect`), and why the last attempt
+    /// failed; the link holds the credentials, this holds only what may be shown.
+    pub server_account: AccountView,
     /// The team list of the server in Preferences, as it answered at the last `collab.files
     /// {refresh}` ([`crate::team`]).
     pub team: Option<crate::team::Team>,
     /// Recovery copies of your online files waiting for their file to arrive from its server
     /// (`collab.recoverFile`).
     pub(crate) recovering: Vec<crate::online::Recovering>,
+    /// The account the page is signed in to, when a `reissbrett-server` with accounts serves it
+    /// (`account.*`).
+    pub account: Option<Signed>,
+    /// The local copies of the connected account's files and the files made without the server.
+    pub(crate) unified: Unified,
 }
 
 impl Lives {

@@ -7,7 +7,7 @@
 //! and can go anywhere people who reach the server read (a ticket, a chat). With the address the
 //! server gives for its browser build, the same file opens in a browser: `<web>#join=<link>`.
 
-use figcraft_collab::message::{Access, Admin, AdminReply, MAX_TEAM};
+use reissbrett_collab::message::{Access, Admin, AdminReply, MAX_TEAM};
 use serde_json::{Value, json};
 
 use crate::live::{DEFAULT_SERVER, NetReply, NetRequest};
@@ -77,7 +77,7 @@ fn valid_web(s: &str) -> bool {
 }
 
 /// The team list in a server's answer, made safe to show (anything may arrive).
-fn listed(web: String, files: Vec<figcraft_collab::message::TeamFile>) -> TeamList {
+fn listed(web: String, files: Vec<reissbrett_collab::message::TeamFile>) -> TeamList {
     let files = files
         .into_iter()
         .filter(|f| valid_id(&f.file.id))
@@ -95,10 +95,10 @@ fn listed(web: String, files: Vec<figcraft_collab::message::TeamFile>) -> TeamLi
 
 impl Session {
     /// Ask the server in Preferences for its team list (none asked when online sharing is off,
-    /// without the network, or of the public server FigCraft ships with: it keeps none).
+    /// without the network, or of the public server Reißbrett ships with: it keeps none).
     pub(crate) fn team_refresh(&mut self) -> Result<()> {
         let server = plain_server(&self.prefs.publish_server);
-        let public = option_env!("FIGCRAFT_DEFAULT_SERVER").is_none() && same_server(&server, DEFAULT_SERVER);
+        let public = option_env!("REISSBRETT_DEFAULT_SERVER").is_none() && same_server(&server, DEFAULT_SERVER);
         if server.is_empty() || public || self.live.link().is_none() || crate::file_access::network_refused().is_some() {
             self.live.team = None;
             return Ok(());

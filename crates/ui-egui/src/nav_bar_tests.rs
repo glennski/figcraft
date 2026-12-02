@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 
 use egui::accesskit::{Action, ActionRequest, Role, TreeId};
 use egui::{Event, Key, Pos2, pos2};
-use figcraft_engine::{Prefs, Session};
+use reissbrett_engine::{Prefs, Session};
 use serde_json::json;
 
 use crate::layers_drag_tests::Ui;
@@ -73,13 +73,13 @@ fn hiding_the_bar_widens_the_canvas_and_is_kept() {
     let mut u = ui(false);
     u.app.services = Box::new(Keeps(kept.clone()));
     let shown = canvas(&u);
-    assert_eq!(figcraft_engine::cmd::view::checked(&u.app.session, COMMAND), Some(false), "the View menu item is unchecked");
+    assert_eq!(reissbrett_engine::cmd::view::checked(&u.app.session, COMMAND), Some(false), "the View menu item is unchecked");
     u.app.run(COMMAND, json!({}));
     u.frame(vec![]);
     let hidden = canvas(&u);
     assert!(hidden.0 < shown.0 && hidden.1 == shown.1, "the canvas takes the bar's width: {shown:?} → {hidden:?}");
     assert_eq!(shown.0 - hidden.0, layers::RAIL_WIDTH);
-    assert_eq!(figcraft_engine::cmd::view::checked(&u.app.session, COMMAND), Some(true), "the View menu item is checked");
+    assert_eq!(reissbrett_engine::cmd::view::checked(&u.app.session, COMMAND), Some(true), "the View menu item is checked");
     assert_eq!(kept.lock().unwrap().last(), Some(&true), "kept at once");
     assert_eq!(u.app.inspect()["navBar"], json!({"autoHide": true, "out": false}));
     // The kept preference comes back at the next start; an older settings file shows the bar.

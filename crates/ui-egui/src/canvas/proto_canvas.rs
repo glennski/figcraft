@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use egui::{Color32, CornerRadius, Id, Pos2, Rect, Shape, Stroke, StrokeKind, pos2, vec2};
-use figcraft_doc::{Document, NodeId};
+use reissbrett_doc::{Document, NodeId};
 use serde_json::{Value, json};
 
 use crate::{FigApp, RightTab};
@@ -20,7 +20,7 @@ struct Drag {
     source: NodeId,
     /// Where the connection leaves the layer, on the page: the view pans under a drag at the
     /// edge (#2015).
-    from: figcraft_geom::Point,
+    from: reissbrett_geom::Point,
     pos: Pos2,
 }
 
@@ -83,7 +83,7 @@ fn noodles(app: &FigApp, ctx: &egui::Context, doc: &Arc<Document>, page: NodeId)
         let Some(n) = doc.node(id) else { continue };
         let Some(from) = screen_rect(app, doc, id) else { continue };
         for (k, it) in n.interactions.iter().enumerate() {
-            let Some(dest) = figcraft_doc::proto::walk(&it.actions).find_map(|a| a.dest()) else { continue };
+            let Some(dest) = reissbrett_doc::proto::walk(&it.actions).find_map(|a| a.dest()) else { continue };
             // Change-to targets are variants; draw to them as they are.
             let Some(to) = screen_rect(app, doc, dest) else { continue };
             if doc.page_of(dest) != Some(page) {
@@ -156,7 +156,7 @@ impl Target {
 
 /// The variant (a child of a component set) the layer is, or sits inside.
 fn variant_of(doc: &Document, source: NodeId) -> Option<NodeId> {
-    let is_set = |i: NodeId| doc.node(i).is_some_and(|n| matches!(n.kind, figcraft_doc::NodeKind::ComponentSet { .. }));
+    let is_set = |i: NodeId| doc.node(i).is_some_and(|n| matches!(n.kind, reissbrett_doc::NodeKind::ComponentSet { .. }));
     std::iter::once(source).chain(doc.ancestors(source)).find(|v| doc.node(*v).and_then(|n| n.parent).is_some_and(is_set))
 }
 
@@ -167,7 +167,7 @@ fn variant_of(doc: &Document, source: NodeId) -> Option<NodeId> {
 fn target_at(app: &FigApp, doc: &Document, page: NodeId, source: NodeId, p: Pos2) -> Option<Target> {
     if let Some(v) = variant_of(doc, source)
         && let Some(set) = doc.node(v).and_then(|n| n.parent)
-        && doc.node(set).is_some_and(|n| matches!(n.kind, figcraft_doc::NodeKind::ComponentSet { .. }))
+        && doc.node(set).is_some_and(|n| matches!(n.kind, reissbrett_doc::NodeKind::ComponentSet { .. }))
     {
         let pt = app.to_page(p);
         let siblings = doc.node(set).map(|n| n.children.clone()).unwrap_or_default();
@@ -231,7 +231,7 @@ pub fn draw(app: &FigApp, painter: &egui::Painter) {
             && let Some(dest) = doc
                 .node(nd.source)
                 .and_then(|n| n.interactions.get(nd.index))
-                .and_then(|it| figcraft_doc::proto::walk(&it.actions).find_map(|a| a.dest()))
+                .and_then(|it| reissbrett_doc::proto::walk(&it.actions).find_map(|a| a.dest()))
             && let Some(r) = screen_rect(app, doc, dest)
         {
             painter.rect_stroke(
@@ -365,7 +365,7 @@ mod tests {
     /// else on the canvas does, so a later Delete can't take the page (#859).
     #[test]
     fn a_press_on_a_connection_handle_ends_the_pages_list_focus() {
-        let mut s = figcraft_engine::Session::new();
+        let mut s = reissbrett_engine::Session::new();
         let a = s.execute("frame.create", &json!({"x": 0, "y": 0, "width": 200, "height": 150})).unwrap();
         let a = crate::present_tests::id(&a);
         s.execute("select.set", &json!({"ids": [a]})).unwrap();
@@ -387,7 +387,7 @@ mod tests {
     #[test]
     fn a_connection_dragged_to_the_edge_pans_until_a_frame_off_screen_is_under_it() {
         use egui::Event;
-        let mut s = figcraft_engine::Session::new();
+        let mut s = reissbrett_engine::Session::new();
         let a = s.execute("frame.create", &json!({"x": -300, "y": -100, "width": 200, "height": 150})).unwrap();
         let a = crate::present_tests::id(&a);
         // Beyond the right edge of a 1440 x 900 screen at 100%.
@@ -436,7 +436,7 @@ mod tests {
         let links = doc.node(a).map(|n| n.interactions.clone()).unwrap_or_default();
         assert_eq!(links.len(), 1, "the link was made");
         assert!(
-            matches!(links[0].actions.as_slice(), [figcraft_doc::proto::Action::Navigate { dest, .. }] if *dest == b),
+            matches!(links[0].actions.as_slice(), [reissbrett_doc::proto::Action::Navigate { dest, .. }] if *dest == b),
             "to the frame that scrolled in"
         );
     }

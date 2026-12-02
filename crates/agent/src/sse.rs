@@ -78,7 +78,7 @@ impl<R: BufRead> Sse<R> {
 /// on an error, or at its next event once the receiver is dropped.
 pub fn spawn_events(body: Box<dyn BufRead + Send>) -> Receiver<Result<Event, String>> {
     let (tx, rx) = sync_channel(64);
-    let spawned = std::thread::Builder::new().name("figcraft-agent-sse".into()).spawn(move || {
+    let spawned = std::thread::Builder::new().name("reissbrett-agent-sse".into()).spawn(move || {
         let mut sse = Sse::new(body);
         loop {
             match sse.next_event() {

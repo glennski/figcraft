@@ -40,7 +40,7 @@ pub(super) fn unavailable(cmd: &str) -> EngineError {
 /// every joining client applies arriving values against the limits it was built with, so a file
 /// written by an older or looser build would break them (and no build silently trims what the
 /// file's author set). The error names the lists and the way out.
-fn check_sharable(cmd: &str, doc: &figcraft_doc::Document) -> Result<()> {
+fn check_sharable(cmd: &str, doc: &reissbrett_doc::Document) -> Result<()> {
     let over = doc.design_review.over_limits();
     if over.is_empty() {
         return Ok(());
@@ -289,7 +289,7 @@ pub(super) fn server_files(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "collab.serverFiles";
     req_string(CMD, p, "server")?;
     let server =
-        keyed_server(p).ok_or_else(|| bad(CMD, "the server's key is needed (`key`, or ?key=… in `server`; `figcraft-server key` prints it)"))?;
+        keyed_server(p).ok_or_else(|| bad(CMD, "the server's key is needed (`key`, or ?key=… in `server`; `reissbrett-server key` prints it)"))?;
     match hosting_request(s, CMD, &server, "", "", Some(Admin::Files))?.1 {
         Some(AdminReply::Files(files)) => Ok(json!({"files": files.iter().map(|f| json!({
             "file": f.id, "name": f.name, "created": f.created, "updated": f.updated, "people": f.people, "bytes": f.bytes
@@ -353,7 +353,7 @@ pub(super) fn report(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let live = s.live();
     if live.status != Status::Live || live.role() != Some(Role::Guest) {
-        return Err(bad(CMD, "join a file on a FigCraft server first: reports go to that server's operator"));
+        return Err(bad(CMD, "join a file on a Reißbrett server first: reports go to that server's operator"));
     }
     if live.hosting.is_none() {
         return Err(bad(CMD, "this server doesn't take reports (it is older than this app); contact its operator another way"));

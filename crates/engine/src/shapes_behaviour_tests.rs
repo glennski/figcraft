@@ -7,8 +7,8 @@
 // The tables read best as tuples.
 #![allow(clippy::type_complexity)]
 
-use figcraft_doc::{BoolOp, Node, NodeId, NodeKind, StrokeCap, StrokeJoin, StrokeProps};
-use figcraft_geom::{BezPath, Point, Shape};
+use reissbrett_doc::{BoolOp, Node, NodeId, NodeKind, StrokeCap, StrokeJoin, StrokeProps};
+use reissbrett_geom::{BezPath, Point, Shape};
 use serde_json::{Value, json};
 
 use crate::Session;
@@ -47,7 +47,7 @@ fn draw(s: &mut Session, tool: ToolId, a: (f64, f64), b: (f64, f64), shift: bool
 
 /// A layer's box on the page: x, y, width, height (rotation ignored).
 fn bx(n: &Node) -> (f64, f64, f64, f64) {
-    let t = figcraft_geom::translation(n.transform);
+    let t = reissbrett_geom::translation(n.transform);
     (t.x, t.y, n.width, n.height)
 }
 
@@ -121,8 +121,8 @@ fn lines_and_arrows_follow_the_modifier_rules() {
         let mut s = Session::new();
         let id = draw(&mut s, tool, a, b, shift, alt);
         let n = node(&s, id);
-        let p = figcraft_geom::translation(n.transform);
-        let rot = -figcraft_geom::rotation_degrees(n.transform);
+        let p = reissbrett_geom::translation(n.transform);
+        let rot = -reissbrett_geom::rotation_degrees(n.transform);
         assert!(near(p.x, start.0) && near(p.y, start.1), "{why}: starts at {p:?}");
         assert!((n.width - length).abs() < 1e-6, "{why}: length {}", n.width);
         assert!((rot.rem_euclid(360.0) - angle.rem_euclid(360.0)).abs() < 1e-6 || (rot - angle).abs() < 1e-6, "{why}: angle {rot}");
@@ -151,12 +151,12 @@ fn new_shapes_have_the_documented_defaults() {
     assert!(matches!(p.kind, NodeKind::Polygon { count: 3 }), "a new polygon is a triangle");
     let NodeKind::Star { count, inner_ratio } = st.kind else { panic!("star") };
     assert_eq!(count, 5, "a new star has five points");
-    assert_eq!(figcraft_geom::star_points(st.width, st.height, count, inner_ratio).len(), 10, "five points make ten sides");
+    assert_eq!(reissbrett_geom::star_points(st.width, st.height, count, inner_ratio).len(), 10, "five points make ten sides");
     assert!((inner_ratio - 0.38).abs() < 1e-9, "silent: the default ratio is 38% (pinned)");
-    assert_eq!(node(&s, line).stroke.align, figcraft_doc::StrokeAlign::Center, "lines stroke on their centre");
-    assert_eq!(node(&s, rect).stroke.align, figcraft_doc::StrokeAlign::Inside, "most shapes stroke inside");
+    assert_eq!(node(&s, line).stroke.align, reissbrett_doc::StrokeAlign::Center, "lines stroke on their centre");
+    assert_eq!(node(&s, rect).stroke.align, reissbrett_doc::StrokeAlign::Inside, "most shapes stroke inside");
     // The polygon's first point is at the top centre.
-    let pts = figcraft_geom::polygon_points(p.width, p.height, 3);
+    let pts = reissbrett_geom::polygon_points(p.width, p.height, 3);
     assert!(near(pts[0].x, p.width / 2.0) && near(pts[0].y, 0.0), "the polygon points up");
 }
 
@@ -179,7 +179,7 @@ fn corner_radius_follows_the_documented_rules() {
         let mut s = Session::new();
         let id = create(&mut s, "shape.rectangle", json!({"x": 0, "y": 0, "width": w, "height": h}));
         ex(&mut s, "node.set", json!({"ids": [id], "props": {"cornerRadius": radius}}));
-        let path = figcraft_doc::geometry::shape_path(&node(&s, id)).unwrap();
+        let path = reissbrett_doc::geometry::shape_path(&node(&s, id)).unwrap();
         assert!((top_left_radius(&path) - want).abs() < 1e-6, "{why}: {}", top_left_radius(&path));
     }
     // Which layers take a radius, and which round each corner on its own.
@@ -199,7 +199,7 @@ fn corner_radius_follows_the_documented_rules() {
     let mut s = Session::new();
     let id = create(&mut s, "shape.polygon", json!({"x": 0, "y": 0, "width": 100, "height": 100, "props": {"pointCount": 4}}));
     ex(&mut s, "node.set", json!({"ids": [id], "props": {"cornerRadius": 1000}}));
-    let path = figcraft_doc::geometry::shape_path(&node(&s, id)).unwrap();
+    let path = reissbrett_doc::geometry::shape_path(&node(&s, id)).unwrap();
     assert!(
         path.winding(Point::new(50.0, 50.0)) != 0 && path.bounding_box().width() > 50.0,
         "silent: a huge radius makes the polygon as round as it gets (pinned)"
@@ -219,14 +219,14 @@ fn corner_smoothing_follows_the_documented_rules() {
         let mut s = Session::new();
         let id = create(&mut s, cmd, json!({"x": 0, "y": 0, "width": 100, "height": 100}));
         ex(&mut s, "node.set", json!({"ids": [id], "props": {"cornerRadius": radius}}));
-        let round = figcraft_doc::geometry::shape_path(&node(&s, id)).unwrap().area().abs();
+        let round = reissbrett_doc::geometry::shape_path(&node(&s, id)).unwrap().area().abs();
         ex(&mut s, "node.set", json!({"ids": [id], "props": {"cornerSmoothing": 0.6}}));
-        let smooth = figcraft_doc::geometry::shape_path(&node(&s, id)).unwrap().area().abs();
+        let smooth = reissbrett_doc::geometry::shape_path(&node(&s, id)).unwrap().area().abs();
         assert!((smooth - round).abs() > 1.0, "{why}: {round} then {smooth}");
         ex(&mut s, "node.set", json!({"ids": [id], "props": {"cornerRadius": 0}}));
-        let sharp = figcraft_doc::geometry::shape_path(&node(&s, id)).unwrap();
+        let sharp = reissbrett_doc::geometry::shape_path(&node(&s, id)).unwrap();
         ex(&mut s, "node.set", json!({"ids": [id], "props": {"cornerSmoothing": 0}}));
-        assert_eq!(sharp, figcraft_doc::geometry::shape_path(&node(&s, id)).unwrap(), "{why}: smoothing needs a radius");
+        assert_eq!(sharp, reissbrett_doc::geometry::shape_path(&node(&s, id)).unwrap(), "{why}: smoothing needs a radius");
     }
     // (kind, takes smoothing, derivation)
     let doc_rows: Vec<(NodeKind, bool, &str)> = vec![
@@ -236,7 +236,7 @@ fn corner_smoothing_follows_the_documented_rules() {
         (NodeKind::Star { count: 5, inner_ratio: 0.4 }, true, "stars"),
         (
             NodeKind::Vector {
-                network: figcraft_doc::VectorNetwork::from_points(&[Point::ZERO, Point::new(10.0, 0.0), Point::new(10.0, 10.0)], true).into(),
+                network: reissbrett_doc::VectorNetwork::from_points(&[Point::ZERO, Point::new(10.0, 0.0), Point::new(10.0, 10.0)], true).into(),
             },
             true,
             "vector networks that are closed shapes",
@@ -258,20 +258,20 @@ fn closed_vectors_take_corner_smoothing() {
     let closed = create(&mut s, "vector.create", json!({"points": [[0, 0], [100, 0], [100, 100], [0, 100]], "closed": true}));
     let open = create(&mut s, "vector.create", json!({"points": [[200, 0], [300, 0], [300, 100]], "closed": false}));
     ex(&mut s, "node.set", json!({"ids": [closed, open], "props": {"cornerRadius": 20}}));
-    let outline = |s: &Session, id: NodeId| figcraft_doc::geometry::shape_path(&node(s, id)).unwrap();
-    let svg = |s: &Session, id: NodeId| figcraft_svg::export_svg(s.doc().unwrap(), &[id], &figcraft_svg::SvgOptions::default()).unwrap();
-    let render = |s: &Session, id: NodeId| figcraft_render::node_outline(s.doc().unwrap(), &node(s, id)).unwrap().0;
+    let outline = |s: &Session, id: NodeId| reissbrett_doc::geometry::shape_path(&node(s, id)).unwrap();
+    let svg = |s: &Session, id: NodeId| reissbrett_svg::export_svg(s.doc().unwrap(), &[id], &reissbrett_svg::SvgOptions::default()).unwrap();
+    let render = |s: &Session, id: NodeId| reissbrett_render::node_outline(s.doc().unwrap(), &node(s, id)).unwrap().0;
     let (round, open_round, svg_round, drawn_round) = (outline(&s, closed), outline(&s, open), svg(&s, closed), render(&s, closed));
     ex(&mut s, "node.set", json!({"ids": [closed, open], "props": {"cornerSmoothing": 0.6}}));
     let smooth = outline(&s, closed);
     // The smoothed corner reaches 1.6 radii along each edge, as a smoothed rectangle's does.
-    let want = figcraft_geom::rounded_rect(100.0, 100.0, [20.0; 4], 0.6).area().abs();
+    let want = reissbrett_geom::rounded_rect(100.0, 100.0, [20.0; 4], 0.6).area().abs();
     assert!((smooth.area().abs() - want).abs() < 0.1, "the closed vector smooths: {} vs {want}", smooth.area().abs());
     assert!((smooth.area().abs() - round.area().abs()).abs() > 1.0, "smoothing changes the closed vector's outline");
     assert_ne!(svg(&s, closed), svg_round, "SVG export draws the smoothed corners");
     assert_ne!(render(&s, closed), drawn_round, "the canvas draws the smoothed corners");
     assert_eq!(outline(&s, open), open_round, "an open vector keeps its plain rounded points");
-    let stroke = figcraft_doc::geometry::stroke_geometry(&node(&s, closed)).unwrap();
+    let stroke = reissbrett_doc::geometry::stroke_geometry(&node(&s, closed)).unwrap();
     assert!((stroke.area().abs() - want).abs() < 0.1, "the stroke follows the smoothed outline");
     // Smoothing needs a radius, and undo restores the plain corners in one step.
     s.undo().unwrap();
@@ -284,7 +284,7 @@ fn closed_vectors_take_corner_smoothing() {
     // and in SVG.
     ex(&mut s, "node.set", json!({"ids": [closed], "props": {"cornerRadius": 20}}));
     if let NodeKind::Vector { network } = &mut s.doc_mut().unwrap().get_mut(closed).unwrap().kind {
-        network.regions[0].fills = Some(vec![figcraft_color::Paint::solid(figcraft_color::Color::BLACK)]);
+        network.regions[0].fills = Some(vec![reissbrett_color::Paint::solid(reissbrett_color::Color::BLACK)]);
     }
     let (region_svg, region_path) = (svg(&s, closed), render(&s, closed));
     assert!((region_path.area().abs() - want).abs() < 0.5, "region paints follow the smoothed outline: {}", region_path.area().abs());
@@ -361,7 +361,7 @@ fn point_counts_and_star_ratios() {
         ex(&mut s, "node.set", json!({"ids": [id], "props": {"innerRadius": set}}));
         let NodeKind::Star { count, inner_ratio } = node(&s, id).kind else { panic!("star") };
         assert!((inner_ratio - want).abs() < 1e-9, "{why}");
-        let inner = figcraft_geom::star_points(100.0, 100.0, count, inner_ratio)[1];
+        let inner = reissbrett_geom::star_points(100.0, 100.0, count, inner_ratio)[1];
         assert!(((inner - Point::new(50.0, 50.0)).hypot() - 50.0 * want).abs() < 1e-9, "{why}: inner points sit at the ratio");
     }
     assert!(s.execute("node.set", &json!({"ids": [id], "props": {"pointCount": "many"}})).is_err(), "junk counts are refused");
@@ -383,7 +383,7 @@ fn arcs_follow_sweep_start_and_ratio() {
         let mut s = Session::new();
         let id = create(&mut s, "shape.ellipse", json!({"x": 0, "y": 0, "width": 100, "height": 100}));
         ex(&mut s, "node.set", json!({"ids": [id], "props": {"arcSweep": sweep * 3.6, "arcInner": ratio}}));
-        let path = figcraft_doc::geometry::shape_path(&node(&s, id)).unwrap();
+        let path = reissbrett_doc::geometry::shape_path(&node(&s, id)).unwrap();
         assert_eq!(path.winding(Point::new(p.0, p.1)) != 0, inside, "{why}");
     }
 }
@@ -396,12 +396,12 @@ fn v_tip_reach(deg: f64, props: &StrokeProps) -> f64 {
     path.move_to((100.0 * half.sin(), 100.0 * half.cos()));
     path.line_to((0.0, 0.0));
     path.line_to((-100.0 * half.sin(), 100.0 * half.cos()));
-    -figcraft_pathops::stroke_outline(&path, props, false).bounding_box().y0
+    -reissbrett_pathops::stroke_outline(&path, props, false).bounding_box().y0
 }
 
 #[test]
 fn stroke_joins_miter_angle_and_caps() {
-    let base = StrokeProps { weight: 10.0, join: StrokeJoin::Miter, align: figcraft_doc::StrokeAlign::Center, ..Default::default() };
+    let base = StrokeProps { weight: 10.0, join: StrokeJoin::Miter, align: reissbrett_doc::StrokeAlign::Center, ..Default::default() };
     assert!((base.miter_angle() - 28.955).abs() < 0.01, "the default miter angle is about 29°");
     // (corner angle, miter angle, join, derivation)
     let rows: Vec<(f64, f64, bool, &str)> = vec![
@@ -436,8 +436,8 @@ fn stroke_joins_miter_angle_and_caps() {
     sq.line_to((100.0, 100.0));
     sq.close_path();
     let arrows = StrokeProps { cap_end: StrokeCap::TriangleArrow, ..base.clone() };
-    let closed = figcraft_pathops::stroke_outline(&sq, &arrows, true).bounding_box();
-    let plain = figcraft_pathops::stroke_outline(&sq, &base, true).bounding_box();
+    let closed = reissbrett_pathops::stroke_outline(&sq, &arrows, true).bounding_box();
+    let plain = reissbrett_pathops::stroke_outline(&sq, &base, true).bounding_box();
     assert_eq!(closed, plain, "closed paths have no ends to cap");
 }
 
@@ -458,7 +458,7 @@ fn boolean_results_and_the_look_they_take() {
         let b = create(&mut s, "shape.rectangle", json!({"x": 50, "y": 50, "width": 100, "height": 100, "props": {"fill": "#0000FF"}}));
         let g = create(&mut s, cmd, json!({"ids": [a, b]}));
         let gn = node(&s, g);
-        let (path, _) = figcraft_render::node_outline(s.doc().unwrap(), &gn).unwrap();
+        let (path, _) = reissbrett_render::node_outline(s.doc().unwrap(), &gn).unwrap();
         let w = s.doc().unwrap().world_transform(g).inverse();
         for (p, want) in pts.iter().zip(inside) {
             assert_eq!(path.winding(w * *p) % 2 != 0, want, "{why}: at {p:?}");
@@ -479,7 +479,7 @@ fn boolean_results_and_the_look_they_take() {
     let a = create(&mut s, "shape.rectangle", json!({"x": 0, "y": 0, "width": 10, "height": 10}));
     let b = create(&mut s, "shape.rectangle", json!({"x": 50, "y": 50, "width": 10, "height": 10}));
     let g = create(&mut s, "bool.intersect", json!({"ids": [a, b]}));
-    let (path, _) = figcraft_render::node_outline(s.doc().unwrap(), &node(&s, g)).unwrap();
+    let (path, _) = reissbrett_render::node_outline(s.doc().unwrap(), &node(&s, g)).unwrap();
     assert!(path.area().abs() < 1e-6, "no overlap, nothing to show");
 }
 
@@ -539,7 +539,7 @@ fn flatten_and_outline_stroke() {
     assert!(n.strokes.is_empty() && n.fills == before.strokes, "the stroke's paints fill the outline");
     assert_eq!(n.styles.fill, before.styles.stroke, "a stroke's colour style becomes the outline's fill style");
     assert_eq!(n.opacity, 0.5, "silent: the outline keeps the layer's opacity (fixed: it was lost)");
-    let (path, _) = figcraft_render::node_outline(s.doc().unwrap(), &n).unwrap();
+    let (path, _) = reissbrett_render::node_outline(s.doc().unwrap(), &n).unwrap();
     assert!((path.bounding_box().height() - 10.0).abs() < 1e-6, "the outline is as thick as the stroke was");
 }
 
@@ -583,7 +583,7 @@ fn outline_stroke_outlines_a_text_without_a_stroke() {
     let out = ex(&mut s, "vector.outlineStroke", json!({"ids": [t]}));
     let ids: Vec<NodeId> = out["ids"].as_array().unwrap().iter().filter_map(id_of).collect();
     // Without a font nothing lays out, so there is nothing to outline.
-    if !figcraft_text::layout_node(&before).is_some_and(|(l, _)| !l.glyphs.is_empty()) {
+    if !reissbrett_text::layout_node(&before).is_some_and(|(l, _)| !l.glyphs.is_empty()) {
         assert!(ids.is_empty() && matches!(node(&s, t).kind, NodeKind::Text(_)), "no glyphs: the text stays: {out}");
         return;
     }

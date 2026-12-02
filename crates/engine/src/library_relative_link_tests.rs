@@ -16,7 +16,7 @@ fn path_str(p: &std::path::Path) -> String {
 
 #[test]
 fn a_saved_library_link_holds_no_absolute_path() {
-    let d = std::env::temp_dir().join(format!("figcraft-relative-link-{}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("reissbrett-relative-link-{}", std::process::id()));
     let (lib, page) = (d.join("lib").join("Library.figcraft"), d.join("pages").join("Page.figcraft"));
     std::fs::create_dir_all(lib.parent().unwrap()).unwrap();
     std::fs::create_dir_all(page.parent().unwrap()).unwrap();
@@ -32,7 +32,7 @@ fn a_saved_library_link_holds_no_absolute_path() {
     let link = |s: &Session| s.doc().unwrap().libraries.enabled[0].path.clone();
     assert!(std::path::Path::new(&link(&s)).is_absolute(), "the open document keeps the absolute path");
 
-    let (saved, _) = figcraft_format::load_bytes(&std::fs::read(&page).unwrap()).unwrap();
+    let (saved, _) = reissbrett_format::load_bytes(&std::fs::read(&page).unwrap()).unwrap();
     let saved = &saved.libraries.enabled[0];
     assert_eq!(saved.path, "../lib/Library.figcraft", "only the way from the page's folder");
     assert!(saved.relative.is_empty(), "nothing else holds a path");
@@ -51,7 +51,7 @@ fn a_saved_library_link_holds_no_absolute_path() {
 fn a_server_link_is_saved_as_it_is() {
     let mut doc = Session::new().doc().unwrap().clone();
     let server = "wss://example.test/library/abc".to_string();
-    doc.libraries_mut().enabled.push(figcraft_doc::LibraryLink {
+    doc.libraries_mut().enabled.push(reissbrett_doc::LibraryLink {
         path: server.clone(),
         relative: "../old/Library.figcraft".into(),
         ..Default::default()

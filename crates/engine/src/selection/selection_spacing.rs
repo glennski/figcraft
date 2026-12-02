@@ -1,7 +1,7 @@
 //! Smart-selection spacing in page coordinates. Tracks contain aligned siblings (columns for
 //! horizontal spacing, rows for vertical spacing); moving a track preserves its internal layout.
-use figcraft_doc::{Document, NodeId, NodeKind};
-use figcraft_geom::Rect;
+use reissbrett_doc::{Document, NodeId, NodeKind};
+use reissbrett_geom::Rect;
 
 const EPS: f64 = 0.01;
 

@@ -36,7 +36,7 @@ fn healthy(s: &Session) {
 
 /// A scratch directory for one test.
 fn dir(name: &str) -> std::path::PathBuf {
-    let d = std::env::temp_dir().join(format!("figcraft-lib-{}-{name}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("reissbrett-lib-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&d).unwrap();
     d
 }
@@ -111,18 +111,18 @@ fn publish_to(s: &mut Session, path: &str) -> String {
 fn saved_and_read_back(doc: &Document, lib: &PublishedLibrary) {
     let m = &lib.manifest;
     // Saved and read back: the author's file and a reader of the library see the same manifest.
-    let bytes = figcraft_format::save_bytes(doc, None).unwrap();
-    let (back, issues) = figcraft_format::load_bytes(&bytes).unwrap();
+    let bytes = reissbrett_format::save_bytes(doc, None).unwrap();
+    let (back, issues) = reissbrett_format::load_bytes(&bytes).unwrap();
     assert!(issues.is_empty(), "{issues:?}");
     assert_eq!(back.published.as_ref().map(|p| &p.manifest), Some(m));
-    let read = figcraft_format::read_library(std::io::Cursor::new(&bytes)).unwrap().unwrap();
+    let read = reissbrett_format::read_library(std::io::Cursor::new(&bytes)).unwrap().unwrap();
     assert_eq!(read.manifest, *m);
     assert_eq!(read.doc.node_count(), lib.doc.node_count());
     // Older files and files never published have no library; readers that don't know libraries
     // are unaffected (the entries are extra archive members).
-    let plain = figcraft_format::save_bytes(&Document::new("x"), None).unwrap();
-    assert!(figcraft_format::read_library(std::io::Cursor::new(&plain)).unwrap().is_none());
-    assert!(figcraft_format::load_bytes(&plain).unwrap().0.published.is_none());
+    let plain = reissbrett_format::save_bytes(&Document::new("x"), None).unwrap();
+    assert!(reissbrett_format::read_library(std::io::Cursor::new(&plain)).unwrap().is_none());
+    assert!(reissbrett_format::load_bytes(&plain).unwrap().0.published.is_none());
 }
 
 /// `publish_manifest_roundtrip`: a republish bumps only what changed.
@@ -160,7 +160,7 @@ fn publish_manifest_roundtrip() {
     let doc = s.doc().unwrap();
     let lib = doc.published.clone().unwrap();
     let m = &lib.manifest;
-    assert!(figcraft_format::is_valid_library_id(&m.id));
+    assert!(reissbrett_format::is_valid_library_id(&m.id));
     assert_eq!(m.description, "Our kit");
     assert!(m.component(k.button).is_some_and(|a| a.published && a.version == 1));
     assert!(m.component(k.card).is_some_and(|a| a.published));
@@ -523,16 +523,16 @@ fn bad_library_files_are_errors() {
     assert!(s.execute("library.add", &json!({"path": path_str(&junk)})).is_err());
     std::fs::write(&junk, b"{\"name\": \"json\"}").unwrap();
     assert!(s.execute("library.add", &json!({"path": path_str(&junk)})).is_err());
-    // A FigCraft file that was never published.
+    // A Reißbrett file that was never published.
     let plain = d.join("plain.figcraft");
-    std::fs::write(&plain, figcraft_format::save_bytes(&Document::new("Plain"), None).unwrap()).unwrap();
+    std::fs::write(&plain, reissbrett_format::save_bytes(&Document::new("Plain"), None).unwrap()).unwrap();
     let e = s.execute("library.add", &json!({"path": path_str(&plain)})).unwrap_err();
     assert!(e.to_string().contains("no published library"), "{e}");
     // A truncated library (damaged entries are covered by the format crate's tests).
     let mut lib = Session::new();
     kit(&mut lib);
     ex(&mut lib, "library.publish", json!({}));
-    let good = figcraft_format::save_bytes(lib.doc().unwrap(), None).unwrap();
+    let good = reissbrett_format::save_bytes(lib.doc().unwrap(), None).unwrap();
     let cut = d.join("cut.figcraft");
     std::fs::write(&cut, &good[..good.len() / 2]).unwrap();
     assert!(s.execute("library.add", &json!({"path": path_str(&cut)})).is_err());
@@ -680,7 +680,7 @@ fn library_links_follow_a_moved_folder() {
     let mut doc = Document::new("Old");
     let abs = path_str(&b.join("lib").join("kit.figcraft"));
     doc.libraries_mut().enabled.push(LibraryLink { id: lid.clone(), name: "Kit".into(), path: abs, version: 1, ..Default::default() });
-    std::fs::write(old.join("Old.figcraft"), figcraft_format::save_bytes(&doc, None).unwrap()).unwrap();
+    std::fs::write(old.join("Old.figcraft"), reissbrett_format::save_bytes(&doc, None).unwrap()).unwrap();
     let mut s = Session::empty();
     ex(&mut s, "file.open", json!({"path": path_str(&old.join("Old.figcraft"))}));
     link_found(&mut s, &lid);
@@ -689,7 +689,7 @@ fn library_links_follow_a_moved_folder() {
     let mut doc = Document::new("Hand");
     let rel = "../lib/kit.figcraft".to_string();
     doc.libraries_mut().enabled.push(LibraryLink { id: lid.clone(), name: "Kit".into(), path: rel, version: 1, ..Default::default() });
-    std::fs::write(b.join("pages").join("Hand.figcraft"), figcraft_format::save_bytes(&doc, None).unwrap()).unwrap();
+    std::fs::write(b.join("pages").join("Hand.figcraft"), reissbrett_format::save_bytes(&doc, None).unwrap()).unwrap();
     let mut s = Session::empty();
     ex(&mut s, "file.open", json!({"path": path_str(&b.join("pages").join("Hand.figcraft"))}));
     link_found(&mut s, &lid);

@@ -4,8 +4,8 @@
 use super::connector_label_tests::{set_connector_field, set_override_field, synthetic_connector};
 use super::kiwi::Kv;
 use super::map;
-use figcraft_doc::geom::Point;
-use figcraft_doc::{BoardItem, Document, Node, NodeKind};
+use reissbrett_doc::geom::Point;
+use reissbrett_doc::{BoardItem, Document, Node, NodeKind};
 
 /// The synthetic labelled connector with a shown label, running between two free points: a
 /// straight one keeps its saved snapshot, a curved one is routed afresh with a stand-in pill.

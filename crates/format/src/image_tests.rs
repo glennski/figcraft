@@ -3,7 +3,7 @@
 
 use std::io::Write;
 
-use figcraft_doc::{Document, NodeKind};
+use reissbrett_doc::{Document, NodeKind};
 
 use super::*;
 
@@ -149,7 +149,7 @@ fn a_path_like_rest_image_ref_never_names_an_archive_member() {
 #[test]
 fn an_image_keyed_with_dashes_comes_back_after_a_save() {
     let mut d = Document::new("t");
-    d.images.insert("rest-image-missing".into(), figcraft_doc::ImageData::new(std::sync::Arc::new(png()), 2, 2));
+    d.images.insert("rest-image-missing".into(), reissbrett_doc::ImageData::new(std::sync::Arc::new(png()), 2, 2));
     let loaded = load_bytes_with_versions(&save_bytes(&d, None).unwrap()).unwrap();
     assert!(loaded.doc.images.contains_key("rest-image-missing"), "{:?}", loaded.issues);
 }

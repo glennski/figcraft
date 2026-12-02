@@ -3,7 +3,7 @@
 //! lands in the middle of the view, where it can be seen, instead of at the page's 0, 0.
 
 use egui::{Event, RawInput};
-use figcraft_engine::Session;
+use reissbrett_engine::Session;
 
 use crate::devmode_tail_tests::DroppedBytes;
 use crate::layers_drag_tests::Ui;
@@ -18,7 +18,7 @@ fn png() -> Vec<u8> {
 /// Drops `Photo.png` on the window with `events` in the same frame, then lets the import run.
 /// The imported layer's page position.
 fn drop_photo(u: &mut Ui, events: Vec<Event>) -> (f64, f64) {
-    let file = std::sync::Arc::new(DroppedBytes("figcraft-drop-position/Photo.png".into(), png())) as egui::DroppedFileHandle;
+    let file = std::sync::Arc::new(DroppedBytes("reissbrett-drop-position/Photo.png".into(), png())) as egui::DroppedFileHandle;
     u.frame_raw(RawInput { events, dropped_files: vec![file], ..Default::default() });
     for _ in 0..4 {
         u.frame(vec![]);

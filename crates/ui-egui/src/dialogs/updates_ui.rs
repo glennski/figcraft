@@ -170,7 +170,7 @@ pub(crate) fn show(app: &mut FigApp, ui: &mut egui::Ui) {
                 dialog.set_installing(installing);
                 dialog.set_message(message);
             }
-            // The outcome of the last update is a modeless notice: Escape closes it wherever the focus is, after FigCraft's
+            // The outcome of the last update is a modeless notice: Escape closes it wherever the focus is, after Reißbrett's
             // own readers of the window's Escape. A modal result reads its Escape when the host runs.
             if dialogs.is_open::<UpdateCheckDialog>() && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
                 dialogs.cancel::<UpdateCheckDialog>(&ctx);
@@ -213,7 +213,7 @@ mod tests {
 
     use craft_update::Paths;
     use craft_update::updater::CheckSource;
-    use figcraft_engine::Session;
+    use reissbrett_engine::Session;
     use serde_json::json;
 
     use super::*;
@@ -223,7 +223,7 @@ mod tests {
     /// and need not have the focus. The modal result's Escape is its own: the layers stay selected.
     #[test]
     fn escape_closes_the_update_dialogs() {
-        let dir = std::env::temp_dir().join(format!("figcraft-update-escape-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("reissbrett-update-escape-{}", std::process::id()));
         let paths = Paths::under(&dir);
         std::fs::create_dir_all(&paths.data).unwrap();
         std::fs::write(paths.data.join("self-update-done.txt"), "v0.2.0").unwrap();

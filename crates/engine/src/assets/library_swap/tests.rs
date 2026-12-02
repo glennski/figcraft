@@ -1,7 +1,7 @@
 //! Swapping a library: instances, styles and variables move to the other library's assets of the
 //! same names (overrides kept), what has no match stays and is reported, one undo step.
 
-use figcraft_doc::*;
+use reissbrett_doc::*;
 use serde_json::{Value, json};
 
 use crate::Session;
@@ -82,7 +82,7 @@ fn two_libraries(tag: &str, extra_a: &[&str]) -> (Scratch, Session, String, Stri
 
 /// [`two_libraries`], with A made by [`library_with`] and `linked_a`.
 fn two_libraries_with(tag: &str, extra_a: &[&str], linked_a: bool) -> (Scratch, Session, String, String) {
-    let dir = Scratch(std::env::temp_dir().join(format!("figcraft-libswap-{tag}-{}", std::process::id())));
+    let dir = Scratch(std::env::temp_dir().join(format!("reissbrett-libswap-{tag}-{}", std::process::id())));
     std::fs::create_dir_all(&dir.0).unwrap();
     let (pa, pb) = (dir.0.join("a.figcraft").to_string_lossy().into_owned(), dir.0.join("b.figcraft").to_string_lossy().into_owned());
     let a = library_with(&pa, "#0000ff", extra_a, linked_a);
@@ -145,7 +145,7 @@ fn swap_moves_instances_styles_and_variables_by_name() {
 
 #[test]
 fn stored_variable_ids_keep_library_swap_matches_on_the_real_copies() {
-    let dir = Scratch(std::env::temp_dir().join(format!("figcraft-libswap-ids-{}", std::process::id())));
+    let dir = Scratch(std::env::temp_dir().join(format!("reissbrett-libswap-ids-{}", std::process::id())));
     std::fs::create_dir_all(&dir.0).unwrap();
     let (pa, pb) = (dir.0.join("a.figcraft").to_string_lossy().into_owned(), dir.0.join("b.figcraft").to_string_lossy().into_owned());
     let a = library(&pa, "#0000ff", &[]);

@@ -3,9 +3,9 @@
 
 use std::sync::Arc;
 
-use figcraft_color::{Color, Paint, PaintKind, PatternPaint};
-use figcraft_doc::{Blur, Document, Effect, EffectKind, NodeId, NodeKind};
-use figcraft_geom::Affine;
+use reissbrett_color::{Color, Paint, PaintKind, PatternPaint};
+use reissbrett_doc::{Blur, Document, Effect, EffectKind, NodeId, NodeKind};
+use reissbrett_geom::Affine;
 
 use crate::retained_tests::assert_same;
 use crate::{Begun, Options, Pixmap, Retained, View, Work, render_view};
@@ -133,7 +133,7 @@ fn a_grainy_layer_patches_as_it_renders_after_a_zoom() {
     let p = d.first_page().unwrap();
     let grainy = d.create(p, NodeKind::Rectangle, "Grain", 60.0, 50.0, 120.0, 90.0).unwrap();
     solid(&mut d, grainy, "E03030");
-    let noise = figcraft_doc::Noise { size: 0.5, density: 0.4, color: Color::BLACK, ..Default::default() };
+    let noise = reissbrett_doc::Noise { size: 0.5, density: 0.4, color: Color::BLACK, ..Default::default() };
     d.get_mut(grainy).unwrap().effects = vec![Effect { kind: EffectKind::Noise(noise), visible: true }];
     let other = d.add_page("Other");
     let far = d.create(other, NodeKind::Rectangle, "Far", 0.0, 0.0, 10.0, 10.0).unwrap();
@@ -194,7 +194,7 @@ fn backdrops_here_and_wider_elsewhere() -> (Arc<Document>, NodeId, NodeId) {
     let n = d.get_mut(pane).unwrap();
     n.corners.radii = [24.0; 4];
     n.fills = vec![Paint::solid(Color { a: 0.1, ..Color::WHITE })];
-    n.effects = vec![Effect { kind: EffectKind::Glass(figcraft_doc::Glass::default()), visible: true }];
+    n.effects = vec![Effect { kind: EffectKind::Glass(reissbrett_doc::Glass::default()), visible: true }];
     let frosted = d.create(p, NodeKind::Rectangle, "Frosted", 420.0, 260.0, 160.0, 120.0).unwrap();
     d.get_mut(frosted).unwrap().fills = vec![Paint::solid(Color { a: 0.2, ..Color::WHITE })];
     d.get_mut(frosted).unwrap().effects = vec![Effect { kind: EffectKind::BackgroundBlur(Blur::uniform(6.0)), visible: true }];
@@ -245,7 +245,7 @@ fn a_child_list_that_loops_counts_the_whole_file() {
 
 #[test]
 fn edits_to_a_pattern_a_vector_region_fills_with_show_on_the_page() {
-    use figcraft_doc::{Region, Segment, VectorNetwork, Vertex, WindingRule};
+    use reissbrett_doc::{Region, Segment, VectorNetwork, Vertex, WindingRule};
     let mut d = Document::new("region pattern");
     let p = d.first_page().unwrap();
     let other = d.add_page("Sources");

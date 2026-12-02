@@ -5,7 +5,7 @@
 //! Ellipses stay ellipses, stars keep their points, text keeps its letterforms, and a rectangle's
 //! corner radii grow with the spread. Layers whose pixels aren't one outline (groups, layers with
 //! image fills, ...) spread their pixels instead (a square neighbourhood). A frame that doesn't
-//! clip its content ignores the spread ([`figcraft_doc::Node::shadows_spread`]).
+//! clip its content ignores the spread ([`reissbrett_doc::Node::shadows_spread`]).
 //!
 //! The canvas, PNG/JPG/WebP exports and the PDF export's shadow images all come from here.
 
@@ -13,9 +13,9 @@ use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use figcraft_color::{Paint, PaintKind};
-use figcraft_doc::{Document, EffectKind, Node, NodeKind, SPREAD_MITER_LIMIT, Shadow};
-use figcraft_geom::{Affine, BezPath};
+use reissbrett_color::{Paint, PaintKind};
+use reissbrett_doc::{Document, EffectKind, Node, NodeKind, SPREAD_MITER_LIMIT, Shadow};
+use reissbrett_geom::{Affine, BezPath};
 use tiny_skia::{FillRule, Pixmap, PixmapPaint, Transform};
 
 use crate::draw::{fill_to_stroke_middle, hash_path, node_outline, stroke_area, stroke_rule, ts_path, ts_transform};
@@ -77,7 +77,7 @@ fn outlines_with(doc: &Document, n: &Node, fill_counts: fn(&Paint) -> bool, kids
     {
         return None;
     }
-    let closed = is_bool || is_text || figcraft_doc::geometry::is_closed(n);
+    let closed = is_bool || is_text || reissbrett_doc::geometry::is_closed(n);
     let outline = node_outline(doc, n);
     let mut out = Vec::new();
     if has_fill
@@ -90,7 +90,7 @@ fn outlines_with(doc: &Document, n: &Node, fill_counts: fn(&Paint) -> bool, kids
     }
     if n.has_visible_stroke() {
         // Booleans and text are stroked along the outline they fill.
-        let geom = if is_bool || is_text { outline.map(|(p, _)| p) } else { figcraft_doc::geometry::stroke_geometry(n) };
+        let geom = if is_bool || is_text { outline.map(|(p, _)| p) } else { reissbrett_doc::geometry::stroke_geometry(n) };
         if let Some(g) = geom {
             out.push(((*stroke_area(n, &g, closed)).clone(), stroke_rule(n, closed)));
         }
@@ -115,7 +115,7 @@ fn band(path: &BezPath, rule: FillRule, half: f64, shrink: bool, res: f32) -> Op
     if let Some(b) = band_cache().lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(&key) {
         return b.clone();
     }
-    let simplified = (shrink && rule == FillRule::Winding).then(|| figcraft_pathops::simplify(path).ok()).flatten();
+    let simplified = (shrink && rule == FillRule::Winding).then(|| reissbrett_pathops::simplify(path).ok()).flatten();
     let stroke = tiny_skia::Stroke {
         width: (half * 2.0) as f32,
         line_join: tiny_skia::LineJoin::Miter,
@@ -170,7 +170,7 @@ pub(crate) fn whole_px(v: f64) -> i32 {
     if v.is_finite() { v.round().clamp(-100_000.0, 100_000.0) as i32 } else { 0 }
 }
 
-fn color4(c: figcraft_color::Color) -> [f32; 4] {
+fn color4(c: reissbrett_color::Color) -> [f32; 4] {
     let c = c.sanitized();
     [c.r, c.g, c.b, c.a]
 }
@@ -305,7 +305,7 @@ fn inner_from(mut big: Pixmap, pad: u32, cover: &Pixmap, scale: f64, s: &Shadow)
 fn opaque(p: &Paint) -> bool {
     p.visible
         && p.opacity >= 1.0
-        && p.blend == figcraft_color::BlendMode::Normal
+        && p.blend == reissbrett_color::BlendMode::Normal
         && match &p.kind {
             PaintKind::Solid { color } => color.a >= 1.0,
             PaintKind::Gradient(g) => !g.stops.is_empty() && g.stops.iter().all(|s| s.color.a >= 1.0) && spans(g),
@@ -315,7 +315,7 @@ fn opaque(p: &Paint) -> bool {
 
 /// Whether gradient `g`'s handles span an area: with all three on one line it draws nothing
 /// ([`crate::paint::prepare`] gets no shader), so its layer isn't its outline.
-fn spans(g: &figcraft_color::Gradient) -> bool {
+fn spans(g: &reissbrett_color::Gradient) -> bool {
     let (a, b) = ((g.to.0 - g.from.0, g.to.1 - g.from.1), (g.width.0 - g.from.0, g.width.1 - g.from.1));
     (a.0 * b.1 - a.1 * b.0).abs() > 1e-9
 }
@@ -336,7 +336,7 @@ pub fn outline_caster(doc: &Document, n: &Node) -> Option<Vec<Outline>> {
     let plain = n.effects.iter().filter(|e| e.visible).all(|e| matches!(e.kind, EffectKind::DropShadow(_) | EffectKind::InnerShadow(_)));
     let fills = n.fills.iter().any(opaque);
     let strokes = !n.has_visible_stroke() || n.strokes.iter().filter(|s| s.visible).all(opaque);
-    if !(shape && plain && fills && strokes && figcraft_doc::geometry::is_closed(n)) {
+    if !(shape && plain && fills && strokes && reissbrett_doc::geometry::is_closed(n)) {
         return None;
     }
     // A frame that doesn't clip is its outline too while its children stay inside it (its
@@ -358,7 +358,7 @@ fn children_within(doc: &Document, n: &Node) -> bool {
         crate::draw::paint_bounds(doc, *c).is_some_and(|b| {
             [(b.x0, b.y0), (b.x1, b.y0), (b.x1, b.y1), (b.x0, b.y1)]
                 .into_iter()
-                .all(|p| crate::draw::in_box(n, to_local * figcraft_geom::Point::new(p.0, p.1)))
+                .all(|p| crate::draw::in_box(n, to_local * reissbrett_geom::Point::new(p.0, p.1)))
         })
     })
 }
@@ -429,9 +429,11 @@ pub fn outline_drop_shadow(
     // stretches them the most (it need not scale both ways alike).
     let px = stretch(xf);
     let grown = if px.is_finite() { (spread.abs() * px * SPREAD_MITER_LIMIT).min(MAX_SPREAD_PX) } else { 0.0 };
-    let shape =
-        outlines.iter().map(|(p, _)| figcraft_geom::transform_rect_bbox(cast, figcraft_geom::Shape::bounding_box(p))).reduce(|a, b| a.union(b))?;
-    let shows = shape.inflate(grown + reach, grown + reach).intersect(figcraft_geom::Rect::new(0.0, 0.0, f64::from(size.0), f64::from(size.1)));
+    let shape = outlines
+        .iter()
+        .map(|(p, _)| reissbrett_geom::transform_rect_bbox(cast, reissbrett_geom::Shape::bounding_box(p)))
+        .reduce(|a, b| a.union(b))?;
+    let shows = shape.inflate(grown + reach, grown + reach).intersect(reissbrett_geom::Rect::new(0.0, 0.0, f64::from(size.0), f64::from(size.1)));
     let (x0, w) = span(shows.x0.floor(), shows.x1.ceil(), MAX_SIDE)?;
     let (y0, h) = span(shows.y0.floor(), shows.y1.ceil(), MAX_SIDE)?;
     let smaller = if sigma >= FULL_RES_SIGMA { (2f64.powi((sigma / 4.0).log2().floor() as i32) as u32).clamp(1, MAX_SMALLER) } else { 1 };

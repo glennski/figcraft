@@ -3,7 +3,7 @@ name: Dispatch release-ref nightly
 # Transport only, never authorization. No checkout, payload parsing or release environment.
 on:
   workflow_run:
-    workflows: [FigCraft unsigned nightly]
+    workflows: [Reissbrett unsigned nightly]
     types: [completed]
     branches: [main]
 
@@ -60,7 +60,7 @@ jobs:
                   'Accept': 'application/vnd.github+json',
                   'Content-Type': 'application/json',
                   'X-GitHub-Api-Version': '2022-11-28',
-                  'User-Agent': 'figcraft-nightly-dispatch'
+                  'User-Agent': 'reissbrett-nightly-dispatch'
               })
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):

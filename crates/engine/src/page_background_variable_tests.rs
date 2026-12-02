@@ -1,8 +1,8 @@
 //! A page's background can follow a colour variable in the page's own variable mode (#2343), so
 //! switching a page to a dark mode turns its canvas dark along with what's on it.
 
-use figcraft_color::Color;
-use figcraft_doc::{NodeId, NodeKind};
+use reissbrett_color::Color;
+use reissbrett_doc::{NodeId, NodeKind};
 use serde_json::{Value, json};
 
 use crate::Session;

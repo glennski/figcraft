@@ -3,11 +3,11 @@
 use std::sync::Arc;
 
 use base64::Engine as _;
-use figcraft_doc::{
+use reissbrett_doc::{
     BOARD_PAGE, Document, ExportColorProfile, ExportFormat, ExportSetting, ExportSize, FileKind, LineHeight, Node, NodeId, NodeKind, PrintSettings,
     StyleKind, TextStyle, VdCompat,
 };
-use figcraft_format::Version;
+use reissbrett_format::Version;
 use serde_json::{Value, json};
 
 use super::{CommandSpec, ok};
@@ -43,7 +43,7 @@ pub(crate) use open::open;
 use open::{import, open_recent, revert};
 pub(crate) use save::save_ends_preview;
 pub use save::{FileSnapshot, file_bytes, file_bytes_at, thumbnail};
-use save::{color_profile, mark_saved, save, save_as};
+use save::{color_profile, mark_saved, save, save_as, save_copy};
 pub use version::MAX_AUTOSAVES;
 pub(crate) use version::{add_version, keep_in_history, read_version, unique_id};
 use version::{autosave, restore_version, save_version, version_index, version_json, version_list};
@@ -79,7 +79,7 @@ pub fn specs() -> Vec<CommandSpec> {
         spec!(
             "file.open",
             "Open",
-            "{path | data (base64) + name (tells the format; opens as a new unsaved document), variables? (REST: the local variables JSON as an object, JSON text or a path; default `<name>.variables.json` or `variables.json` next to the file), higherFigLimits? (.fig: allow more memory for this open), reload? (a file already open: read it again into its tab, which must have no unsaved changes)} (.figcraft, .json: FigCraft or REST API file JSON, .fig (best effort), .penpot, .sketch (Sketch 48 or newer, best effort), .svg, .png, .jpg …); REST, .fig, .penpot and .sketch imports return `warnings`; a file opened anew returns `summary` {name, pages, layers, images} (one that was already open returns its `index`, with `stale: true` when the file changed on disk since the tab read or saved it, or `reloaded: true` after `reload`)",
+            "{path | data (base64) + name (tells the format; opens as a new unsaved document), variables? (REST: the local variables JSON as an object, JSON text or a path; default `<name>.variables.json` or `variables.json` next to the file), higherFigLimits? (.fig: allow more memory for this open), reload? (a file already open: read it again into its tab, which must have no unsaved changes)} (.figcraft, .json: Reißbrett or REST API file JSON, .fig (best effort), .penpot, .sketch (Sketch 48 or newer, best effort), .svg, .png, .jpg …); REST, .fig, .penpot and .sketch imports return `warnings`; a file opened anew returns `summary` {name, pages, layers, images} (one that was already open returns its `index`, with `stale: true` when the file changed on disk since the tab read or saved it, or `reloaded: true` after `reload`)",
             false,
             open
         ),
@@ -110,6 +110,13 @@ pub fn specs() -> Vec<CommandSpec> {
             "{path | data: true (no path: returns the file as base64 `data` with its `name`, for a download)} (no extension adds .figcraft); a .fig path writes an experimental export copy of the shown document with `warnings`, keeping the native path, unsaved changes and version preview",
             false,
             save_as
+        ),
+        spec!(
+            "file.saveCopy",
+            "Save a copy",
+            "{path} (no extension adds .figcraft) → {path, bytes, copy: true}: writes the shown file to `path` and changes nothing about the tab (its name, its path, whether it has unsaved changes): a copy to keep or send. For a file of your account, which is saved on the server as you edit, it is how to have a file on this computer. A .fig path writes an experimental export copy",
+            false,
+            save_copy
         ),
         spec!(
             "file.markSaved",
@@ -258,11 +265,11 @@ pub fn specs() -> Vec<CommandSpec> {
             let i = version_index(CMD, ds, p)?;
             let description = string(p, "description");
             let v = ds.versions_mut().get_mut(i).ok_or_else(|| bad(CMD, "no such version"))?;
-            v.name = figcraft_format::clip(name.trim(), figcraft_format::MAX_VERSION_NAME);
+            v.name = reissbrett_format::clip(name.trim(), reissbrett_format::MAX_VERSION_NAME);
             // A titled autosave is a named version (never dropped to make room).
             v.auto = false;
             if let Some(d) = description {
-                v.description = figcraft_format::clip(d.trim(), figcraft_format::MAX_VERSION_DESCRIPTION);
+                v.description = reissbrett_format::clip(d.trim(), reissbrett_format::MAX_VERSION_DESCRIPTION);
             }
             Ok(version_json(i, v))
         }),
@@ -365,7 +372,7 @@ pub fn export_file(doc: &Document, ids: &[NodeId], setting: &ExportSetting, scal
     }
     let drawn = drawn_layers(doc, ids, setting);
     if setting.format.is_vector() {
-        figcraft_render::check_export_depth(doc, &drawn).map_err(|e| EngineError::Other(e.to_string()))?;
+        reissbrett_render::check_export_depth(doc, &drawn).map_err(|e| EngineError::Other(e.to_string()))?;
     }
     let area = export_area(doc, ids, setting).ok_or_else(nothing)?;
     // The layers' own area unless an option or a slice says otherwise.
@@ -376,14 +383,14 @@ pub fn export_file(doc: &Document, ids: &[NodeId], setting: &ExportSetting, scal
         // SVG and RGB PDF colors are sRGB: a Display P3 file exports converted (out-of-gamut colours clip).
         // PDF with `cmyk` converts from those sRGB colors to DeviceCMYK.
         ExportFormat::Svg => {
-            let opts = figcraft_svg::SvgOptions {
+            let opts = reissbrett_svg::SvgOptions {
                 include_ids: setting.svg_id_attribute,
                 outline_text: setting.svg_outline_text,
                 simplify_stroke: setting.svg_simplify_stroke,
                 bounds: Some(area),
             };
-            let svg = figcraft_svg::try_export_svg(&doc.in_srgb(), &drawn, &opts).map_err(|e| match e {
-                figcraft_svg::SvgError::Empty => nothing(),
+            let svg = reissbrett_svg::try_export_svg(&doc.in_srgb(), &drawn, &opts).map_err(|e| match e {
+                reissbrett_svg::SvgError::Empty => nothing(),
                 other => EngineError::Other(other.to_string()),
             })?;
             Ok((svg.into_bytes(), Vec::new()))
@@ -391,13 +398,13 @@ pub fn export_file(doc: &Document, ids: &[NodeId], setting: &ExportSetting, scal
         // Android colours are sRGB too.
         ExportFormat::VectorDrawable => {
             let compat = match setting.vd_compat {
-                VdCompat::BestEffort => figcraft_vectordrawable::Compat::BestEffort,
-                VdCompat::Exact => figcraft_vectordrawable::Compat::Exact,
-                VdCompat::Ignore => figcraft_vectordrawable::Compat::Ignore,
+                VdCompat::BestEffort => reissbrett_vectordrawable::Compat::BestEffort,
+                VdCompat::Exact => reissbrett_vectordrawable::Compat::Exact,
+                VdCompat::Ignore => reissbrett_vectordrawable::Compat::Ignore,
             };
-            let opts = figcraft_vectordrawable::VdOptions { bounds: Some(area), include_names: setting.svg_id_attribute, compat };
-            let out = figcraft_vectordrawable::try_export(&doc.in_srgb(), &drawn, &opts).map_err(|e| match e {
-                figcraft_vectordrawable::VdError::Empty => nothing(),
+            let opts = reissbrett_vectordrawable::VdOptions { bounds: Some(area), include_names: setting.svg_id_attribute, compat };
+            let out = reissbrett_vectordrawable::try_export(&doc.in_srgb(), &drawn, &opts).map_err(|e| match e {
+                reissbrett_vectordrawable::VdError::Empty => nothing(),
                 other => EngineError::Other(other.to_string()),
             })?;
             Ok((out.xml.into_bytes(), out.warnings))
@@ -413,7 +420,7 @@ pub fn export_file(doc: &Document, ids: &[NodeId], setting: &ExportSetting, scal
             // Layers exported on their own still read the page beneath them for a background blur
             // or glass (#2213); a "contents only" off export already draws the whole page.
             let page = if setting.contents_only { backdrop_layers(doc, ids) } else { Vec::new() };
-            let mut pix = figcraft_render::render_area_over(doc, &drawn, &page, area, scale)
+            let mut pix = reissbrett_render::render_area_over(doc, &drawn, &page, area, scale)
                 .ok_or_else(|| EngineError::Other("render failed (empty or too large)".into()))?;
             // The render is in the document's profile; the setting's profile converts the pixels
             // (out-of-gamut colors clip) and tags the file.
@@ -431,7 +438,7 @@ pub fn export_file(doc: &Document, ids: &[NodeId], setting: &ExportSetting, scal
                 }
             }
             conversion.apply_pixels(pix.data_mut());
-            let bytes = figcraft_render::encode_export_with(&pix, setting.format, profile, setting.quality());
+            let bytes = reissbrett_render::encode_export_with(&pix, setting.format, profile, setting.quality());
             Ok((bytes.map_err(EngineError::Other)?, Vec::new()))
         }
     }
@@ -462,6 +469,11 @@ fn close(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(EngineError::Disabled("file.close".into(), "the document has unsaved changes (pass force: true to discard)".into()));
     }
     let uid = ds.uid;
+    // A file of the connected account (or one made without the server) goes on as its copy on this
+    // computer: written before its tab goes, with the last of what was done in it.
+    if s.kept_as_copy(uid) {
+        s.replica_flush();
+    }
     let active_uid = s.docs.get(s.active).map(|d| d.uid);
     s.remember_view(i);
     s.remove_tabs(|d| d.uid == uid);

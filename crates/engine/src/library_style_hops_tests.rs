@@ -2,7 +2,7 @@
 //! a second library is, in a file linking both, the kit's own bound copy, so a mode set on the kit's
 //! collection colours it. Before, the file got a second, unbound copy frozen in the kit's default mode.
 
-use figcraft_doc::*;
+use reissbrett_doc::*;
 use serde_json::{Value, json};
 
 use crate::Session;
@@ -31,7 +31,7 @@ fn publish(s: &mut Session, dir: &std::path::Path, name: &str) -> (String, Strin
 
 #[test]
 fn a_kit_style_through_another_library_is_the_kits_bound_copy() {
-    let dir = std::env::temp_dir().join(format!("figcraft-style-hops-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("reissbrett-style-hops-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
 
     // kit: a Theme (Light/Brand) colour and a style bound to it, used by "kit-button".

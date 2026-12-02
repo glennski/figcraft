@@ -1,8 +1,8 @@
 //! Reading design tokens written by other tools (#1687): the 2025.10 shapes, inherited types,
 //! aliases, the older string values, and what variables can't hold.
 
-use figcraft_doc::color::{Color, ColorProfile};
-use figcraft_doc::{VariableType, VariableValue, Variables};
+use reissbrett_doc::color::{Color, ColorProfile};
+use reissbrett_doc::{VariableType, VariableValue, Variables};
 use serde_json::{Value, json};
 
 use crate::dtcg::{import, is_tokens};
@@ -96,7 +96,7 @@ fn junk_tokens_never_panic() {
         json!({"a": {"$value": "{a}"}}),
         json!({"a": {"$value": "{}"}, "b": {"$value": "{b.c}"}}),
         json!({"a": {"$type": 7, "$value": [1, 2]}, "$extensions": 3}),
-        json!({"a": {"$extensions": {"ai.storyteller.figcraft": {"modes": [1, "", "x", "x"]}}, "t": {"$value": 1}}}),
+        json!({"a": {"$extensions": {"ai.storyteller.reissbrett": {"modes": [1, "", "x", "x"]}}, "t": {"$value": 1}}}),
         json!({"g": {"$root": {"$value": 1}, "$root2": {"$value": 2}}}),
         deep,
     ] {

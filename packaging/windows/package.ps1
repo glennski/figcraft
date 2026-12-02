@@ -1,13 +1,13 @@
 <#
 .SYNOPSIS
-  Build, sign and package FigCraft for Windows.
+  Build, sign and package Reissbrett for Windows.
 
 .DESCRIPTION
   Produces, in $env:DIST (default: dist/release):
-    figcraft-<version>-windows-<arch>.msi            per-machine installer (WiX v5)
-    figcraft-<version>-windows-<arch>-portable.zip   figcraft.exe (+ figcraft-cli.exe) and the licences
+    reissbrett-<version>-windows-<arch>.msi            per-machine installer (WiX v5)
+    reissbrett-<version>-windows-<arch>-portable.zip   reissbrett.exe (+ reissbrett-cli.exe) and the licences
 
-  figcraft-cli.exe is built and shipped once apps/figcraft-cli exists in the workspace.
+  reissbrett-cli.exe is built and shipped once apps/reissbrett-cli exists in the workspace.
 
   The binaries link the C runtime statically (+crt-static), so neither the MSI nor the portable
   zip needs the Visual C++ redistributable. Signing is delegated to sign.ps1 (skipped with a
@@ -39,7 +39,7 @@ function Invoke-Native([string] $What, [scriptblock] $Block) {
 }
 
 # The version lives in one place: [workspace.package] version in the root Cargo.toml.
-$Version = $env:FIGCRAFT_VERSION
+$Version = $env:REISSBRETT_VERSION
 if (-not $Version) {
   $inPkg = $false
   foreach ($line in Get-Content (Join-Path $Root 'Cargo.toml')) {
@@ -58,15 +58,15 @@ New-Item -ItemType Directory -Force -Path $Dist | Out-Null
 
 # Nightly requires the prepared commit and original run date explicitly; nightly.ps1 checks both.
 if (-not $Nightly) {
-  if (-not $env:FIGCRAFT_BUILD_SHA) { $env:FIGCRAFT_BUILD_SHA = (git -C $Root rev-parse HEAD 2>$null) }
-  if (-not $env:FIGCRAFT_BUILD_DATE) { $env:FIGCRAFT_BUILD_DATE = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd') }
+  if (-not $env:REISSBRETT_BUILD_SHA) { $env:REISSBRETT_BUILD_SHA = (git -C $Root rev-parse HEAD 2>$null) }
+  if (-not $env:REISSBRETT_BUILD_DATE) { $env:REISSBRETT_BUILD_DATE = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd') }
 }
 
-# The headless CLI ships next to the app once apps/figcraft-cli exists.
-$HasCli = Test-Path (Join-Path $Root 'apps\figcraft-cli\Cargo.toml')
-$Bins = @('figcraft'); if ($HasCli) { $Bins += 'figcraft-cli' }
+# The headless CLI ships next to the app once apps/reissbrett-cli exists.
+$HasCli = Test-Path (Join-Path $Root 'apps\reissbrett-cli\Cargo.toml')
+$Bins = @('reissbrett'); if ($HasCli) { $Bins += 'reissbrett-cli' }
 
-Write-Output "FigCraft $Version for Windows $Arch ($Target): $($Bins -join ', ')"
+Write-Output "Reissbrett $Version for Windows $Arch ($Target): $($Bins -join ', ')"
 
 if ($Nightly) {
   & (Join-Path $PSScriptRoot 'nightly.ps1') -Arch $Arch -Version $Version -Target $Target -TargetDir $TargetDir -Dist $Dist -SkipBuild:$SkipBuild -BuildOnly:$BuildOnly
@@ -76,14 +76,14 @@ if ($Nightly) {
 if (-not $SkipBuild) {
   # The stable channel, explicitly: a leftover nightly value in the environment must not build a
   # Nightly executable into this package.
-  $env:FIGCRAFT_BUILD_CHANNEL = 'stable'
+  $env:REISSBRETT_BUILD_CHANNEL = 'stable'
   # Static CRT: no VC++ redistributable needed. Scoped to the target so host build scripts and
   # proc-macros are unaffected.
   $flagVar = 'CARGO_TARGET_' + ($Target.ToUpper() -replace '-', '_') + '_RUSTFLAGS'
   [Environment]::SetEnvironmentVariable($flagVar, '-C target-feature=+crt-static')
   # Fail the build (rather than warn) if the icon/VERSIONINFO can't be embedded: the MSI, the
   # Launcher's ProductVersion check and the taskbar name all read them.
-  $env:FIGCRAFT_REQUIRE_WINRES = '1'
+  $env:REISSBRETT_REQUIRE_WINRES = '1'
   $pkgs = @(); foreach ($b in $Bins) { $pkgs += @('-p', $b) }
   Invoke-Native "cargo build ($Target)" { cargo build --release --locked @pkgs --target $Target }
 }
@@ -100,14 +100,14 @@ function Get-PeHeader([string] $Path) {
   return @{ Machine = [BitConverter]::ToUInt16($bytes, $pe + 4); Subsystem = [BitConverter]::ToUInt16($bytes, $pe + 0x5C) }
 }
 $Machine = switch ($Arch) { 'x64' { 0x8664 } 'x86' { 0x14C } 'arm64' { 0xAA64 } }
-$checks = @(, @('figcraft.exe', 2)); if ($HasCli) { $checks += , @('figcraft-cli.exe', 3) }
+$checks = @(, @('reissbrett.exe', 2)); if ($HasCli) { $checks += , @('reissbrett-cli.exe', 3) }
 foreach ($check in $checks) {
   $h = Get-PeHeader (Join-Path $Bin $check[0])
   if ($h.Machine -ne $Machine) { throw "$($check[0]) is for machine 0x$('{0:X}' -f $h.Machine), expected 0x$('{0:X}' -f $Machine) ($Arch)" }
   if ($h.Subsystem -ne $check[1]) { throw "$($check[0]) has PE subsystem $($h.Subsystem), expected $($check[1])" }
   Write-Output "ok $($check[0]): $Arch, PE subsystem $($h.Subsystem)"
 }
-if ((Get-Item -LiteralPath (Join-Path $Bin 'figcraft.exe')).VersionInfo.ProductName -eq 'FigCraft Nightly') {
+if ((Get-Item -LiteralPath (Join-Path $Bin 'reissbrett.exe')).VersionInfo.ProductName -eq 'Reissbrett Nightly') {
   throw 'a nightly executable cannot be packaged as stable'
 }
 $Stage = Join-Path $TargetDir "windows-package\$Arch"
@@ -135,7 +135,7 @@ if ($env:CRAFT_FONTS_DIR) {
 # ---- end font notices for the MSI --------------------------------------------------------------
 
 # ---- MSI ---------------------------------------------------------------------------------------
-# The setup wizard's art, drawn here from the app icon so the MSI shows FigCraft rather than
+# The setup wizard's art, drawn here from the app icon so the MSI shows Reissbrett rather than
 # WiX's stock bitmaps: a 493x58 banner across the top of the inner pages (the page title is drawn
 # over its left side, so that stays white) and a 493x312 backdrop for the Welcome and Finish pages
 # (their text sits on the right; the left 164 px are ours). Both must be 24-bit BMPs.
@@ -170,15 +170,15 @@ function New-InstallerArt([string] $IconPng, [string] $BannerOut, [string] $Dial
 }
 $Banner = Join-Path $Stage 'installer-banner.bmp'
 $Dialog = Join-Path $Stage 'installer-dialog.bmp'
-New-InstallerArt (Join-Path $Root 'assets\app-icon\hicolor\256x256\apps\ai.storyteller.figcraft.png') $Banner $Dialog
+New-InstallerArt (Join-Path $Root 'assets\app-icon\hicolor\256x256\apps\de.glennski.reissbrett.png') $Banner $Dialog
 
-$Msi = Join-Path $Dist "figcraft-$Version-windows-$Arch.msi"
+$Msi = Join-Path $Dist "reissbrett-$Version-windows-$Arch.msi"
 & (Join-Path $PSScriptRoot 'check-icons.ps1')
 Invoke-Native 'wix build' {
-  wix build (Join-Path $PSScriptRoot 'figcraft.wxs') -arch $Arch `
+  wix build (Join-Path $PSScriptRoot 'reissbrett.wxs') -arch $Arch `
     -ext WixToolset.UI.wixext -ext WixToolset.Util.wixext `
-    -culture en-US -loc (Join-Path $PSScriptRoot 'figcraft.en-us.wxl') `
-    -d "Version=$MsiVersion" -d "DisplayVersion=$Version" -d "BinDir=$Stage" -d "IconPath=$(Join-Path $Root 'assets\app-icon\figcraft.ico')" `
+    -culture en-US -loc (Join-Path $PSScriptRoot 'reissbrett.en-us.wxl') `
+    -d "Version=$MsiVersion" -d "DisplayVersion=$Version" -d "BinDir=$Stage" -d "IconPath=$(Join-Path $Root 'assets\app-icon\reissbrett.ico')" `
     -d "BannerBmp=$Banner" -d "DialogBmp=$Dialog" -d "HasCli=$([int]$HasCli)" `
     -d "DocsDir=$Docs" -d "HasCraftFontLicences=$HasCraftFontLicences" `
     -o $Msi
@@ -193,7 +193,7 @@ Remove-Item -Force -ErrorAction SilentlyContinue ([IO.Path]::ChangeExtension($Ms
 & (Join-Path $PSScriptRoot 'sign.ps1') $Msi
 
 # ---- portable zip ------------------------------------------------------------------------------
-$Portable = Join-Path $TargetDir "windows-package\figcraft-$Version-windows-$Arch-portable"
+$Portable = Join-Path $TargetDir "windows-package\reissbrett-$Version-windows-$Arch-portable"
 Remove-Item -Recurse -Force $Portable -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $Portable | Out-Null
 Copy-Item (Join-Path $Stage '*.exe') $Portable
@@ -209,20 +209,20 @@ if ($env:CRAFT_FONTS_DIR) {
     if (Test-Path $lic) { Copy-Item $lic (Join-Path $Portable "OFL-$($_.Name).txt") }
   }
 }
-# A `portable` file next to figcraft.exe keeps its settings, recovery copies and plugins in
-# config\ beside it instead of %APPDATA%\FigCraft (#1320). The first start copies the
-# preferences an installed FigCraft kept there, if any.
+# A `portable` file next to reissbrett.exe keeps its settings, recovery copies and plugins in
+# config\ beside it instead of %APPDATA%\Reissbrett (#1320). The first start copies the
+# preferences an installed Reissbrett kept there, if any.
 New-Item -ItemType File -Force -Path (Join-Path $Portable 'portable') | Out-Null
-$Zip = Join-Path $Dist "figcraft-$Version-windows-$Arch-portable.zip"
+$Zip = Join-Path $Dist "reissbrett-$Version-windows-$Arch-portable.zip"
 Remove-Item -Force $Zip -ErrorAction SilentlyContinue
 Compress-Archive -Path $Portable -DestinationPath $Zip
 
 # Smoke-test the CLI when this machine can run it. An ARM64 build made on an x64 runner can't run
 # here; .github/workflows/windows-arm64.yml installs and runs it on ARM64 instead.
 $HostArch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant()
-$Smoke = if ($HasCli) { 'figcraft-cli.exe' } else { 'figcraft.exe' }
+$Smoke = if ($HasCli) { 'reissbrett-cli.exe' } else { 'reissbrett.exe' }
 if ($Arch -ne 'arm64' -or $HostArch -eq 'arm64') {
-  # figcraft.exe is a GUI-subsystem exe: pipe it so PowerShell waits and shows its --version output.
+  # reissbrett.exe is a GUI-subsystem exe: pipe it so PowerShell waits and shows its --version output.
   Invoke-Native "$Smoke --version" { & (Join-Path $Stage $Smoke) --version | Out-Host }
 } else {
   Write-Output "skipping $Smoke --version: an $Arch build doesn't run on this $HostArch machine"

@@ -7,8 +7,8 @@
 //! Segments are assumed not to cross each other; crossing networks still give well-formed (if
 //! approximate) faces.
 
-use figcraft_geom::kurbo::{ParamCurve, ParamCurveDeriv, PathEl};
-use figcraft_geom::{BezPath, Point, Rect, Shape, Vec2};
+use reissbrett_geom::kurbo::{ParamCurve, ParamCurveDeriv, PathEl};
+use reissbrett_geom::{BezPath, Point, Rect, Shape, Vec2};
 
 use crate::vector::{Region, VectorNetwork, WindingRule};
 
@@ -124,7 +124,7 @@ impl VectorNetwork {
     }
 
     /// Like [`Self::paint_to`], with the layer fill stack used for inherited regions.
-    pub fn paint_to_with(&mut self, p: Point, want: Option<bool>, inherited: Option<&[figcraft_color::Paint]>) -> Option<bool> {
+    pub fn paint_to_with(&mut self, p: Point, want: Option<bool>, inherited: Option<&[reissbrett_color::Paint]>) -> Option<bool> {
         let face = self.face_at(p)?;
         let legacy = self.regions.iter().all(|region| region.fills.is_none() && region.paint_space.is_none());
         let key = |loops: &[Vec<usize>]| -> Vec<Vec<usize>> {
@@ -282,7 +282,7 @@ impl VectorNetwork {
         let mut path = BezPath::new();
         for (k, (i, fwd)) in half_edges.iter().enumerate() {
             let Some(c) = self.cubic(*i) else { continue };
-            let c = if *fwd { c } else { figcraft_geom::kurbo::CubicBez::new(c.p3, c.p2, c.p1, c.p0) };
+            let c = if *fwd { c } else { reissbrett_geom::kurbo::CubicBez::new(c.p3, c.p2, c.p1, c.p0) };
             if k == 0 {
                 path.move_to(c.p0);
             }
@@ -389,7 +389,7 @@ pub fn interior_point(path: &BezPath) -> Option<Point> {
     }
     let mut lines: Vec<(Point, Point)> = Vec::new();
     let (mut start, mut last) = (Point::ZERO, Point::ZERO);
-    figcraft_geom::kurbo::flatten(path.iter(), bb.width().max(bb.height()) * 1e-3, |el| match el {
+    reissbrett_geom::kurbo::flatten(path.iter(), bb.width().max(bb.height()) * 1e-3, |el| match el {
         PathEl::MoveTo(p) => {
             start = p;
             last = p;
@@ -532,7 +532,7 @@ mod tests {
 
     #[test]
     fn curves_and_junk_networks() {
-        let mut circle = figcraft_geom::kurbo::Ellipse::new((50.0, 50.0), (50.0, 50.0), 0.0).to_path(0.01);
+        let mut circle = reissbrett_geom::kurbo::Ellipse::new((50.0, 50.0), (50.0, 50.0), 0.0).to_path(0.01);
         circle.close_path();
         let mut n = VectorNetwork::from_path(&circle);
         let close = n.vertices.iter().enumerate().any(|(i, a)| n.vertices.iter().skip(i + 1).any(|b| (a.point() - b.point()).hypot() < 1e-3));
@@ -550,7 +550,7 @@ mod tests {
         assert_eq!(f.len(), 1);
         assert!((f[0].area - std::f64::consts::PI * 2500.0).abs() < 5.0, "{}", f[0].area);
         // Without the ClosePath (kurbo's ellipse outline) it's still one closed, filled loop.
-        let open = figcraft_geom::kurbo::Ellipse::new((50.0, 50.0), (50.0, 50.0), 0.0).to_path(0.01);
+        let open = reissbrett_geom::kurbo::Ellipse::new((50.0, 50.0), (50.0, 50.0), 0.0).to_path(0.01);
         let o = VectorNetwork::from_path(&open);
         assert_eq!(o.vertices.len(), n.vertices.len());
         assert_eq!(o.regions.len(), 1);

@@ -1,16 +1,23 @@
-//! The FigCraft egui frontend.
+//! The Reißbrett egui frontend.
 //!
-//! A thin shell over [`figcraft_engine::Session`]: panels read engine state and act by running
+//! A thin shell over [`reissbrett_engine::Session`]: panels read engine state and act by running
 //! commands; the canvas forwards pointer events to the engine's tools and draws overlays. Nothing
 //! below this crate knows about egui, so the frontend can be replaced.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
-/// FigCraft as craft-update knows it, with its 128 px icon and accent colour: the update
+/// Reißbrett as craft-update knows it, with its 128 px icon and accent colour: the update
 /// prompt shows both, and an AppImage's menu entry gets the icon.
 #[cfg(not(target_arch = "wasm32"))]
 pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
-    icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.figcraft.png")),
-    accent: Some([0x02, 0xda, 0x96]),
+    icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/de.glennski.reissbrett.png")),
+    accent: Some([palette::CYAN_500.r(), palette::CYAN_500.g(), palette::CYAN_500.b()]),
+    id: "reissbrett",
+    name: "Reißbrett",
+    // Releases come from this fork; assets named figcraft-* from before the rename still count.
+    repo: "glennski/figcraft",
+    former_ids: &["figcraft"],
+    former_names: &["FigCraft"],
+    bundle_id_override: Some("de.glennski.reissbrett"),
     ..craft_update::suite::FIGCRAFT
 };
 
@@ -31,18 +38,23 @@ pub mod icons;
 pub mod live;
 pub mod menus;
 mod packed;
+pub mod palette;
 pub mod pending_open;
 pub mod popover;
 pub mod present;
+pub mod server_account;
 pub mod shortcuts;
 pub mod tabs;
 pub mod theme;
 pub mod toolbar;
 pub mod ui_scale;
+pub mod unified;
 pub mod view_only;
 pub mod widgets;
 pub mod windows;
 
+#[cfg(test)]
+mod account_files_tests;
 #[cfg(test)]
 mod agent_roots_tests;
 #[cfg(test)]
@@ -70,7 +82,11 @@ mod eraser_bar_tests;
 #[cfg(test)]
 mod scrollbar_tests;
 #[cfg(test)]
+mod theme_contrast_tests;
+#[cfg(test)]
 mod theme_startup_tests;
+#[cfg(test)]
+mod unified_files_ui_tests;
 
 #[cfg(test)]
 mod a11y_tests;
@@ -329,6 +345,8 @@ mod selection_colors_picker_tests;
 #[cfg(test)]
 mod selection_colors_tests;
 #[cfg(test)]
+mod server_account_tests;
+#[cfg(test)]
 mod server_files_tests;
 #[cfg(test)]
 mod shortcut_keys_tests;
@@ -468,8 +486,8 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context as TaskContext, Poll, Wake, Waker};
 
-use figcraft_doc::NodeId;
-use figcraft_engine::Session;
+use reissbrett_doc::NodeId;
+use reissbrett_engine::Session;
 use serde_json::{Value, json};
 
 pub use control::{ControlReply, ControlRequest, RequestGate, RequestState};
@@ -532,7 +550,7 @@ pub struct UiState {
     pub right_panel_rect: Option<egui::Rect>,
     /// The layers the Design panel showed, and the pass it did, while one of its fields had the
     /// keyboard (see `design_selection`).
-    pub field_selection: Option<(u64, Vec<figcraft_doc::NodeId>)>,
+    pub field_selection: Option<(u64, Vec<reissbrett_doc::NodeId>)>,
     pub right_tab: RightTab,
     /// The tab of the previous frame, to see the right panel change mode.
     pub last_right_tab: RightTab,
@@ -578,7 +596,7 @@ pub struct UiState {
     pub ui_scale: ui_scale::Plan,
     pub shortcuts_panel: bool,
     /// The Keyboard shortcuts panel's tab and search text.
-    pub shortcuts_tab: figcraft_engine::keymap::Group,
+    pub shortcuts_tab: reissbrett_engine::keymap::Group,
     pub shortcuts_query: String,
     /// The command whose keys the panel is changing.
     pub shortcut_rebind: Option<shortcuts_panel::Rebind>,
@@ -669,9 +687,9 @@ pub struct UiState {
     /// The Export dialog is open.
     pub export_preview: bool,
     /// The Export dialog's PDF print options (bleed, marks, CMYK).
-    pub pdf_print: figcraft_doc::PrintSettings,
+    pub pdf_print: reissbrett_doc::PrintSettings,
     /// The Color profile dialog is open, with this profile chosen.
-    pub color_profile: Option<figcraft_color::ColorProfile>,
+    pub color_profile: Option<reissbrett_color::ColorProfile>,
     /// The open style picker.
     pub style_picker: Option<style_picker::Picker>,
     /// The style picker's popover while it is open (its place survives a drag).
@@ -712,7 +730,7 @@ pub struct UiState {
     /// Dev Mode: annotations on the canvas and the ready-for-dev list.
     pub dev: dev_mode::DevUi,
 
-    /// What FigCraft last put on the system clipboard: when the clipboard still holds it, a paste
+    /// What Reißbrett last put on the system clipboard: when the clipboard still holds it, a paste
     /// uses our copied layers; anything else there (an image, SVG, text) came from another app.
     /// `None` also means a programmatic copy changed the engine clipboard without writing the OS
     /// clipboard, so the system text is no longer known to be ours.
@@ -723,7 +741,7 @@ pub struct UiState {
     pub last_copy_generation: u64,
     /// The formatting of the characters last copied as text: a paste into a text edit of those
     /// same characters keeps it.
-    pub text_copy: Option<figcraft_engine::textedit::RichText>,
+    pub text_copy: Option<reissbrett_engine::textedit::RichText>,
     /// The fill, stroke or effect row highlighted in the Design panel: Cmd/Ctrl+C copies it.
     pub property_row: Option<property_rows::Highlight>,
     /// A paint or effect copied from its row: Cmd/Ctrl+V pastes it while it's the last copy.
@@ -757,6 +775,10 @@ pub struct UiState {
     pub live: live::LiveUi,
     /// Home ▸ Online.
     pub online: online::OnlineUi,
+    /// Preferences ▸ Server account: the address and email typed.
+    pub account: server_account::AccountForm,
+    /// One list of files: when the list was last asked for, and whether the server answered.
+    pub unified: unified::UnifiedUi,
     /// The window was asked to close with unsaved changes: the question shows.
     pub confirm_close: bool,
     /// A tab was asked to close with unsaved changes: the question for it, then its save.
@@ -806,7 +828,7 @@ impl Default for UiState {
             rename_file: false,
             ui_scale: ui_scale::plan(1.0, None, None),
             shortcuts_panel: false,
-            shortcuts_tab: figcraft_engine::keymap::Group::Essential,
+            shortcuts_tab: reissbrett_engine::keymap::Group::Essential,
             shortcuts_query: String::new(),
             shortcut_rebind: None,
             opacity_digit: None,
@@ -855,7 +877,7 @@ impl Default for UiState {
             render_ms: 0.0,
             quit: false,
             export_preview: false,
-            pdf_print: figcraft_doc::PrintSettings::default(),
+            pdf_print: reissbrett_doc::PrintSettings::default(),
             color_profile: None,
             style_picker: None,
             style_picker_popover: None,
@@ -897,6 +919,8 @@ impl Default for UiState {
             docked_plugins: Vec::new(),
             live: live::LiveUi::default(),
             online: online::OnlineUi::default(),
+            account: server_account::AccountForm::default(),
+            unified: unified::UnifiedUi::default(),
             confirm_close: false,
             close_tab: None,
             close_after_save_as: None,
@@ -913,7 +937,7 @@ pub(crate) struct PendingAck {
     pub(crate) reply: ControlReply,
 }
 
-/// The whole FigCraft UI.
+/// The whole Reißbrett UI.
 pub struct FigApp {
     pub session: Session,
     pub ui: UiState,
@@ -925,7 +949,7 @@ pub struct FigApp {
     /// faces for these CJK scripts ([`cjk`]) in this UI language's order.
     script_fonts: Option<(u8, &'static str)>,
     /// The tab (uid) and document version whose names were last checked for CJK scripts.
-    cjk_checked: Option<(u64, Arc<figcraft_doc::Document>)>,
+    cjk_checked: Option<(u64, Arc<reissbrett_doc::Document>)>,
     /// The language preference the UI strings follow (applied when it changes).
     language: Option<String>,
     /// A field had the keyboard when the last frame ended.
@@ -947,7 +971,7 @@ pub struct FigApp {
     /// The other windows (desktop app).
     pub windows: windows::Windows,
     /// `window.new` / `window.focus` asked for by commands, for the end of the frame.
-    window_requests: Vec<figcraft_engine::UiRequest>,
+    window_requests: Vec<reissbrett_engine::UiRequest>,
     /// Commands waiting for a server ([`FigApp::run_background`]) and what to do with their results.
     waiting: Vec<(String, Done)>,
     /// Native dialogs complete asynchronously so their modal event loop never re-enters winit.
@@ -956,7 +980,7 @@ pub struct FigApp {
     ui_context: Option<egui::Context>,
     /// The automation roots the app was started with: every frame and control request runs
     /// confined to them ([`windows::guard`]).
-    pub automation_roots: Option<Arc<figcraft_engine::file_access::Roots>>,
+    pub automation_roots: Option<Arc<reissbrett_engine::file_access::Roots>>,
     /// The active-document id when synthetic input was queued: a batch is dropped when the file
     /// changed before a UI pass applied it.
     pub(crate) control_input_doc: Option<u64>,
@@ -975,9 +999,9 @@ pub struct FigApp {
     pub(crate) control_input_queued: bool,
     /// The roots of the agent request whose `ui.input` batch is queued (#2740), for the window
     /// drawing now (each window's pane keeps its own, as with `control_input_doc`).
-    pub(crate) control_input_roots: Option<Arc<figcraft_engine::file_access::Roots>>,
+    pub(crate) control_input_roots: Option<Arc<reissbrett_engine::file_access::Roots>>,
     /// Those roots while a frame applies the batch ([`windows::guard`] confines it to them).
-    pub(crate) applied_roots: Option<Arc<figcraft_engine::file_access::Roots>>,
+    pub(crate) applied_roots: Option<Arc<reissbrett_engine::file_access::Roots>>,
     /// The viewport whose batch this frame took into its raw input (`applied_input`/`applied_acks`).
     pub(crate) applied_frame: Option<egui::ViewportId>,
     /// Monotonic time for background work and capture deadlines.
@@ -994,7 +1018,7 @@ pub struct FigApp {
     pub(crate) updates_rt: updates_ui::Runtime,
     /// The framework dialogs (the update dialogs), run once per frame after the main window's UI.
     pub framework_dialogs: craft_ui::dialog::DialogHost,
-    /// Who FigCraft is to the framework's dialogs ([`framework::host`]).
+    /// Who Reißbrett is to the framework's dialogs ([`framework::host`]).
     pub(crate) framework_host: std::sync::Arc<craft_host::Host>,
     /// Test-only count of the one IME observation each viewport pass makes.
     #[cfg(test)]

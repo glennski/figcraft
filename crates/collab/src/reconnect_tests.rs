@@ -2,7 +2,7 @@
 //! sequence number, catches up with the batches it missed (or a snapshot once they're no longer
 //! logged), settles what the server did with its batches meanwhile, and sends the rest.
 
-use figcraft_doc::{Document, NodeKind};
+use reissbrett_doc::{Document, NodeKind};
 
 use crate::message::{self, ClientMsg, Hello, ServerMsg};
 use crate::sim::Sim;
@@ -297,7 +297,7 @@ fn random_drops_and_reconnects_converge() {
 #[test]
 fn a_restored_session_with_clamped_settings_catches_up_by_snapshot() {
     use crate::change::{Change, DocProp, Json};
-    use figcraft_doc::{DesignReview, MAX_RADII};
+    use reissbrett_doc::{DesignReview, MAX_RADII};
 
     let mut s = Server::new(base(), "tok", Limits::default());
     let mut a = join(&mut s);
@@ -345,7 +345,7 @@ fn a_restored_session_with_clamped_settings_catches_up_by_snapshot() {
 #[test]
 fn a_restored_session_within_the_limits_resumes_from_the_log() {
     use crate::change::{Change, DocProp, Json};
-    use figcraft_doc::DesignReview;
+    use reissbrett_doc::DesignReview;
 
     let mut s = Server::new(base(), "tok", Limits::default());
     let mut a = join(&mut s);

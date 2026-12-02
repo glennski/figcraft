@@ -5,9 +5,9 @@
 
 use egui::accesskit::Role;
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, Rect, Shape};
-use figcraft_engine::Session;
-use figcraft_engine::online::OnlineFile;
-use figcraft_engine::templates::TEMPLATES;
+use reissbrett_engine::Session;
+use reissbrett_engine::online::OnlineFile;
+use reissbrett_engine::templates::TEMPLATES;
 use serde_json::json;
 
 use crate::home::{Section, cached_thumbnails};
@@ -224,14 +224,14 @@ fn home_search_finds_known_files_and_opens_an_existing_tab() {
 
 #[test]
 fn home_search_shows_a_saved_files_preview() {
-    let dir = std::env::temp_dir().join(format!("figcraft-home-search-preview-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("reissbrett-home-search-preview-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("Search preview.figcraft");
     let image = image::RgbaImage::from_pixel(64, 32, image::Rgba([30, 140, 210, 255]));
     let mut png = Vec::new();
     image.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
-    let doc = figcraft_doc::Document::new("Search preview");
-    std::fs::write(&path, figcraft_format::save_bytes(&doc, Some(&png)).unwrap()).unwrap();
+    let doc = reissbrett_doc::Document::new("Search preview");
+    std::fs::write(&path, reissbrett_format::save_bytes(&doc, Some(&png)).unwrap()).unwrap();
 
     let mut session = Session::empty();
     session.prefs.recent_files.push(path.to_string_lossy().into_owned());
@@ -277,7 +277,7 @@ fn home_search_field_filters_as_typed_and_a_section_click_clears_it() {
 /// the selection are still there (nothing is read again).
 #[test]
 fn a_search_keeps_the_other_recent_files_pictures_and_the_selection() {
-    let dir = std::env::temp_dir().join(format!("figcraft-home-search-cache-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("reissbrett-home-search-cache-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let mut png = Vec::new();
     image::RgbaImage::from_pixel(8, 8, image::Rgba([30, 140, 210, 255]))
@@ -287,7 +287,7 @@ fn a_search_keeps_the_other_recent_files_pictures_and_the_selection() {
         .into_iter()
         .map(|name| {
             let path = dir.join(format!("{name}.figcraft"));
-            std::fs::write(&path, figcraft_format::save_bytes(&figcraft_doc::Document::new(name), Some(&png)).unwrap()).unwrap();
+            std::fs::write(&path, reissbrett_format::save_bytes(&reissbrett_doc::Document::new(name), Some(&png)).unwrap()).unwrap();
             path.to_string_lossy().into_owned()
         })
         .collect();
@@ -448,7 +448,7 @@ fn the_getting_started_card_closes_stays_closed_and_comes_back_from_help() {
     assert!(!has_text(&s, "Getting started") && !has_text(&s, "Draw a frame"));
     assert!(has_text(&s, "Start from a template"), "the rest of the screen stays");
     // The preference is kept with the others, so it stays closed next time.
-    let kept: figcraft_engine::Prefs = serde_json::from_value(serde_json::to_value(&u.app.session.prefs).unwrap()).unwrap();
+    let kept: reissbrett_engine::Prefs = serde_json::from_value(serde_json::to_value(&u.app.session.prefs).unwrap()).unwrap();
     assert!(kept.getting_started_dismissed);
     // Help ▸ Getting started: back on the home screen, from wherever.
     u.app.run("file.new", json!({}));
@@ -492,7 +492,7 @@ impl Temp {
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
         let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!("figcraft-home-drop-{}-{stamp}-{n}", std::process::id()));
+        let path = std::env::temp_dir().join(format!("reissbrett-home-drop-{}-{stamp}-{n}", std::process::id()));
         std::fs::create_dir(&path).unwrap();
         Self(path)
     }
@@ -568,7 +568,7 @@ fn dropping_a_file_without_one_on_disk_opens_it_as_a_new_unsaved_document() {
     assert_eq!(u.app.ui.last_error, None);
     assert_eq!(u.app.session.docs.len(), 1, "the dropped contents open");
     assert_eq!(u.app.session.docs[0].path, None, "with no save path made up for them");
-    assert!(u.app.session.docs[0].doc.nodes().any(|n| matches!(n.kind, figcraft_doc::NodeKind::Rectangle)), "the SVG's content");
+    assert!(u.app.session.docs[0].doc.nodes().any(|n| matches!(n.kind, reissbrett_doc::NodeKind::Rectangle)), "the SVG's content");
     assert!(!u.app.ui.home, "and the editor shows it");
     assert!(!path.exists(), "nothing is written");
 }
@@ -614,7 +614,7 @@ fn a_dropped_file_whose_contents_arrive_later_opens_once_they_do() {
     assert_eq!(u.app.ui.last_error, None);
     assert_eq!(u.app.session.docs.len(), 1, "the contents open");
     assert_eq!(u.app.session.docs[0].path, None);
-    assert!(u.app.session.docs[0].doc.nodes().any(|n| matches!(n.kind, figcraft_doc::NodeKind::Rectangle)), "the SVG's content");
+    assert!(u.app.session.docs[0].doc.nodes().any(|n| matches!(n.kind, reissbrett_doc::NodeKind::Rectangle)), "the SVG's content");
     assert!(!u.app.ui.home);
 }
 
@@ -787,7 +787,7 @@ fn canvas_import_uses_queued_page_and_restores_the_page_selected_while_waiting()
     let second_page = session.page().unwrap();
     let second_page_shape = session.execute("node.create", &json!({"type": "rectangle", "x": 30, "y": 40, "width": 12, "height": 14})).unwrap()["id"]
         .as_u64()
-        .map(figcraft_doc::NodeId)
+        .map(reissbrett_doc::NodeId)
         .unwrap();
     session.execute("page.select", &json!({"id": first_page})).unwrap();
     session.execute("file.new", &json!({"name": "Other tab"})).unwrap();

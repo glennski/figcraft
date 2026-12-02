@@ -1,4 +1,4 @@
-//! Local libraries (the data model is in [`figcraft_doc::library`]).
+//! Local libraries (the data model is in [`reissbrett_doc::library`]).
 //!
 //! - **Publish** ([`publish`]): the chosen components, component sets, styles and variable
 //!   collections, and every asset, style and variable they use, are copied into a snapshot. Each
@@ -14,8 +14,8 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
-use figcraft_doc::proto::Action;
-use figcraft_doc::{
+use reissbrett_doc::proto::Action;
+use reissbrett_doc::{
     Collection, CollectionId, Document, ImportedComponent, ImportedRecord, ImportedStyle, LibraryAsset, LibraryCollection, LibraryLink,
     LibraryManifest, LibraryStyle, LibraryVariable, Node, NodeId, NodeKind, PropDef, PublishedLibrary, Style, StyleKind, Variable, VariableId,
     Variables, node_images, paint_images, used_images,
@@ -386,7 +386,7 @@ fn same_asset(a: &Document, b: &Document, root: NodeId) -> bool {
 /// A new, unique library id.
 fn new_library_id(doc: &Document, seed: u64) -> String {
     let now = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
-    let h = figcraft_format::image_hash(format!("{}|{now}|{seed}|{}", doc.name, doc.node_count()).as_bytes());
+    let h = reissbrett_format::image_hash(format!("{}|{now}|{seed}|{}", doc.name, doc.node_count()).as_bytes());
     h.get(..16).map(str::to_string).unwrap_or(h)
 }
 
@@ -676,7 +676,7 @@ pub(crate) fn settled(mut lib: PublishedLibrary) -> PublishedLibrary {
 #[cfg(not(target_arch = "wasm32"))]
 fn read_file(path: &str) -> std::result::Result<PublishedLibrary, String> {
     let f = crate::file_access::open(path).map_err(|e| e.to_string())?;
-    match figcraft_format::read_library(std::io::BufReader::new(f)) {
+    match reissbrett_format::read_library(std::io::BufReader::new(f)) {
         Ok(Some(lib)) => Ok(settled(lib)),
         Ok(None) => Err(format!("{path} has no published library: open it and publish it first (Libraries ▸ Publish library…)")),
         Err(e) => Err(format!("{path}: {e}")),
@@ -1048,10 +1048,10 @@ fn localize(n: &mut Node, src: &Document, map: &BTreeMap<NodeId, NodeId>, styles
         n.bound = std::mem::take(&mut n.bound).into_iter().filter_map(|(f, v)| vars.variables.get(&v).map(|l| (f, l.clone()))).collect();
         n.var_modes = std::mem::take(&mut n.var_modes).into_iter().filter_map(|(c, m)| vars.collections.get(&c).map(|l| (l.clone(), m))).collect();
     }
-    n.plugin_data.remove("figcraft.thumbnail");
+    n.plugin_data.remove("reissbrett.thumbnail");
     for it in &mut n.interactions {
         // Variable actions stay with the library's file.
-        figcraft_doc::proto::retain_deep(&mut it.actions, &mut |a| {
+        reissbrett_doc::proto::retain_deep(&mut it.actions, &mut |a| {
             !matches!(a, Action::SetVariable { .. } | Action::SetVariableMode { .. } | Action::Conditional { .. })
                 && a.dest().is_none_or(|d| map.contains_key(&d))
         });
@@ -1280,7 +1280,7 @@ pub fn prune(doc: &mut Document, library: &str) -> Result<()> {
     }
     // Collections the remaining variables are in, or layers (and their prototype actions) choose a
     // mode of.
-    let action_modes = doc.nodes().flat_map(|n| &n.interactions).flat_map(|it| figcraft_doc::proto::walk(&it.actions)).filter_map(|a| match a {
+    let action_modes = doc.nodes().flat_map(|n| &n.interactions).flat_map(|it| reissbrett_doc::proto::walk(&it.actions)).filter_map(|a| match a {
         Action::SetVariableMode { collection, .. } => Some(collection),
         _ => None,
     });

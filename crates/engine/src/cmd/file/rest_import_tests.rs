@@ -152,7 +152,7 @@ fn save_as_data_hands_back_the_file_and_marks_it_saved_once_delivered() {
 
 #[test]
 fn open_and_import_rest_json() {
-    let dir = std::env::temp_dir().join(format!("figcraft-rest-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("reissbrett-rest-{}", std::process::id()));
     std::fs::create_dir_all(dir.join("images")).unwrap();
     let png = {
         let mut d = Document::new("x");
@@ -172,7 +172,7 @@ fn open_and_import_rest_json() {
     assert_eq!(s.ds().unwrap().path, None, "an import is never saved over its JSON");
     let doc = s.doc().unwrap();
     let photo = doc.nodes().find(|n| n.name == "Photo").unwrap();
-    let figcraft_color::PaintKind::Image(img) = &photo.fills[0].kind else { panic!() };
+    let reissbrett_color::PaintKind::Image(img) = &photo.fills[0].kind else { panic!() };
     assert_eq!(doc.images.get(&img.image).map(|i| (i.width, i.height)), Some((3, 2)), "read from images/ next to the file");
 
     // Import into another document: pages are appended and references follow the new ids.

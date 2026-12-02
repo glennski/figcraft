@@ -5,9 +5,9 @@
 
 use std::sync::{Arc, Mutex};
 
-use figcraft_collab::message::{ClientMsg, ServerMsg};
-use figcraft_collab::{Client, Outgoing, Server};
-use figcraft_doc::NodeId;
+use reissbrett_collab::message::{ClientMsg, ServerMsg};
+use reissbrett_collab::{Client, Outgoing, Server};
+use reissbrett_doc::NodeId;
 use serde_json::{Value, json};
 
 use crate::live::{Event, PUBLISHING, Presence, Role, Signal, Status};
@@ -213,7 +213,7 @@ fn a_join_shows_where_it_started_until_its_file_opens() {
     let p = s.live_summary();
     assert_eq!((&p["status"], &p["sessions"][0]["status"], &p["sessions"][0]["document"]), (&json!("off"), &json!("connecting"), &Value::Null));
     // Its file opens as a tab of its own, in front, with the session.
-    let mut theirs = figcraft_doc::Document::new("Team file");
+    let mut theirs = reissbrett_doc::Document::new("Team file");
     theirs.repair();
     let (_, me, welcome) = serve(&theirs);
     feed(&mut s, &script, join, vec![Event::Welcome { info: info(Role::Guest, me), peers: vec![peer(1, "Hana")] }, welcome]);

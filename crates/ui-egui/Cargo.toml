@@ -1,9 +1,9 @@
 [package]
-name = "figcraft-ui-egui"
+name = "reissbrett-ui-egui"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "FigCraft egui frontend (the Figma-style UI: canvas, toolbar, layers, design and prototype panels, menus); swappable: nothing below depends on it"
+description = "Reissbrett egui frontend (the Figma-style UI: canvas, toolbar, layers, design and prototype panels, menus); swappable: nothing below depends on it"
 
 [lints]
 workspace = true
@@ -17,15 +17,15 @@ craft-i18n = { workspace = true }
 craft-keymap = { workspace = true }
 craft-theme = { workspace = true }
 craft-window = { workspace = true }
-figcraft-geom = { workspace = true }
-figcraft-color = { workspace = true }
-figcraft-doc = { workspace = true }
-figcraft-text = { workspace = true }
-figcraft-layout = { workspace = true }
-figcraft-render = { workspace = true }
-figcraft-pathops = { workspace = true }
-figcraft-engine = { workspace = true }
-figcraft-format = { workspace = true }
+reissbrett-geom = { workspace = true }
+reissbrett-color = { workspace = true }
+reissbrett-doc = { workspace = true }
+reissbrett-text = { workspace = true }
+reissbrett-layout = { workspace = true }
+reissbrett-render = { workspace = true }
+reissbrett-pathops = { workspace = true }
+reissbrett-engine = { workspace = true }
+reissbrett-format = { workspace = true }
 egui = { workspace = true, features = ["default_fonts", "monochrome_emoji_fonts"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -54,6 +54,6 @@ egui = { workspace = true, features = ["default_fonts", "monochrome_emoji_fonts"
 craft-update = { workspace = true }
 # The in-app agent: HTTP providers and a worker thread, so desktop only (the browser build shows
 # the panel's setup card through the stub in `panels/layers.rs`).
-figcraft-agent = { workspace = true }
+reissbrett-agent = { workspace = true }
 # Colour emoji (COLR, sbix, CBDT) in the UI from the system's emoji face; the web build has none.
 craft-ui = { workspace = true, features = ["color_fonts"] }

@@ -181,7 +181,7 @@ impl Session {
         let inv = pw.inverse();
         // Anchors and handles into the parent's space.
         let pts: Vec<(Point, Point, Point)> = pen.points.iter().map(|(p, i, o)| (inv * *p, inv * (*p + *i), inv * (*p + *o))).collect();
-        let mut path = figcraft_geom::BezPath::new();
+        let mut path = reissbrett_geom::BezPath::new();
         for (k, (p, _, _)) in pts.iter().enumerate() {
             if k == 0 {
                 path.move_to(*p);
@@ -195,7 +195,7 @@ impl Session {
             path.curve_to(last.2, first.1, first.0);
             path.close_path();
         }
-        use figcraft_geom::Shape;
+        use reissbrett_geom::Shape;
         let bb = path.bounding_box();
         path.apply_affine(Affine::translate((-bb.x0, -bb.y0)));
         let mut net = VectorNetwork::from_path(&path);
@@ -220,7 +220,7 @@ impl Session {
                 let id = doc.alloc_id();
                 let mut n = Node::new(id, NodeKind::Vector { network: VectorNetwork::default().into() }, "Vector", 0.0, 0.0);
                 n.fills.clear();
-                n.strokes = vec![figcraft_color::Paint::solid(figcraft_color::Color::BLACK)];
+                n.strokes = vec![reissbrett_color::Paint::solid(reissbrett_color::Color::BLACK)];
                 n.stroke.align = StrokeAlign::Center;
                 doc.insert(n, parent, None)?;
                 id
@@ -232,7 +232,7 @@ impl Session {
         n.height = bb.height();
         n.transform = Affine::translate((bb.x0, bb.y0));
         if pen.closed && n.fills.is_empty() {
-            n.fills = vec![figcraft_color::Paint::solid(figcraft_color::Color::DEFAULT_SHAPE)];
+            n.fills = vec![reissbrett_color::Paint::solid(reissbrett_color::Color::DEFAULT_SHAPE)];
         }
         ds.selection = vec![id];
         ds.revision += 1;
@@ -345,7 +345,7 @@ impl Session {
     /// The tip the ink cursor (`Cursor::Ink`) shows at page point `p` at `zoom` (screen pixels per page
     /// unit): the colour a stroke started there takes and its width on screen, or for the Eraser no
     /// colour and the width it reaches. `None` for the other tools.
-    pub fn ink_tip(&self, p: figcraft_geom::Point, zoom: f64) -> Option<(Option<figcraft_color::Color>, f64)> {
+    pub fn ink_tip(&self, p: reissbrett_geom::Point, zoom: f64) -> Option<(Option<reissbrett_color::Color>, f64)> {
         let tool = self.tool.tool;
         if tool == ToolId::Eraser {
             return Some((None, 2.0 * self.tool.board.eraser_reach()));
@@ -357,7 +357,7 @@ impl Session {
 
     /// The colour a Pencil stroke starting at `p` will have: the one chosen for it, else (it goes
     /// into the frame under `p`, else the page) white when that is dark (`pencil_color`).
-    pub(super) fn pencil_color_at(&self, p: figcraft_geom::Point) -> Result<figcraft_color::Color> {
+    pub(super) fn pencil_color_at(&self, p: reissbrett_geom::Point) -> Result<reissbrett_color::Color> {
         if let Some(c) = self.tool.pencil_ink.color {
             return Ok(c);
         }
@@ -370,13 +370,13 @@ impl Session {
 
 /// Fit a curve through the samples without overshooting when a stroke turns back or nearly
 /// follows a straight line (#1741).
-pub(super) fn fitted_ink_path(points: &[Point]) -> figcraft_geom::BezPath {
-    let mut poly = figcraft_geom::BezPath::new();
+pub(super) fn fitted_ink_path(points: &[Point]) -> reissbrett_geom::BezPath {
+    let mut poly = reissbrett_geom::BezPath::new();
     if let Some((first, rest)) = points.split_first() {
         poly.move_to(*first);
         for point in rest {
             poly.line_to(*point);
         }
     }
-    figcraft_geom::simplify_path(&poly, 0.75)
+    reissbrett_geom::simplify_path(&poly, 0.75)
 }

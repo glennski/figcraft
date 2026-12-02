@@ -1,6 +1,6 @@
 # The in-app agent (harness)
 
-FigCraft can run an AI agent **inside the app**: the Agent tab of the left sidebar, which edits the
+Reißbrett can run an AI agent **inside the app**: the Agent tab of the left sidebar, which edits the
 open document through the same commands and tools an external MCP client uses. This document is
 the module's contract: what it is made of, which lines it adds to the upstream tree, how to keep
 those lines rebasing cleanly, and what it deliberately does not do.
@@ -62,7 +62,7 @@ offers a few example requests, or the connection choices when nothing is connect
   icon set by name with style, stroke and size; tone, imagery, contrast, notes), makes or updates
   it: the page, moved first; through `command.batch` in one undo step the Primitives collection
   (ten-step OKLCH ramps), Theme (roles aliasing them, Light and Dark), Sizes (space, radius,
-  border, icon), ten text styles, three shadow styles and FigCraft's design review settings
+  border, icon), ten text styles, three shadow styles and Reißbrett's design review settings
   (`design.configure`: grid, radii, brand colours, AA/AAA preset); and a *Design guidelines* text
   on the page with the choices tokens can't hold. Running it again updates them instead of making
   copies. Icons are never downloaded: the agent draws them in the named set's manner or the person
@@ -91,7 +91,7 @@ offers a few example requests, or the connection choices when nothing is connect
   becomes a chip and its instructions go with the request (the bubble shows `/Name`). The model
   is told the list (names and descriptions, once per conversation and again when it changed) and
   loads one with the `load_skill` tool: the API-key loop answers it itself, and the loopback MCP
-  endpoint adds it to FigCraft's tools for Claude Code, Codex and OpenCode.
+  endpoint adds it to Reißbrett's tools for Claude Code, Codex and OpenCode.
 - **Ask agent.** The canvas's context menu, for a selection, starts with *Ask agent…* (open the tab
   with the selection attached and the composer focused) and *Agent quick actions* (tidy up, make a
   component with variants, three variations, a contrast check), which send at once. ⌘⇧M
@@ -114,14 +114,14 @@ offers a few example requests, or the connection choices when nothing is connect
 
 | Piece | Crate | Layer |
 |---|---|---|
-| Provider adapters, the tool-call loop, the bridge | `crates/agent` (`figcraft-agent`) | L6 |
+| Provider adapters, the tool-call loop, the bridge | `crates/agent` (`reissbrett-agent`) | L6 |
 | The panel (composer, conversation, setup) | `crates/ui-egui/src/chat.rs` (ours) | L6 |
-| Tool surface | `figcraft-mcp`'s `tool_definitions` / `call_tool` (unchanged) | L6 |
-| Command execution | `figcraft-ui-egui`'s control queue (unchanged) | L6 |
+| Tool surface | `reissbrett-mcp`'s `tool_definitions` / `call_tool` (unchanged) | L6 |
+| Command execution | `reissbrett-ui-egui`'s control queue (unchanged) | L6 |
 
 The agent is **not** a second implementation of the tool set. It implements
-[`figcraft_mcp::Backend`] over a channel to the UI thread, so every tool call becomes the same
-control request `figcraft-cli mcp --attach` sends. Window routing, screenshot admission, automation
+[`reissbrett_mcp::Backend`] over a channel to the UI thread, so every tool call becomes the same
+control request `reissbrett-cli mcp --attach` sends. Window routing, screenshot admission, automation
 roots and command behaviour are therefore identical for both.
 
 ```
@@ -135,7 +135,7 @@ Remote (Backend) ── Call ──► Chat::take_bridge_calls ──► app.con
                                                               │
                                               control::handle │ (UI thread)
                                                               ▼
-                                                        FigCraft session
+                                                        Reißbrett session
 ```
 
 ## Connecting a model
@@ -144,7 +144,7 @@ The **Connections** screen (the `…` button in the header, or the empty tab) ha
 neither asks for an endpoint, a model id or token limits.
 
 **Use a subscription** runs a command-line agent the person already installed and signed in to,
-so their own plan pays for it and FigCraft never holds that login:
+so their own plan pays for it and Reißbrett never holds that login:
 
 | Card | Program | Plan |
 |---|---|---|
@@ -161,9 +161,9 @@ Code with `-p --output-format stream-json --include-partial-messages`, Codex wit
 OpenCode with `run --format json`. The program keeps the conversation and the next turn resumes it
 by the session id it reported (kept in `<slug>.context.json`). Its built-in tools are left out
 (Claude Code: `--tools "" --strict-mcp-config`; OpenCode: an agent whose only tools are
-`figcraft_*`; Codex: a read-only sandbox) and FigCraft's tools are attached over MCP:
+`reissbrett_*`; Codex: a read-only sandbox) and Reißbrett's tools are attached over MCP:
 
-`mcp_http.rs` serves `figcraft_mcp::Server` on `127.0.0.1:<random port>/mcp` for the length of the
+`mcp_http.rs` serves `reissbrett_mcp::Server` on `127.0.0.1:<random port>/mcp` for the length of the
 conversation (Streamable HTTP, JSON answers only). It needs the bearer token handed to the child,
 and refuses a request with an `Origin` header or a non-loopback `Host`. Its tool calls go through
 the same Ask/Auto gate and the same bridge as the in-app loop, and their cards reach the panel from
@@ -198,7 +198,7 @@ empty model means the program's default).
 
 ## Tools and permissions
 
-The tool set is `figcraft_mcp::tool_definitions()` — `run_command`, `batch`, `create_node`,
+The tool set is `reissbrett_mcp::tool_definitions()` — `run_command`, `batch`, `create_node`,
 `set_properties`, `inspect_document`, `design_context`, `screenshot`, `export`, `undo`, and the
 rest. Tool results are translated to each dialect (OpenAI: `tool` messages plus a user message for
 images; Anthropic: `tool_result` blocks, images inside them).
@@ -213,7 +213,7 @@ Two permission modes, toggled in the composer:
 A denial is returned to the model as a tool error, so it can continue with what it may do. Even in
 Auto, a confined app (`--automation-read-root`) confines the agent's writes.
 
-Every command runs with `agent: "FigCraft Agent"`, so the app shows the agent's avatar and outline
+Every command runs with `agent: "Reißbrett Agent"`, so the app shows the agent's avatar and outline
 while it works and signs the comments it makes.
 
 ## Self-review
@@ -291,9 +291,9 @@ frame that only holds it, pages and library copies are left out.
 
 | File | Change |
 |---|---|
-| `Cargo.toml` | `figcraft-agent` workspace member and `ureq` |
+| `Cargo.toml` | `reissbrett-agent` workspace member and `ureq` |
 | `crates/agent/**` | new crate (ours entirely) |
-| `crates/ui-egui/Cargo.toml` | depends on `figcraft-agent` |
+| `crates/ui-egui/Cargo.toml` | depends on `reissbrett-agent` |
 | `crates/ui-egui/src/lib.rs` | `pub mod chat;` and `FigApp.chat` |
 | `crates/ui-egui/src/state.rs` | `LeftTab::Agent` |
 | `crates/ui-egui/src/app.rs` | initialise `chat`; read `agents.json` on the first frame and open on the Agent tab; ⌘⇧M (`chat::shortcut`); the panel's accessible name for the tab |
@@ -302,7 +302,7 @@ frame that only holds it, pages and library copies are left out.
 | `crates/ui-egui/src/control.rs` | drain bridge calls, pump replies (two call sites); `ui.set {leftTab: "agent"}` |
 | `crates/ui-egui/src/menus.rs` | the canvas context menu's Agent entries (one call, for a selection) |
 | `crates/ui-egui/src/services.rs` | `agent_config_path` (defaulted method, no breakage) |
-| `apps/figcraft/src/services.rs` | the desktop path for `agents.json` |
+| `apps/reissbrett/src/services.rs` | the desktop path for `agents.json` |
 | `xtask/src/layers.rs` | table entry and two same-layer pairs |
 
 Everything else lives in files upstream does not touch. Keep the table above current: it is the

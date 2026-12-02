@@ -1,8 +1,8 @@
-//! FigCraft text: fonts, shaping and layout.
+//! Reißbrett text: fonts, shaping and layout.
 //!
 //! Fonts come from the optional craft-fonts build input (Inter and friends, embedded at build time)
 //! and, on desktop, from the system's font folders. [`layout`] turns a text node's
-//! [`TextData`](figcraft_doc::TextData) into positioned glyphs, lines and decorations; the renderer
+//! [`TextData`](reissbrett_doc::TextData) into positioned glyphs, lines and decorations; the renderer
 //! fills [`Glyph::path`]s and the editor uses [`TextLayout::caret`] / [`TextLayout::hit`].
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
@@ -26,18 +26,18 @@ pub use fontdb::{
 pub use layout::{Decoration, Glyph, Line, TextLayout, layout};
 pub use onpath::OnPath;
 
-use figcraft_doc::{Node, NodeKind, TextAlignV, TextAutoResize};
+use reissbrett_doc::{Node, NodeKind, TextAlignV, TextAutoResize};
 
 /// One cached layout: the exact text and box it was made for.
 struct Cached {
-    text: figcraft_doc::TextData,
+    text: reissbrett_doc::TextData,
     w: Option<u64>,
     h: Option<u64>,
     layout: std::sync::Arc<TextLayout>,
 }
 
 impl Cached {
-    fn is_for(&self, t: &figcraft_doc::TextData, w: Option<u64>, h: Option<u64>) -> bool {
+    fn is_for(&self, t: &reissbrett_doc::TextData, w: Option<u64>, h: Option<u64>) -> bool {
         self.w == w && self.h == h && self.text == *t
     }
 }
@@ -77,7 +77,7 @@ pub fn layout_generation() -> u64 {
 }
 
 /// The parts of a text that usually tell texts apart, hashed cheaply (no formatting).
-fn fingerprint(t: &figcraft_doc::TextData, w: Option<u64>, h: Option<u64>) -> u64 {
+fn fingerprint(t: &reissbrett_doc::TextData, w: Option<u64>, h: Option<u64>) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut hs = std::collections::hash_map::DefaultHasher::new();
     t.characters.hash(&mut hs);
@@ -90,7 +90,7 @@ fn fingerprint(t: &figcraft_doc::TextData, w: Option<u64>, h: Option<u64>) -> u6
 }
 
 /// Layout with a process-wide cache keyed by the text content/style and box size.
-pub fn layout_cached(t: &figcraft_doc::TextData, w: Option<f64>, h: Option<f64>) -> std::sync::Arc<TextLayout> {
+pub fn layout_cached(t: &reissbrett_doc::TextData, w: Option<f64>, h: Option<f64>) -> std::sync::Arc<TextLayout> {
     let (wb, hb) = (w.map(f64::to_bits), h.map(f64::to_bits));
     let key = fingerprint(t, wb, hb);
     let started = {
@@ -107,7 +107,7 @@ pub fn layout_cached(t: &figcraft_doc::TextData, w: Option<f64>, h: Option<f64>)
 /// old ones); returns it either way.
 fn store_layout(
     key: u64,
-    t: &figcraft_doc::TextData,
+    t: &reissbrett_doc::TextData,
     (wb, hb): (Option<u64>, Option<u64>),
     l: std::sync::Arc<TextLayout>,
     started: u64,

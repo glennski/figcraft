@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 
 use crate::Session;
 use crate::params::id_of;
-use figcraft_doc::NodeId;
+use reissbrett_doc::NodeId;
 
 fn frame(s: &mut Session, parent: Option<NodeId>, w: f64, h: f64, rotation: f64) -> NodeId {
     let mut p = json!({"x": 10, "y": 20, "width": w, "height": h});

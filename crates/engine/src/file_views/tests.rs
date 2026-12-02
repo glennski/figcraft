@@ -25,7 +25,7 @@ impl Drop for Dir {
 }
 
 fn dir(name: &str) -> Dir {
-    let d = std::env::temp_dir().join(format!("figcraft-file-views-{}-{name}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("reissbrett-file-views-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&d).unwrap();
     Dir(d)
 }

@@ -1,6 +1,6 @@
 use super::*;
 use crate::model::{Grad, GroupItem, GroupXf, NativeStroke, PathItem};
-use figcraft_geom::{BezPath, Rect};
+use reissbrett_geom::{BezPath, Rect};
 
 fn path(fill: Option<Fill>, cap: &'static str, join: &'static str, c: Color) -> Item {
     let mut data = BezPath::new();

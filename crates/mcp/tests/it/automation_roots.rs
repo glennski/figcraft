@@ -3,17 +3,17 @@
 
 use std::path::PathBuf;
 
-use figcraft_engine::file_access::Roots;
-use figcraft_mcp::Server;
+use reissbrett_engine::file_access::Roots;
+use reissbrett_mcp::Server;
 use serde_json::{Value, json};
 
-/// `<tmp>/figcraft-mcp-roots-<name>-<pid>` with `in/` (read root), `out/` (write root),
+/// `<tmp>/reissbrett-mcp-roots-<name>-<pid>` with `in/` (read root), `out/` (write root),
 /// `outside/` and `out2/` (named like the write root, outside it).
 struct Dirs(PathBuf);
 
 impl Dirs {
     fn new(name: &str) -> Self {
-        let d = std::env::temp_dir().join(format!("figcraft-mcp-roots-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("reissbrett-mcp-roots-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         for sub in ["in", "out", "outside", "out2"] {
             std::fs::create_dir_all(d.join(sub)).unwrap();
@@ -113,7 +113,7 @@ fn initialize_names_the_roots_and_no_roots_changes_nothing() {
         serde_json::from_str(&s.handle_line(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#).unwrap())
             .unwrap();
     let ins = r["result"]["instructions"].as_str().unwrap();
-    assert!(ins.contains("only these folders may be read") && ins.contains("figcraft-mcp-roots-init"), "{ins}");
+    assert!(ins.contains("only these folders may be read") && ins.contains("reissbrett-mcp-roots-init"), "{ins}");
     let mut free = Server::headless();
     let r: Value = serde_json::from_str(
         &free.handle_line(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#).unwrap(),

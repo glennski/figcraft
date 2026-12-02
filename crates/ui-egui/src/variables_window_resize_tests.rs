@@ -2,7 +2,7 @@
 //! a minimum size, and keeps its size when it is closed and opened again (#2354); wider, it shows more mode columns (#2572).
 
 use egui::{Event, Id, Pos2, Rect, vec2};
-use figcraft_engine::Session;
+use reissbrett_engine::Session;
 use serde_json::json;
 
 use crate::layers_drag_tests::Ui;

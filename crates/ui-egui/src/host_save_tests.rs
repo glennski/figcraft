@@ -4,7 +4,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use figcraft_engine::Session;
+use reissbrett_engine::Session;
 use serde_json::json;
 
 use crate::{FigApp, Services};
@@ -64,7 +64,7 @@ fn without_a_host_file_or_for_a_copy_format_save_is_a_save_as() {
 /// the files it was handed wait here; exports still arrive as plain downloads.
 #[derive(Default)]
 struct Confirming {
-    documents: std::rc::Rc<std::cell::RefCell<Vec<(String, figcraft_engine::cmd::file::FileSnapshot)>>>,
+    documents: std::rc::Rc<std::cell::RefCell<Vec<(String, reissbrett_engine::cmd::file::FileSnapshot)>>>,
     downloads: Saved,
 }
 
@@ -76,13 +76,13 @@ impl Services for Confirming {
         self.downloads.lock().unwrap().push(name.to_string());
         true
     }
-    fn deliver_document(&mut self, name: &str, _bytes: &[u8], file: figcraft_engine::cmd::file::FileSnapshot) -> crate::Delivery {
+    fn deliver_document(&mut self, name: &str, _bytes: &[u8], file: reissbrett_engine::cmd::file::FileSnapshot) -> crate::Delivery {
         self.documents.borrow_mut().push((name.to_string(), file));
         crate::Delivery::Pending
     }
 }
 
-type Documents = std::rc::Rc<std::cell::RefCell<Vec<(String, figcraft_engine::cmd::file::FileSnapshot)>>>;
+type Documents = std::rc::Rc<std::cell::RefCell<Vec<(String, reissbrett_engine::cmd::file::FileSnapshot)>>>;
 
 fn confirming() -> (FigApp, Documents, Saved) {
     let host = Confirming::default();
@@ -136,7 +136,7 @@ fn a_save_the_host_did_not_store_stays_unsaved_and_says_why() {
 fn exports_are_never_document_saves() {
     let (mut app, documents, downloads) = confirming();
     let id = app.session.ds().unwrap().selection[0];
-    crate::export_panel::save_one(&mut app, &[id], &figcraft_doc::ExportSetting::default(), "Rectangle.png");
+    crate::export_panel::save_one(&mut app, &[id], &reissbrett_doc::ExportSetting::default(), "Rectangle.png");
     assert!(documents.borrow().is_empty());
     assert_eq!(downloads.lock().unwrap().as_slice(), ["Rectangle.png"]);
     assert!(app.session.ds().unwrap().is_dirty(), "an export saves nothing");

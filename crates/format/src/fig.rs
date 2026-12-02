@@ -73,7 +73,7 @@ mod vector_scale_tests;
 
 use std::collections::BTreeMap;
 
-use figcraft_doc::{Document, FileKind};
+use reissbrett_doc::{Document, FileKind};
 
 pub use export::{SCHEMA as EXPORT_SCHEMA, export, pack_canvas};
 
@@ -88,7 +88,7 @@ use craft_fig::{MAX_CANVAS, chunks, network};
 pub(crate) use craft_figma_rest::style_name;
 
 /// Largest image member read.
-const MAX_IMAGE: u64 = figcraft_doc::ImageData::MAX_BYTES;
+const MAX_IMAGE: u64 = reissbrett_doc::ImageData::MAX_BYTES;
 /// Total decompressed ZIP image bytes read per import: the native image budget (`IMAGE_BUDGET`) on
 /// 64-bit targets, lower on 32-bit targets to leave address space for the canvas, layers and
 /// decoded pixels.

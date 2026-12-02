@@ -5,7 +5,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use figcraft_doc::{Document, NodeId, NodeKind, StyleKind, VariableValue, Variables};
+use reissbrett_doc::{Document, NodeId, NodeKind, StyleKind, VariableValue, Variables};
 use serde_json::{Value, json};
 
 use crate::cmd::CommandSpec;
@@ -25,7 +25,7 @@ pub struct Missing {
 
 /// The families `doc` names that the font database doesn't have, by name. On the desktop the
 /// installed fonts are indexed in the background: ask once that's done
-/// (`figcraft_text::installed_fonts_known`), or every installed family counts as missing.
+/// (`reissbrett_text::installed_fonts_known`), or every installed family counts as missing.
 pub fn missing(doc: &Document) -> Vec<Missing> {
     // Lower-case family → (spelling, layers).
     let mut used: BTreeMap<String, (String, usize)> = BTreeMap::new();
@@ -64,7 +64,7 @@ pub fn missing(doc: &Document) -> Vec<Missing> {
         }
     }
     used.into_values()
-        .filter(|(family, _)| !figcraft_text::has_family(family))
+        .filter(|(family, _)| !reissbrett_text::has_family(family))
         .map(|(family, layers)| Missing { source: source(&family), family, layers })
         .collect()
 }
@@ -143,7 +143,7 @@ pub fn refit(doc: &mut Document, under: Option<&[NodeId]>, families: Option<&[St
                     || t.spans().iter().any(|(_, _, st)| w.contains(&st.font_family.trim().to_lowercase()))
             };
             want.as_ref().is_none_or(uses)
-                && figcraft_text::auto_size(n).is_some_and(|(w, h)| (w - n.width).abs() > 1e-6 || (h - n.height).abs() > 1e-6)
+                && reissbrett_text::auto_size(n).is_some_and(|(w, h)| (w - n.width).abs() > 1e-6 || (h - n.height).abs() > 1e-6)
         })
         .map(|n| n.id)
         .collect();

@@ -1,7 +1,7 @@
 //! The bar over a selected mind map node ends in its map's layout menu (#2642): it reads the sides
 //! the map grows on, and a choice turns the whole map.
 
-use figcraft_engine::board::{MindSides, mind_sides};
+use reissbrett_engine::board::{MindSides, mind_sides};
 use serde_json::json;
 
 use crate::board_ui_tests::{board, click, mind_map, select};

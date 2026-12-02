@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use figcraft_collab::message::ClientMsg;
+use reissbrett_collab::message::ClientMsg;
 use serde_json::json;
 
 use crate::live::{Event, Peer, Presence, Role, Signal};

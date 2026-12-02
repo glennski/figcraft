@@ -1,0 +1,13 @@
+Reissbrett wordmarks (logo_reissbrett-dark.svg, logo_reissbrett-bright.svg and the PNG renders
+logo_reissbrett-*_<height>h.png in this directory).
+
+Original artwork made for this project by the project owner: a pixel-art blackletter wordmark
+drawn by hand. No third-party material, no font files, no embedded images. Licensed like the
+rest of the project, under either of
+
+  * Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+  * MIT license (https://opensource.org/licenses/MIT)
+
+at your option.
+
+The PNG files are renders of the two SVG files at 128, 256 and 512 px height.

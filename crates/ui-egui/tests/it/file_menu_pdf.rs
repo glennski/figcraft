@@ -3,8 +3,8 @@
 
 use std::path::PathBuf;
 
-use figcraft_engine::Session;
-use figcraft_ui_egui::{DialogFuture, FigApp, Services, menus};
+use reissbrett_engine::Session;
+use reissbrett_ui_egui::{DialogFuture, FigApp, Services, menus};
 use serde_json::json;
 
 /// Services whose save dialog always returns the given path.
@@ -18,7 +18,7 @@ impl Services for SaveTo {
 /// The menu item, then a frame: the save dialog answers asynchronously and the frame takes its answer.
 fn invoke(app: &mut FigApp, id: &str) {
     menus::invoke(app, id);
-    let ctx = figcraft_ui_egui::framework::headless_context();
+    let ctx = reissbrett_ui_egui::framework::headless_context();
     for _ in 0..2 {
         let input =
             egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1440.0, 900.0))), ..Default::default() };
@@ -28,7 +28,7 @@ fn invoke(app: &mut FigApp, id: &str) {
 }
 
 fn out_path(name: &str) -> PathBuf {
-    let p = std::env::temp_dir().join(format!("figcraft-{}-{name}.pdf", std::process::id()));
+    let p = std::env::temp_dir().join(format!("reissbrett-{}-{name}.pdf", std::process::id()));
     let _ = std::fs::remove_file(&p);
     p
 }

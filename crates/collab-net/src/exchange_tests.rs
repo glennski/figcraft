@@ -7,12 +7,12 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use figcraft_collab::message::{
+use reissbrett_collab::message::{
     self, Access, Admin, AdminReply, ClientMsg, Detached, FileInfo, HostInfo, LibraryReply, LibraryReq, LinkInfo, NewLink, PluginReply, PluginReq,
     Presence, ServerMsg,
 };
-use figcraft_doc::{Document, NodeId};
-use figcraft_engine::live::{Event, NetReply, NetRequest, Shared, Status};
+use reissbrett_doc::{Document, NodeId};
+use reissbrett_engine::live::{Event, NetReply, NetRequest, Shared, Status};
 
 use crate::driver::{Driver, Socket};
 use crate::exchange::{self, Next};
@@ -116,10 +116,10 @@ fn failure(events: &[Event]) -> Option<&str> {
 fn welcome() -> ServerMsg {
     let mut doc = Document::new("Poster");
     doc.repair();
-    let mut server = figcraft_collab::Server::new(doc, TOKEN, figcraft_collab::Limits::default());
-    let ClientMsg::Hello(h) = figcraft_collab::Client::hello(FILE, TOKEN, "Ada", "") else { panic!("no hello") };
+    let mut server = reissbrett_collab::Server::new(doc, TOKEN, reissbrett_collab::Limits::default());
+    let ClientMsg::Hello(h) = reissbrett_collab::Client::hello(FILE, TOKEN, "Ada", "") else { panic!("no hello") };
     let (_, outs) = server.join(h).unwrap();
-    outs.into_iter().find_map(|o| if let figcraft_collab::Outgoing::To(_, w @ ServerMsg::Welcome { .. }) = o { Some(w) } else { None }).unwrap()
+    outs.into_iter().find_map(|o| if let reissbrett_collab::Outgoing::To(_, w @ ServerMsg::Welcome { .. }) = o { Some(w) } else { None }).unwrap()
 }
 
 /// The server makes the links and codes for others, each step checked.

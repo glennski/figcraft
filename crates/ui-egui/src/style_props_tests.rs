@@ -2,8 +2,8 @@
 //! Cmd+Alt+V / Ctrl+Alt+V: fills, strokes, corners, effects, opacity and blend mode.
 
 use egui::{Event, Key, Modifiers};
-use figcraft_doc::{NodeId, NodeKind};
-use figcraft_engine::Session;
+use reissbrett_doc::{NodeId, NodeKind};
+use reissbrett_engine::Session;
 use serde_json::json;
 
 use crate::layers_drag_tests::Ui;

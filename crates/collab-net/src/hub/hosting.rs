@@ -2,6 +2,7 @@ use rustls::ServerConfig;
 
 use super::backend::Backend;
 use super::conn::{Shared, accept};
+use super::http::{Active, HttpService};
 use super::limits::PerAddress;
 use super::queue::{Blocks, HubIn, InFlight};
 use super::{
@@ -45,7 +46,13 @@ pub struct Hosting {
 impl Hosting {
     /// Serve `backend`'s files on `listener`.
     pub fn serve<B: Backend>(listener: TcpListener, backend: B, limits: NetLimits) -> io::Result<Hosting> {
-        Self::start(listener, backend, limits, None, None)
+        Self::start(listener, backend, limits, None, None, None)
+    }
+
+    /// Serve `backend`'s files on `listener`, and answer the plain HTTP requests that come in on
+    /// the same port with `http` (WebSocket handshakes go to the hub as before).
+    pub fn serve_with_http<B: Backend>(listener: TcpListener, backend: B, limits: NetLimits, http: Arc<dyn HttpService>) -> io::Result<Hosting> {
+        Self::start(listener, backend, limits, None, None, Some(http))
     }
 
     /// Serve on `listener`, with the hosting person in it (`local`), over TLS with `tls` when
@@ -56,6 +63,7 @@ impl Hosting {
         limits: NetLimits,
         local: Option<Local>,
         tls: Option<Arc<ServerConfig>>,
+        http: Option<Arc<dyn HttpService>>,
     ) -> io::Result<Hosting> {
         let addr = listener.local_addr()?;
         listener.set_nonblocking(true)?;
@@ -87,6 +95,8 @@ impl Hosting {
             reading: Arc::default(),
             readers: Readers::default(),
             tls,
+            http,
+            http_active: Active::default(),
         };
         let shared_tls = shared.tls.is_some();
         let queued = shared.queued.clone();

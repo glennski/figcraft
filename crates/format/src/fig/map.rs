@@ -1,63 +1,63 @@
 //! Decoded `.fig` message → REST API file JSON, which [`crate::rest`] then imports. The mapping
-//! is `craft_fig::rest`; FigCraft gives it its own connector routing and text measure, so an
+//! is `craft_fig::rest`; Reißbrett gives it its own connector routing and text measure, so an
 //! imported connector runs as one drawn here, and takes the networks it hands over.
 
 use craft_fig::rest::{self, Geometry, RouteEnd, Routing, SavedRuns, Side};
-use figcraft_doc::geom::{Affine, Point, measure};
-use figcraft_doc::{BoardShape, ConnectorPath, VectorNetwork};
+use reissbrett_doc::geom::{Affine, Point, measure};
+use reissbrett_doc::{BoardShape, ConnectorPath, VectorNetwork};
 use serde_json::Value;
 
 use super::kiwi::Kv;
 
-/// FigCraft's board routing and text measure, for the mapping.
+/// Reißbrett's board routing and text measure, for the mapping.
 struct FigGeometry;
 
-fn end(e: RouteEnd) -> figcraft_doc::RouteEnd {
+fn end(e: RouteEnd) -> reissbrett_doc::RouteEnd {
     match e {
-        RouteEnd::Point(p) => figcraft_doc::RouteEnd::Point(p),
-        RouteEnd::Box(b, s) => figcraft_doc::RouteEnd::Box(b, side(s)),
+        RouteEnd::Point(p) => reissbrett_doc::RouteEnd::Point(p),
+        RouteEnd::Box(b, s) => reissbrett_doc::RouteEnd::Box(b, side(s)),
     }
 }
 
-fn side(s: Side) -> figcraft_doc::Side {
+fn side(s: Side) -> reissbrett_doc::Side {
     match s {
-        Side::Auto => figcraft_doc::Side::Auto,
-        Side::Top => figcraft_doc::Side::Top,
-        Side::Right => figcraft_doc::Side::Right,
-        Side::Bottom => figcraft_doc::Side::Bottom,
-        Side::Left => figcraft_doc::Side::Left,
+        Side::Auto => reissbrett_doc::Side::Auto,
+        Side::Top => reissbrett_doc::Side::Top,
+        Side::Right => reissbrett_doc::Side::Right,
+        Side::Bottom => reissbrett_doc::Side::Bottom,
+        Side::Left => reissbrett_doc::Side::Left,
     }
 }
 
-fn side_back(s: figcraft_doc::Side) -> Side {
+fn side_back(s: reissbrett_doc::Side) -> Side {
     match s {
-        figcraft_doc::Side::Auto => Side::Auto,
-        figcraft_doc::Side::Top => Side::Top,
-        figcraft_doc::Side::Right => Side::Right,
-        figcraft_doc::Side::Bottom => Side::Bottom,
-        figcraft_doc::Side::Left => Side::Left,
+        reissbrett_doc::Side::Auto => Side::Auto,
+        reissbrett_doc::Side::Top => Side::Top,
+        reissbrett_doc::Side::Right => Side::Right,
+        reissbrett_doc::Side::Bottom => Side::Bottom,
+        reissbrett_doc::Side::Left => Side::Left,
     }
 }
 
 impl Geometry for FigGeometry {
     fn route(&self, from: RouteEnd, to: RouteEnd, routing: Routing, saved: Option<&SavedRuns>) -> Option<Vec<Point>> {
         let routing = match routing {
-            Routing::Straight => figcraft_doc::Routing::Straight,
-            Routing::Elbow => figcraft_doc::Routing::Elbow,
-            Routing::Curved => figcraft_doc::Routing::Curved,
+            Routing::Straight => reissbrett_doc::Routing::Straight,
+            Routing::Elbow => reissbrett_doc::Routing::Elbow,
+            Routing::Curved => reissbrett_doc::Routing::Curved,
         };
         let path = saved.map(|s| ConnectorPath::Runs { across: s.across, at: s.at.clone() });
-        figcraft_doc::route_along(end(from), end(to), routing, path.as_ref())
+        reissbrett_doc::route_along(end(from), end(to), routing, path.as_ref())
     }
 
     fn attach(&self, from: RouteEnd, to: RouteEnd) -> ((Point, Option<Side>), (Point, Option<Side>)) {
         let (a, b) = (end(from), end(to));
-        let ((p0, p1), (s0, s1)) = (figcraft_doc::attach_points(a, b), figcraft_doc::attached_sides(a, b));
+        let ((p0, p1), (s0, s1)) = (reissbrett_doc::attach_points(a, b), reissbrett_doc::attached_sides(a, b));
         ((p0, s0.map(side_back)), (p1, s1.map(side_back)))
     }
 
     fn text_path_measurable(&self, d: &str) -> bool {
-        let path = figcraft_doc::geom::svg_path(d).unwrap_or_default();
+        let path = reissbrett_doc::geom::svg_path(d).unwrap_or_default();
         measure::polylines(&path).and_then(|lines| lines.first().map(|line| line.length() > 1e-9)).unwrap_or(false)
     }
 }
@@ -413,8 +413,8 @@ fn span(boundaries: &[f64], start: f64, end: Option<f64>) -> (usize, usize) {
     (first, last)
 }
 
-/// FigJam shapes whose generated records are complete are native board items in FigCraft. The
-/// shared mapper owns the neutral generated layers; this adapter supplies only FigCraft's board
+/// FigJam shapes whose generated records are complete are native board items in Reißbrett. The
+/// shared mapper owns the neutral generated layers; this adapter supplies only Reißbrett's board
 /// shape model, outline, and layout semantics.
 fn native_board_shapes(msg: &Kv, json: &mut Value, warnings: &mut Vec<String>) {
     let Some(changes) = msg.get("nodeChanges") else { return };
@@ -434,7 +434,7 @@ fn native_board_shapes(msg: &Kv, json: &mut Value, warnings: &mut Vec<String>) {
         };
         let kind = node.get("shapeWithTextType").and_then(Kv::str).unwrap_or("SQUARE");
         let Some(shape) = board_shape(kind) else {
-            warnings.push(format!("shape with text kind {} has no FigCraft outline; kept as a frame", crate::rest::props::clip_str(kind)));
+            warnings.push(format!("shape with text kind {} has no Reißbrett outline; kept as a frame", crate::rest::props::clip_str(kind)));
             continue;
         };
         // An outer text fallback means the generated body was absent or invalid. Keep the shared
@@ -573,7 +573,7 @@ fn page_transform(records: &std::collections::HashMap<String, &Kv>, id: &str) ->
 }
 
 /// A whiteboard file's connectors are native board connectors: the line the shared mapper drew
-/// stays, and the connector is attached to the layers it joins, so FigCraft routes it again when
+/// stays, and the connector is attached to the layers it joins, so Reißbrett routes it again when
 /// they move. A free end's point is in the connector's parent's space and becomes a page point;
 /// a labelled connector (a frame holding its line and label) becomes the line and a board label.
 /// Returns how many it attached.
@@ -763,7 +763,7 @@ fn uncount(warnings: &mut Vec<String>, what: &str, n: usize) {
     }
 }
 
-/// The shared snapshot mapper omits a generated text child whose characters are empty. FigCraft
+/// The shared snapshot mapper omits a generated text child whose characters are empty. Reißbrett
 /// still keeps that empty child on a native shape, matching its prior mapper behavior.
 fn generated_empty_body(node: &Kv) -> bool {
     fn record<'a, 's>(node: &'a Kv<'s>, field: &str) -> Option<&'a Kv<'s>> {
@@ -787,7 +787,7 @@ fn generated_empty_body(node: &Kv) -> bool {
     style.get("textData").and_then(|v| v.get("characters")).and_then(Kv::str) == Some("")
 }
 
-/// FigJam's `shapeWithTextType` values that have a corresponding FigCraft board outline.
+/// FigJam's `shapeWithTextType` values that have a corresponding Reißbrett board outline.
 pub(super) fn board_shape(kind: &str) -> Option<BoardShape> {
     Some(match kind {
         "SQUARE" => BoardShape::Rectangle,

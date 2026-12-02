@@ -16,8 +16,8 @@
 //! `exchange.rs`), each waiting for its answers as long as a large upload may take; a publish then
 //! joins the new file.
 
-use figcraft_collab::message::{self, ClientMsg, Presence, ServerMsg};
-use figcraft_engine::live::{Event, Status};
+use reissbrett_collab::message::{self, ClientMsg, Presence, ServerMsg};
+use reissbrett_engine::live::{Event, Status};
 use std::time::Duration;
 // `std::time::Instant` on native builds; the browser's clock in the web build.
 use web_time::Instant;
@@ -39,6 +39,12 @@ pub(crate) trait Socket {
     fn send(&mut self, bytes: &[u8]) -> bool;
     /// Close the connection normally; it reports nothing more.
     fn close(&mut self);
+    /// Ask the page's server for a ticket to say hello with (an invite of the signed-in account's,
+    /// [`Invite::account`](crate::invite::Invite::account)); the answer comes back through
+    /// [`Driver::ticket`]. Only the browser's socket has one: it is signed in by its cookie.
+    fn ticket(&mut self) -> Result<(), String> {
+        Err("this connection can't ask for a ticket".into())
+    }
 }
 
 /// One connection attempt.
@@ -171,8 +177,31 @@ impl<S: Socket> Driver<S> {
         // A server counts per connection, and these were made for the last one.
         self.paced = Paced::new(now);
         self.conn = Some(Conn::new(now));
-        if let Err(e) = self.sock.open(&self.server().url()) {
+        // A file of the signed-in account says hello with a ticket made for this connection: a
+        // reconnect asks for another (a ticket is good once).
+        let result = if self.asking.is_none() && self.cfg.lookup.is_none() && self.cfg.invite.account() {
+            self.sock.ticket()
+        } else {
+            self.sock.open(&self.server().url())
+        };
+        if let Err(e) = result {
             self.dropped(e, now);
+        }
+    }
+
+    /// The server's answer to [`Socket::ticket`]: say hello with it, or why there is none.
+    pub(crate) fn ticket(&mut self, ticket: Result<String, String>, now: Instant) {
+        let Some(c) = self.conn.as_mut().filter(|c| !c.opened) else { return };
+        match ticket {
+            Ok(t) => {
+                // The connection's time starts with the socket, not with the question.
+                c.started = now;
+                self.cfg.invite.token = format!("{}{t}", crate::invite::ACCOUNT_TOKEN);
+                if let Err(e) = self.sock.open(&self.server().url()) {
+                    self.dropped(e, now);
+                }
+            }
+            Err(e) => self.dropped(e, now),
         }
     }
 

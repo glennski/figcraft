@@ -1,6 +1,6 @@
 //! Starter templates: documents to begin from, built in code by running commands (no template
 //! files ship with the app). Everything in them is original and synthetic: the Ridgeline names,
-//! people and figures are invented, the pictures are drawn from shapes and the icons are FigCraft's
+//! people and figures are invented, the pictures are drawn from shapes and the icons are Reißbrett's
 //! own ([`glyphs`]).
 //!
 //! Each template is real, editable content: shared colour and text styles, auto layout,
@@ -18,8 +18,8 @@ mod slides;
 mod social;
 mod wireframe;
 
-use figcraft_color::Color;
-use figcraft_doc::Document;
+use reissbrett_color::Color;
+use reissbrett_doc::Document;
 use serde_json::{Value, json};
 
 use crate::cmd::CommandSpec;

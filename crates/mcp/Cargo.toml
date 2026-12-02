@@ -1,19 +1,19 @@
 [package]
-name = "figcraft-mcp"
+name = "reissbrett-mcp"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "FigCraft MCP server: JSON-RPC 2.0 over stdio, driving a headless engine session or a running FigCraft app"
+description = "Reissbrett MCP server: JSON-RPC 2.0 over stdio, driving a headless engine session or a running Reissbrett app"
 
 [lints]
 workspace = true
 
 [dependencies]
-figcraft-engine = { workspace = true }
-figcraft-collab-net = { workspace = true }
-figcraft-doc = { workspace = true }
-figcraft-geom = { workspace = true }
-figcraft-render = { workspace = true }
+reissbrett-engine = { workspace = true }
+reissbrett-collab-net = { workspace = true }
+reissbrett-doc = { workspace = true }
+reissbrett-geom = { workspace = true }
+reissbrett-render = { workspace = true }
 serde_json = { workspace = true }
 base64 = { workspace = true }
 log = { workspace = true }

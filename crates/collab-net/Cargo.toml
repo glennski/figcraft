@@ -1,17 +1,17 @@
 [package]
-name = "figcraft-collab-net"
+name = "reissbrett-collab-net"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "FigCraft live sessions over the network: the WebSocket transport, the session host the app embeds, invite links and presence relay (carries figcraft-collab's messages)"
+description = "Reissbrett live sessions over the network: the WebSocket transport, the session host the app embeds, invite links and presence relay (carries reissbrett-collab's messages)"
 
 [lints]
 workspace = true
 
 [dependencies]
-figcraft-engine = { workspace = true }
-figcraft-collab = { workspace = true }
-figcraft-doc = { workspace = true }
+reissbrett-engine = { workspace = true }
+reissbrett-collab = { workspace = true }
+reissbrett-doc = { workspace = true }
 log = { workspace = true }
 # `std::time::Instant` natively, the browser's clock in the web build.
 web-time = "1"
@@ -21,6 +21,8 @@ base64 = { workspace = true }
 # Native transport: blocking tungstenite with a reader and a writer thread per connection.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+# Plain HTTP requests on the server's port (`hub/http.rs`); already built for the HTTP client.
+httparse = "1"
 # `wss://`: TLS with ring as the crypto provider, the public root certificates of webpki-roots
 # compiled in and the operating system's certificate store read (no OpenSSL). Over our own split
 # reader/writer stream (`tls.rs`), so not tungstenite's single-owner TLS stream.
@@ -34,12 +36,17 @@ ring = "0.17"
 # Link card previews (`fetch.rs`): the HTTP client the app's updater already ships, with ring and
 # the operating system's certificate checks.
 ureq = { version = "3.4", default-features = false, features = ["rustls-no-provider", "_ring", "gzip", "platform-verifier"] }
+# The server account's JSON (`account.rs`).
+serde_json = { workspace = true }
 
 # The browser client: the page's WebSocket API.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
 js-sys = "0.3"
-web-sys = { version = "0.3", features = ["Window", "Location", "WebSocket", "BinaryType", "MessageEvent", "CloseEvent"] }
+web-sys = { version = "0.3", features = ["Window", "Location", "WebSocket", "BinaryType", "MessageEvent", "CloseEvent", "Request", "RequestInit", "RequestCache", "RequestCredentials", "RequestMode", "Response", "Headers"] }
+# The answers of the server's JSON API (`account.rs`).
+serde_json = { workspace = true }
 
 # Opening invite links: the per-user URL handler registration on Windows.
 [target.'cfg(windows)'.dependencies]

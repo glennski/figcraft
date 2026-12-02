@@ -1,8 +1,8 @@
 //! Padding bands follow the content box, including the frame's inside stroke.
 
 use egui::{Event, Pos2, Rect, Vec2, vec2};
-use figcraft_doc::{AutoLayout, NodeId};
-use figcraft_engine::{Session, params::id_of};
+use reissbrett_doc::{AutoLayout, NodeId};
+use reissbrett_engine::{Session, params::id_of};
 use serde_json::json;
 
 use super::{Drag, al_zones, drag_id};

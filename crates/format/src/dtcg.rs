@@ -11,12 +11,12 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use figcraft_doc::color::{Color, ColorProfile};
-use figcraft_doc::{Collection, Mode, Variable, VariableType, VariableValue, Variables};
+use reissbrett_doc::color::{Color, ColorProfile};
+use reissbrett_doc::{Collection, Mode, Variable, VariableType, VariableValue, Variables};
 use serde_json::{Map, Value, json};
 
-/// The `$extensions` key FigCraft keeps modes and the types DTCG lacks under.
-pub const EXTENSION: &str = "ai.storyteller.figcraft";
+/// The `$extensions` key Reißbrett keeps modes and the types DTCG lacks under.
+pub const EXTENSION: &str = "ai.storyteller.reissbrett";
 /// How deep groups are read.
 const MAX_DEPTH: usize = 32;
 /// How many warnings a read lists one by one.
@@ -326,7 +326,7 @@ pub fn import(v: &Value, profile: ColorProfile, default_mode: &dyn Fn(&str) -> O
             scopes: t
                 .ext
                 .and_then(|e| e.get("scopes")?.as_array())
-                .and_then(|a| figcraft_doc::normalize_scopes(kind, a.iter().filter_map(Value::as_str))),
+                .and_then(|a| reissbrett_doc::normalize_scopes(kind, a.iter().filter_map(Value::as_str))),
             hidden_from_publishing: false,
             extends: None,
             overrides: BTreeSet::new(),
@@ -391,7 +391,7 @@ fn token<'a>(coll: usize, name: String, obj: &'a Map<String, Value>, inherited: 
     }
 }
 
-/// FigCraft's `$extensions` entry on a token or group.
+/// Reißbrett's `$extensions` entry on a token or group.
 fn extension(obj: &Map<String, Value>) -> Option<&Map<String, Value>> {
     obj.get("$extensions")?.get(EXTENSION)?.as_object()
 }
@@ -430,7 +430,7 @@ fn kind(t: &Token, w: &mut Warnings) -> Option<VariableType> {
 
 /// A colour value: the 2025.10 object (an sRGB or Display P3 one by its components, another space
 /// by its hex) or a `#hex` string, converted into the file's profile.
-fn color(v: &Value, from_srgb: &figcraft_doc::color::ProfileConversion, from_p3: &figcraft_doc::color::ProfileConversion) -> Option<Color> {
+fn color(v: &Value, from_srgb: &reissbrett_doc::color::ProfileConversion, from_p3: &reissbrett_doc::color::ProfileConversion) -> Option<Color> {
     let (c, p3) = match v {
         Value::String(s) if s.trim_start().starts_with('#') => (Color::from_hex(s)?, false),
         Value::Object(o) => {

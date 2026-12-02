@@ -6,7 +6,7 @@
 use std::sync::Arc;
 use std::task::{Context as TaskContext, Poll, Waker};
 
-use figcraft_doc::NodeId;
+use reissbrett_doc::NodeId;
 use serde_json::{Value, json};
 
 use crate::i18n::{tr, trf, trn};

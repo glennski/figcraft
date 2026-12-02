@@ -2,9 +2,9 @@
 //! rounded corners is outlined along each corner's radius and its smoothing, whatever the stroke's
 //! alignment; one with square corners keeps its box.
 
-use figcraft_doc::{Document, NodeId, geometry::shape_path};
-use figcraft_engine::Session;
-use figcraft_geom::kurbo::{BezPath, PathEl, Shape};
+use reissbrett_doc::{Document, NodeId, geometry::shape_path};
+use reissbrett_engine::Session;
+use reissbrett_geom::kurbo::{BezPath, PathEl, Shape};
 use serde_json::{Value, json};
 
 use super::outline::outline_path;
@@ -50,7 +50,7 @@ fn square_corners_keep_the_box() {
 /// How far, in screen points, layer `id`'s outline strays from its path: the largest distance from
 /// the middle of one of its straight pieces to the path.
 fn largest_stray(u: &crate::layers_drag_tests::Ui, id: NodeId) -> f64 {
-    use figcraft_geom::kurbo::ParamCurveNearest;
+    use reissbrett_geom::kurbo::ParamCurveNearest;
     let doc = u.app.session.doc().unwrap().clone();
     let path = path_of(&doc, id).unwrap();
     let to_local = doc.world_transform(id).inverse();
@@ -120,7 +120,7 @@ fn a_heavy_vectors_outline_keeps_the_points_it_had() {
     };
     let zoom = u.app.session.ds().unwrap().view.zoom;
     let mut before = 0;
-    figcraft_geom::kurbo::flatten(path_of(&doc, heavy).unwrap().iter(), 0.5 / zoom, |_| before += 1);
+    reissbrett_geom::kurbo::flatten(path_of(&doc, heavy).unwrap().iter(), 0.5 / zoom, |_| before += 1);
     assert!(points(heavy) <= before, "{} points, {before} at 0.5 pt", points(heavy));
     assert_eq!(outline_tolerance(SMOOTH_CURVES), 0.02);
     assert!(largest_stray(&u, light) < 0.1, "{SMOOTH_CURVES} curves bend smoothly");

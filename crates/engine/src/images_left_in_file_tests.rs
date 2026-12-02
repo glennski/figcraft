@@ -8,7 +8,7 @@ fn rect(s: &mut Session, x: f64) {
 }
 
 fn opened_with_images_left_in_file(name: &str) -> (std::path::PathBuf, String, Session) {
-    let dir = std::env::temp_dir().join(format!("figcraft-images-left-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("reissbrett-images-left-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("big.figcraft").to_string_lossy().to_string();
     let mut s = Session::new();

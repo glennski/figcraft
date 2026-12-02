@@ -1,7 +1,7 @@
-//! Live sessions over the network for FigCraft (milestone M9, steps 2 and 4
+//! Live sessions over the network for Reißbrett (milestone M9, steps 2 and 4
 //! of `docs/collab-protocol.md`): the WebSocket transport, the session host the desktop app embeds,
 //! invite links, and presence relay. It carries the collaboration core's messages
-//! ([`figcraft_collab::message`]) and runs its [`Server`](figcraft_collab::Server) as the host's
+//! ([`reissbrett_collab::message`]) and runs its [`Server`](reissbrett_collab::Server) as the host's
 //! authority.
 //!
 //! The app installs a [`NetLink`] into the engine session (`session.live.install(…)`); the
@@ -15,6 +15,8 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 #[cfg(any(target_arch = "wasm32", test))]
+mod account_api;
+#[cfg(any(target_arch = "wasm32", test))]
 mod driver;
 #[cfg(any(target_arch = "wasm32", test))]
 mod exchange;
@@ -26,6 +28,8 @@ mod requests;
 mod sessions;
 pub mod throttle;
 
+#[cfg(not(target_arch = "wasm32"))]
+pub mod account;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod cert;
 #[cfg(not(target_arch = "wasm32"))]
@@ -45,12 +49,16 @@ pub mod manage;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod net;
 #[cfg(not(target_arch = "wasm32"))]
+pub mod replicas;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod tls;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod token;
 
 #[cfg(target_arch = "wasm32")]
 mod web;
+#[cfg(target_arch = "wasm32")]
+mod web_account;
 
 pub use inbox::{Inbox, Waker};
 pub use invite::{Endpoint, Invite, Lookup};
@@ -59,7 +67,11 @@ pub use limits::{NetLimits, ProxyRange};
 pub use link::{DEFAULT_PORT, NetLink, lan_ip};
 #[cfg(target_arch = "wasm32")]
 pub use web::NetLink;
+#[cfg(target_arch = "wasm32")]
+pub use web_account::signed_in;
 
+#[cfg(test)]
+mod account_tests;
 #[cfg(test)]
 mod client_cap_tests;
 #[cfg(test)]
@@ -70,6 +82,8 @@ mod driver_tests;
 mod exchange_tests;
 #[cfg(test)]
 mod invite_tests;
+#[cfg(test)]
+mod keep_trying_tests;
 #[cfg(test)]
 mod links_tests;
 #[cfg(test)]

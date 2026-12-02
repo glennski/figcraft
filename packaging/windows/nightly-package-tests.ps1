@@ -2,9 +2,9 @@ param([Parameter(Mandatory=$true)][string] $FixtureRoot)
 . (Join-Path $PSScriptRoot 'nightly.ps1') -FunctionsOnly
 function Assert([bool] $Value, [string] $Message) { if (-not $Value) { throw $Message } }
 $spec = Get-NightlyArchiveSpec '0.18.1-nightly.20261124.17.1.gabcdef012345' 'x64'
-Assert ($spec.Archive -eq 'figcraft-0.18.1-nightly.20261124.17.1.gabcdef012345-windows-x86_64-nightly.zip') 'wrong nightly artifact name'
-Assert ($spec.Executables.Count -eq 1 -and $spec.Executables[0] -eq 'figcraft.exe') 'nightly must not ship the CLI'
-Assert ($spec.AppId -eq 'ai.storyteller.figcraft.nightly-v1') 'nightly identity is not distinct'
+Assert ($spec.Archive -eq 'reissbrett-0.18.1-nightly.20261124.17.1.gabcdef012345-windows-x86_64-nightly.zip') 'wrong nightly artifact name'
+Assert ($spec.Executables.Count -eq 1 -and $spec.Executables[0] -eq 'reissbrett.exe') 'nightly must not ship the CLI'
+Assert ($spec.AppId -eq 'de.glennski.reissbrett.nightly-v1') 'nightly identity is not distinct'
 foreach ($arch in @('x86', 'arm64')) {
   $refused = $false
   try { Get-NightlyArchiveSpec '0.18.1' $arch | Out-Null } catch { $refused = $true }
@@ -15,8 +15,8 @@ foreach ($bad in @('', '0.18.1', '../other', '0.18.1/elsewhere')) {
   try { Get-NightlyArchiveSpec $bad 'x64' | Out-Null } catch { $refused = $true }
   Assert $refused 'unsafe artifact version was accepted'
 }
-Assert-NightlyFlavor 'FigCraft Nightly' 'FigCraft 0.18.1-nightly.20261124.17.1.gabcdef012345 (nightly-v1)' '0.18.1-nightly.20261124.17.1.gabcdef012345'
-foreach ($pair in @(@('FigCraft', 'FigCraft 0.18.1 (nightly-v1)'), @('FigCraft Nightly', 'FigCraft 0.18.1'))) {
+Assert-NightlyFlavor 'Reissbrett Nightly' 'Reissbrett 0.18.1-nightly.20261124.17.1.gabcdef012345 (nightly-v1)' '0.18.1-nightly.20261124.17.1.gabcdef012345'
+foreach ($pair in @(@('Reissbrett', 'Reissbrett 0.18.1 (nightly-v1)'), @('Reissbrett Nightly', 'Reissbrett 0.18.1'))) {
   $refused = $false
   try { Assert-NightlyFlavor $pair[0] $pair[1] '0.18.1-nightly.20261124.17.1.gabcdef012345' } catch { $refused = $true }
   Assert $refused 'stable or mismatched build flavor was accepted'
@@ -32,7 +32,7 @@ $cases = @(
   @('missing date', $good, $sha, '', $sha, ''),
   @('date differs from version', $good, $sha, '2026-11-25', $sha, ''),
   @('other commit checked out', $good, $sha, '2026-11-24', ('0' * 40), ''),
-  @('dirty tree', $good, $sha, '2026-11-24', $sha, ' M apps/figcraft/src/main.rs')
+  @('dirty tree', $good, $sha, '2026-11-24', $sha, ' M apps/reissbrett/src/main.rs')
 )
 foreach ($case in $cases) {
   $refused = $false
@@ -63,7 +63,7 @@ try {
   try {
     $names = @($archive.Entries | ForEach-Object { $_.FullName })
     foreach ($name in @($rootNames) + @('OFL-ExampleFamily.txt')) { Assert ($name -in $names) "missing archived notice $name" }
-    foreach ($forbidden in @('portable', 'figcraft-cli.exe')) { Assert ($forbidden -notin $names) "unexpected payload $forbidden" }
+    foreach ($forbidden in @('portable', 'reissbrett-cli.exe')) { Assert ($forbidden -notin $names) "unexpected payload $forbidden" }
     $entry = $archive.GetEntry('OFL-ExampleFamily.txt')
     $reader = [IO.StreamReader]::new($entry.Open())
     try { Assert ($reader.ReadToEnd().Contains('font-notice-example')) 'wrong font license bytes in ZIP' } finally { $reader.Dispose() }

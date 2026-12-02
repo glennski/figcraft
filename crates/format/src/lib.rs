@@ -50,7 +50,7 @@ use std::io::Write;
 use std::io::{Read, Seek, SeekFrom};
 use std::sync::Arc;
 
-use figcraft_doc::{Document, ImageData};
+use reissbrett_doc::{Document, ImageData};
 use serde::{Deserialize, Serialize, Serializer};
 use serde_json::Value;
 #[cfg(test)]
@@ -182,7 +182,7 @@ pub fn image_hash(bytes: &[u8]) -> String {
     d.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// Whether decoding image `bytes` keeps their pixels as stored. FigCraft draws a JPEG, PNG or
+/// Whether decoding image `bytes` keeps their pixels as stored. Reißbrett draws a JPEG, PNG or
 /// TIFF as stored, whatever its EXIF orientation says; a HEIF photo's rotation, mirror and crop
 /// are part of the picture (the container's `irot`, `imir` and `clap`, which its EXIF only
 /// mirrors), so a HEIF decodes as a viewer shows it. Every decode of a document's images and
@@ -967,7 +967,7 @@ pub fn save_file(doc: &Document, path: &std::path::Path, thumbnail_png: Option<&
 
 /// Write `bytes` to `path` through a staging file and one atomic rename, so a reader of `path`
 /// sees either the previous file or the complete new one, never a partial write. The staging file
-/// is a uniquely named sibling (`<path>.tmp-figcraft-<process id>-<counter>`) created exclusively
+/// is a uniquely named sibling (`<path>.tmp-reissbrett-<process id>-<counter>`) created exclusively
 /// (`create_new`) and written through its own handle: a file or symlink that already exists at a
 /// staging name is never truncated or followed, and separate writers (also of separate processes)
 /// never share a staging file. On failure only the staging file this call created is removed, and
@@ -983,7 +983,7 @@ pub fn write_file_atomic(path: &std::path::Path, bytes: &[u8]) -> std::io::Resul
     // of a dead process that now shares our process id can collide, and the next counter won't.
     for _ in 0..3 {
         let mut name = path.as_os_str().to_os_string();
-        name.push(format!(".tmp-figcraft-{}-{}", std::process::id(), STAGING.fetch_add(1, Relaxed)));
+        name.push(format!(".tmp-reissbrett-{}-{}", std::process::id(), STAGING.fetch_add(1, Relaxed)));
         let tmp = std::path::PathBuf::from(name);
         match std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp) {
             Ok(mut file) => {
@@ -1029,7 +1029,7 @@ fn read_image_index_dims(text: &str) -> BTreeMap<String, (u32, u32)> {
     impl<'de> serde::de::Visitor<'de> for MapVisitor {
         type Value = BTreeMap<String, (u32, u32)>;
         fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            f.write_str("a FigCraft document object")
+            f.write_str("a Reißbrett document object")
         }
         fn visit_map<A: serde::de::MapAccess<'de>>(self, mut m: A) -> Result<Self::Value, A::Error> {
             let mut dims = BTreeMap::new();
@@ -1229,7 +1229,7 @@ fn load_archive_lazy(path: &std::path::Path, mut z: LocalZipArchive, total: u64,
     let mut branches = read_branches(&mut z, &placeholder_keys, &mut issues, &mut unpacked);
 
     // Hand the already-open ZipArchive<File> straight to ZipImageStore (zero double open, no TOCTOU).
-    let store: Arc<dyn figcraft_doc::ImageLoader> = ZipImageStore::new(path.to_path_buf(), z.0, cache_bytes);
+    let store: Arc<dyn reissbrett_doc::ImageLoader> = ZipImageStore::new(path.to_path_buf(), z.0, cache_bytes);
 
     let mut images: BTreeMap<String, ImageData> = BTreeMap::new();
     for (hash, declared, verified) in member_entries {
@@ -1323,7 +1323,7 @@ mod video_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use figcraft_doc::NodeKind;
+    use reissbrett_doc::NodeKind;
 
     fn png() -> Vec<u8> {
         let img = image::RgbaImage::from_pixel(3, 2, image::Rgba([255, 0, 0, 255]));

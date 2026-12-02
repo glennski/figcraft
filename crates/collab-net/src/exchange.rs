@@ -14,11 +14,11 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use figcraft_collab::message::{
+use reissbrett_collab::message::{
     self, Admin, AdminReply, ClientMsg, HostInfo, LibraryReply, LibraryReq, Manage, OpenHosting, OpenLibrary, OpenPlugins, PROTOCOL, PluginReply,
     PluginReq, ServerMsg,
 };
-use figcraft_engine::live::{Event, NetReply, NetRequest, Shared, Status};
+use reissbrett_engine::live::{Event, NetReply, NetRequest, Shared, Status};
 
 use crate::invite::{Endpoint, Invite, Lookup};
 use crate::requests::{self, Publish, REFUSED};
@@ -355,6 +355,7 @@ pub(crate) fn background(job: u64, req: NetRequest) -> Option<Next> {
                 )
             }
         },
-        NetRequest::Upload(_) | NetRequest::Web { .. } => return None,
+        // Answered by the browser's own requests (`web.rs`), the app's sign-in (`link.rs`), or not at all.
+        NetRequest::Upload(_) | NetRequest::Web { .. } | NetRequest::Account(_) | NetRequest::AccountFiles(_) => return None,
     })
 }

@@ -1,20 +1,20 @@
-//! Maps FigCraft's projected drawable into the shared XML writer.
+//! Maps Reißbrett's projected drawable into the shared XML writer.
 //! Geometry, colour policy and compatibility decisions remain in the application.
 
 use crate::model::{Fill, GradKind, Item, ItemKind};
 use craft_vectordrawable::model as wire;
-use figcraft_color::Color;
+use reissbrett_color::Color;
 
 #[cfg(test)]
 pub(crate) use craft_vectordrawable::write::{esc, num, path_data};
 
 // One document level can add a frame clip, a mask clip and a named group, plus the leaf gradient's
 // transform group. Keep every layer admitted by check_export_depth, not just 256 XML groups.
-const XML_DEPTH: usize = 3 * (figcraft_render::MAX_EXPORT_DEPTH + 1) + 2;
+const XML_DEPTH: usize = 3 * (reissbrett_render::MAX_EXPORT_DEPTH + 1) + 2;
 const _: () = assert!(XML_DEPTH <= craft_vectordrawable::write::MAX_CONFIGURED_DEPTH);
 
 fn wire_color(c: Color) -> wire::Color {
-    // FigCraft clamps positive infinity to one (the neutral writer maps non-finite to zero).
+    // Reißbrett clamps positive infinity to one (the neutral writer maps non-finite to zero).
     // Preserve the application's sanitization before passing its finite components onward.
     let c = c.sanitized();
     [c.r, c.g, c.b, c.a]

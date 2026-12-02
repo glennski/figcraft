@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use figcraft_color::{Color, Paint};
-use figcraft_doc::{Document, NodeId, NodeKind};
+use reissbrett_color::{Color, Paint};
+use reissbrett_doc::{Document, NodeId, NodeKind};
 
 use crate::{Options, Retained, View, Work};
 

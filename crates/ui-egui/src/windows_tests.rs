@@ -4,7 +4,7 @@
 use std::sync::mpsc::{Receiver, channel};
 
 use egui::{RawInput, ViewportEvent, ViewportId, ViewportInfo};
-use figcraft_engine::Session;
+use reissbrett_engine::Session;
 use serde_json::{Value, json};
 
 use crate::control::{ControlReply, ControlRequest};
@@ -297,7 +297,7 @@ fn an_emptied_window_forgets_its_ime_context() {
     let w = crate::control::handle(&mut app, &ctx, "window.new", &json!({"index": 0})).unwrap()["window"].as_u64().unwrap();
     frame(&ctx, &mut app, false);
     let vp = crate::windows::viewport(w);
-    let target = ImeTarget::new(Id::unique("figcraft.test.ime"), 3);
+    let target = ImeTarget::new(Id::unique("reissbrett.test.ime"), 3);
     let observe = |tracker: &mut ImeContextTracker| {
         let text = "a";
         let observation = ImeObservation::new(1, 1, target).purpose(IMEPurpose::Normal).committed(Some(CommittedText::new(text, 1, 1)));
@@ -330,7 +330,7 @@ impl crate::Services for SaveAs {
 }
 
 fn temp_dir(tag: &str) -> std::path::PathBuf {
-    let d = std::env::temp_dir().join(format!("figcraft-close-save-{tag}-{}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("reissbrett-close-save-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d

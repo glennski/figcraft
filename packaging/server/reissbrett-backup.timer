@@ -1,0 +1,14 @@
+# Runs reissbrett-backup.service every night (see that file).
+#   sudo systemctl enable --now reissbrett-backup.timer
+#   systemctl list-timers reissbrett-backup.timer
+
+[Unit]
+Description=Nightly backup of reissbrett-server's data directory
+
+[Timer]
+OnCalendar=*-*-* 04:00:00
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -60,7 +60,7 @@ fn dng() -> Vec<u8> {
         level_sources: Default::default(),
         notices: Default::default(),
     };
-    let opts = DngWriteOptions { compression: DngCompression::Uncompressed, software: "figcraft tests".into(), ..Default::default() };
+    let opts = DngWriteOptions { compression: DngCompression::Uncompressed, software: "reissbrett tests".into(), ..Default::default() };
     craft_raw::write_dng(&raw, &opts).unwrap()
 }
 
@@ -70,10 +70,10 @@ fn import(s: &mut Session, bytes: &[u8], name: &str) -> crate::Result<serde_json
 }
 
 /// The mean colour of the 5 × 5 pixels around (`x`, `y`) of the layer's image.
-fn colour_at(s: &Session, id: figcraft_doc::NodeId, x: u32, y: u32) -> [i32; 3] {
+fn colour_at(s: &Session, id: reissbrett_doc::NodeId, x: u32, y: u32) -> [i32; 3] {
     let doc = s.doc().unwrap();
     let hash = match &doc.node(id).unwrap().fills[0].kind {
-        figcraft_color::PaintKind::Image(paint) => paint.image.clone(),
+        reissbrett_color::PaintKind::Image(paint) => paint.image.clone(),
         other => panic!("not an image fill: {other:?}"),
     };
     let picture = image::load_from_memory(&doc.images[&hash].bytes().unwrap()).unwrap().to_rgb8();
@@ -111,7 +111,7 @@ fn camera_raw_files_import_and_open_as_their_developed_picture() {
     // Clipped channels are rebuilt: white balance alone would turn the clipped light magenta.
     assert!(light.iter().all(|&c| c > grey[1]) && spread(light) <= 8, "clipped band: {light:?}, grey {grey:?}");
 
-    let path = std::env::temp_dir().join(format!("figcraft-raw-{}.dng", std::process::id()));
+    let path = std::env::temp_dir().join(format!("reissbrett-raw-{}.dng", std::process::id()));
     std::fs::write(&path, &bytes).unwrap();
     let opened = s.execute("file.open", &json!({"path": path.to_string_lossy()}));
     let _ = std::fs::remove_file(&path);

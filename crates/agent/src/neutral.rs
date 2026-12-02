@@ -94,8 +94,8 @@ pub fn anthropic_tools(defs: &[Value]) -> Vec<Value> {
         .collect()
 }
 
-/// One tool result from an MCP [`figcraft_mcp::ToolResult`]: its text and any images.
-pub fn tool_output(result: &figcraft_mcp::ToolResult) -> (String, Vec<Image>) {
+/// One tool result from an MCP [`reissbrett_mcp::ToolResult`]: its text and any images.
+pub fn tool_output(result: &reissbrett_mcp::ToolResult) -> (String, Vec<Image>) {
     let mut text = String::new();
     let mut images = Vec::new();
     for c in &result.content {
@@ -158,7 +158,7 @@ mod tests {
 
     #[test]
     fn tool_output_separates_text_and_images() {
-        let r = figcraft_mcp::ToolResult {
+        let r = reissbrett_mcp::ToolResult {
             content: vec![
                 json!({"type": "text", "text": "hello"}),
                 json!({"type": "image", "mimeType": "image/png", "data": "AAAA"}),

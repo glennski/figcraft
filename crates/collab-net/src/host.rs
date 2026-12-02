@@ -7,10 +7,10 @@
 use std::io;
 use std::net::{SocketAddr, TcpListener};
 
-use figcraft_collab::message::{Access, ClientMsg, Hello, PROTOCOL, Peer, Presence, ServerMsg};
-use figcraft_collab::{Outgoing, Server, same_secret};
-use figcraft_doc::Document;
-use figcraft_engine::live::{Event, PEOPLE};
+use reissbrett_collab::message::{Access, ClientMsg, Hello, PROTOCOL, Peer, Presence, ServerMsg};
+use reissbrett_collab::{Outgoing, Server, same_secret};
+use reissbrett_doc::Document;
+use reissbrett_engine::live::{Event, PEOPLE};
 
 pub use crate::hub::REMOVED;
 use crate::hub::{Admission, Backend, Closing, Hosting, Local, clean_name, to_local};
@@ -36,7 +36,7 @@ pub struct HostConfig {
     /// The host's own name (empty: "Host").
     pub name: String,
     pub limits: NetLimits,
-    pub core: figcraft_collab::Limits,
+    pub core: reissbrett_collab::Limits,
     /// Serve TLS with a certificate made for this session ([`crate::cert`]): every guest must
     /// connect over it, to exactly that certificate ([`Host::cert_sha256`] for their links). For
     /// a host others reach over a network, where the token would otherwise travel in the clear.
@@ -125,7 +125,7 @@ impl Host {
             token: String::new(),
             name,
             color: PEOPLE[0].to_string(),
-            client_version: figcraft_collab::message::client_version(),
+            client_version: reissbrett_collab::message::client_version(),
             resume: None,
         };
         let (me, outs) = server.join(hello).map_err(|r| io::Error::other(format!("{r:?}")))?;
@@ -141,7 +141,7 @@ impl Host {
         let me = server.peers().find(|p| p.client_id == me).cloned().ok_or_else(|| io::Error::other("the host didn't join its own session"))?;
         let backend = OneFile { file: cfg.file.clone(), token: cfg.token, view: cfg.view_token };
         let local = Local { file: cfg.file, server, id: me.client_id, inbox };
-        let hosting = Hosting::start(listener, backend, cfg.limits, Some(local), tls)?;
+        let hosting = Hosting::start(listener, backend, cfg.limits, Some(local), tls, None)?;
         Ok(Host { hosting, me, cert_sha256 })
     }
 

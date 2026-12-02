@@ -1,4 +1,4 @@
-// Test-only parity oracle: FigCraft XML writer before shared cutover.
+// Test-only parity oracle: Reißbrett XML writer before shared cutover.
 // Original writer by Filip Strajnar (8b5441eb), with subsequent contributor fixes.
 //! The pretty-printed XML: elements two spaces deeper per level, one attribute per line four
 //! spaces past its element (as Android Studio formats drawables). Numbers are compact (at most
@@ -6,7 +6,7 @@
 
 use std::fmt::Write as _;
 
-use figcraft_color::Color;
+use reissbrett_color::Color;
 
 use crate::model::{Fill, GradKind, GroupItem, Item, ItemKind, NativeStroke, PathItem};
 
@@ -189,7 +189,7 @@ fn path(o: &mut Out, depth: usize, p: &PathItem) {
 #[cfg(test)]
 mod shared_wire_tests {
     use super::*;
-    use figcraft_geom::BezPath;
+    use reissbrett_geom::BezPath;
 
     #[test]
     fn shared_attributes_preserve_exact_xml() {

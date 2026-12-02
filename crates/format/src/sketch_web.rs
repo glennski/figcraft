@@ -1,7 +1,7 @@
 //! Recognize Sketch archives in the browser without linking the desktop converter.
 
 use crate::FormatError;
-use figcraft_doc::Document;
+use reissbrett_doc::Document;
 
 pub use craft_sketch::{MIN_SKETCH, NEWEST_TESTED_VERSION, TOO_OLD, is_sketch};
 

@@ -3,9 +3,9 @@
 
 use std::sync::{Arc, Mutex};
 
-use figcraft_collab::message::{ClientMsg, HostInfo, ServerMsg};
-use figcraft_collab::{Client, Limits, Outgoing, Server};
-use figcraft_doc::Document;
+use reissbrett_collab::message::{ClientMsg, HostInfo, ServerMsg};
+use reissbrett_collab::{Client, Limits, Outgoing, Server};
+use reissbrett_doc::Document;
 use serde_json::json;
 
 use crate::Session;

@@ -30,10 +30,10 @@ pub enum EngineError {
     Internal { cmd: String, msg: String },
 }
 
-impl From<figcraft_doc::DocError> for EngineError {
-    fn from(e: figcraft_doc::DocError) -> Self {
+impl From<reissbrett_doc::DocError> for EngineError {
+    fn from(e: reissbrett_doc::DocError) -> Self {
         match e {
-            figcraft_doc::DocError::NoNode(id) => EngineError::NoNode(id),
+            reissbrett_doc::DocError::NoNode(id) => EngineError::NoNode(id),
             other => EngineError::Other(other.to_string()),
         }
     }

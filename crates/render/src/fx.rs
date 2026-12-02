@@ -652,7 +652,7 @@ mod tests {
 
     /// Blur timings, the best of several runs: in parallel (a full render's blur) and on one
     /// thread (a band of a parallel render, the browser). Run in release:
-    /// `cargo test --release -p figcraft-render --lib blur_timings -- --ignored --nocapture`.
+    /// `cargo test --release -p reissbrett-render --lib blur_timings -- --ignored --nocapture`.
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     #[ignore = "timing: run in release with --ignored --nocapture"]

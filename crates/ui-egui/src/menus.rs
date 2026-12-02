@@ -2,7 +2,7 @@
 //! Actions palette (⌘K / ⌘/).
 
 use egui::{Align2, Color32, CornerRadius, Id, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
-use figcraft_engine::catalog::{MENU, SEP};
+use reissbrett_engine::catalog::{MENU, SEP};
 use serde_json::json;
 
 use crate::FigApp;
@@ -18,7 +18,7 @@ mod select_layer;
 mod tree;
 
 pub use clipboard::paste;
-use clipboard::{figcraft_svg_export, text_layers_text};
+use clipboard::{reissbrett_svg_export, text_layers_text};
 use palette::palette;
 #[cfg(test)]
 pub(crate) use palette::{ActionRow, command_sections, palette_sections, recent_row, run_action};
@@ -49,9 +49,9 @@ pub const UI_COMMANDS: &[&str] = &[
 
 /// Dev Mode (the Inspect tab) refuses command `id` from the menus, shortcuts, clipboard, the
 /// Pages list, the layers panel, files dropped on the canvas and the Assets panel: it edits the
-/// design ([`figcraft_engine::devinspect::dev_mode_allows`]). Says so when it does.
+/// design ([`reissbrett_engine::devinspect::dev_mode_allows`]). Says so when it does.
 pub fn dev_mode_refuses(app: &mut FigApp, id: &str) -> bool {
-    let refused = app.ui.right_tab == crate::RightTab::Inspect && !figcraft_engine::devinspect::dev_mode_allows(id);
+    let refused = app.ui.right_tab == crate::RightTab::Inspect && !reissbrett_engine::devinspect::dev_mode_allows(id);
     if refused {
         app.toast(tr("Developer Mode only inspects: switch to Design (Shift+D) to edit"));
     }
@@ -66,13 +66,13 @@ pub fn record_recent(app: &mut FigApp, key: &str) {
     }
     r.retain(|k| k != key);
     r.insert(0, key.to_string());
-    r.truncate(figcraft_engine::MAX_RECENT_ACTIONS);
+    r.truncate(reissbrett_engine::MAX_RECENT_ACTIONS);
 }
 
-/// Put `id`'s link ([`figcraft_doc::NodeId::link`]) on the clipboard and say so. It goes through the
+/// Put `id`'s link ([`reissbrett_doc::NodeId::link`]) on the clipboard and say so. It goes through the
 /// control-channel fence (`clipboard_set_text`): a synthetic gesture never replaces the user's
 /// clipboard.
-pub(crate) fn copy_link(app: &mut FigApp, id: figcraft_doc::NodeId) {
+pub(crate) fn copy_link(app: &mut FigApp, id: reissbrett_doc::NodeId) {
     app.clipboard_set_text(&id.link());
     app.toast(tr("Link copied"));
 }
@@ -100,6 +100,24 @@ pub fn invoke(app: &mut FigApp, id: &str) {
             app.ui.pages_focus = None;
             app.run(id, json!({}));
         }
+        // Connected to a server account the app has one list of files, the account's: what opens a
+        // file from this computer puts it there, and a new file is made there.
+        "file.open" if app.session.unified() => app.import_to_account_dialog(),
+        "file.new" if app.session.unified() => {
+            if let Some(ctx) = app.ui_context.clone() {
+                crate::unified::new_file(app, &ctx);
+            }
+        }
+        "file.newBoard" if app.session.unified() => {
+            if app.run(id, json!({})).is_some()
+                && let Some(ctx) = app.ui_context.clone()
+            {
+                crate::unified::keep_open_file(app, &ctx);
+            }
+        }
+        "file.saveAs" if app.session.unified() && crate::unified::save_words(app, app.session.ds().map_or(0, |d| d.uid)).is_some() => {
+            app.save_copy_dialog();
+        }
         "file.open" => app.open_dialog(),
         // From the keyboard, a menu or the Actions palette, typing goes on in what was made.
         "board.nextSticky" | "board.mindMapAdd" | "board.mindMap" | "board.codeBlock" => {
@@ -122,14 +140,14 @@ pub fn invoke(app: &mut FigApp, id: &str) {
         "edit.copyAsCss" => {
             let ids = app.session.selection();
             if let (Some(first), Ok(doc)) = (ids.first(), app.session.doc()) {
-                let css = figcraft_engine::codegen::code_for(doc, *first, figcraft_engine::codegen::CodeLang::Css);
+                let css = reissbrett_engine::codegen::code_for(doc, *first, reissbrett_engine::codegen::CodeLang::Css);
                 app.clipboard_set_text(&css);
                 app.toast(tr("Copied as CSS"));
             }
         }
         "edit.copyAsSvg" => {
             let ids = app.session.selection();
-            if let Some(svg) = app.session.doc().ok().and_then(|d| figcraft_svg_export(d, &ids)) {
+            if let Some(svg) = app.session.doc().ok().and_then(|d| reissbrett_svg_export(d, &ids)) {
                 app.clipboard_set_text(&svg);
                 app.toast(tr("Copied as SVG"));
             }
@@ -137,11 +155,11 @@ pub fn invoke(app: &mut FigApp, id: &str) {
         "edit.copyAsPng" => {
             let ids = app.session.selection();
             if let Some((mut pix, profile)) =
-                app.session.doc().ok().and_then(|d| Some((figcraft_engine::cmd::file::copy_png(d, &ids)?, d.color_profile)))
+                app.session.doc().ok().and_then(|d| Some((reissbrett_engine::cmd::file::copy_png(d, &ids)?, d.color_profile)))
             {
                 // Clipboard images are read as sRGB.
-                figcraft_render::to_srgb(&mut pix, profile);
-                let rgba = figcraft_render::to_rgba8(&pix);
+                reissbrett_render::to_srgb(&mut pix, profile);
+                let rgba = reissbrett_render::to_rgba8(&pix);
                 app.clipboard_set_png(pix.width(), pix.height(), &rgba);
                 app.toast(tr("Copied as PNG"));
             }
@@ -215,12 +233,12 @@ pub fn invoke(app: &mut FigApp, id: &str) {
                 .ok()
                 .and_then(|d| d.vector_edit.as_ref())
                 .is_some_and(|ve| ve.parts().iter().any(|p| !p.vertices.is_empty() || !p.segments.is_empty()));
-            let rich = doc.filter(|_| !partial).and_then(|d| figcraft_engine::textedit::layers_rich_text(d, &ids));
-            let mirror = doc.filter(|_| !partial).and_then(|d| text_layers_text(d, &ids).or_else(|| figcraft_svg_export(d, &ids)));
+            let rich = doc.filter(|_| !partial).and_then(|d| reissbrett_engine::textedit::layers_rich_text(d, &ids));
+            let mirror = doc.filter(|_| !partial).and_then(|d| text_layers_text(d, &ids).or_else(|| reissbrett_svg_export(d, &ids)));
             let ran = app.run(id, json!({}));
             // A partial copy put temporary layers on the engine clipboard; mirror their SVG.
             let refused = partial && ran.is_none();
-            let mirror = if partial { ran.and_then(|_| figcraft_engine::cmd::edit::clipboard_svg(&app.session)) } else { mirror };
+            let mirror = if partial { ran.and_then(|_| reissbrett_engine::cmd::edit::clipboard_svg(&app.session)) } else { mirror };
             // Mirror to the system clipboard (text or SVG, else a marker) and remember it, so a
             // later paste knows whether the clipboard still holds our layers. Control-channel
             // gestures keep the engine's copy but never replace the user's clipboard; `run` then
@@ -264,7 +282,7 @@ fn export_frames_pdf(app: &mut FigApp) {
 
 /// Whether a menu id is available (registered in the engine or handled by the UI).
 pub fn available(id: &str) -> bool {
-    !id.is_empty() && (figcraft_engine::find_command(id).is_some() || UI_COMMANDS.contains(&id)) && (PLUGINS_RUN || !is_plugin_command(id))
+    !id.is_empty() && (reissbrett_engine::find_command(id).is_some() || UI_COMMANDS.contains(&id)) && (PLUGINS_RUN || !is_plugin_command(id))
 }
 
 /// Whether this build runs plugins. The browser version has no plugin runtime (#2720): its main
@@ -274,6 +292,22 @@ pub(crate) const PLUGINS_RUN: bool = !cfg!(target_arch = "wasm32");
 /// A command of the Plugins menu (running, managing or importing plugins).
 fn is_plugin_command(id: &str) -> bool {
     id.starts_with("plugins.") || id.starts_with("plugin.")
+}
+
+/// What the menu says for `id` (the catalog's English `label`). Connected to a server account the
+/// app has one list of files, so File ▸ Open brings a file from this computer into the account, and
+/// Save as writes a copy of an account's file to this computer.
+fn shown_label(app: &FigApp, id: &str, label: &str) -> String {
+    if app.session.unified() {
+        match id {
+            "file.open" => return tr("Import a file from this computer…").to_string(),
+            "file.saveAs" if crate::unified::save_words(app, app.session.ds().map_or(0, |d| d.uid)).is_some() => {
+                return tr("Save a copy…").to_string();
+            }
+            _ => {}
+        }
+    }
+    i18n::menu_item(id, label).into_owned()
 }
 
 /// Draw one level of the main menu: `prefix` is the menu path ("File", "Edit/Copy as").
@@ -296,6 +330,10 @@ fn menu_level(app: &mut FigApp, ui: &mut Ui, prefix: &str) -> bool {
                 continue;
             }
             last_sep = false;
+            // One list of files: the account's (the Recents are not what the app shows).
+            if m.id == "file.openRecent" && app.session.unified() {
+                continue;
+            }
             if m.id == "file.openRecent" {
                 if recent_menu(app, ui, prefix, m.label, &i18n::menu_item(m.id, m.label), &t) {
                     return true;
@@ -304,8 +342,9 @@ fn menu_level(app: &mut FigApp, ui: &mut Ui, prefix: &str) -> bool {
             }
             // One window in the browser.
             let enabled = available(m.id) && !(m.id == "window.new" && ui.ctx().embed_viewports());
-            let checked = figcraft_engine::cmd::view::checked(&app.session, m.id).unwrap_or(false);
-            if item(ui, &i18n::menu_item(m.id, m.label), crate::shortcuts::shortcut(m.id).unwrap_or(""), enabled, checked, &t) && enabled {
+            let checked = reissbrett_engine::cmd::view::checked(&app.session, m.id).unwrap_or(false);
+            let label = shown_label(app, m.id, m.label);
+            if item(ui, &label, crate::shortcuts::shortcut(m.id).unwrap_or(""), enabled, checked, &t) && enabled {
                 clicked = Some(m.id);
             }
         } else if let Some(rest) = m.menu.strip_prefix(prefix).and_then(|r| r.strip_prefix('/')) {
@@ -489,7 +528,7 @@ pub fn popups(app: &mut FigApp, ctx: &egui::Context) {
                     let secs: Vec<bool> = ids
                         .iter()
                         .filter_map(|i| doc.node(*i))
-                        .filter(|n| matches!(n.kind, figcraft_doc::NodeKind::Section { .. }))
+                        .filter(|n| matches!(n.kind, reissbrett_doc::NodeKind::Section { .. }))
                         .map(|n| n.hides_contents())
                         .collect();
                     (!secs.is_empty()).then(|| if secs.iter().all(|h| *h) { tr("Show section contents") } else { tr("Hide section contents") })
@@ -497,14 +536,14 @@ pub fn popups(app: &mut FigApp, ctx: &egui::Context) {
                 // Frames on the page (or in a section) convert to sections, and sections to frames.
                 let convert = app.session.doc().ok().and_then(|doc| {
                     let nodes: Vec<_> = ids.iter().filter_map(|i| doc.node(*i)).collect();
-                    let on_board = |n: &figcraft_doc::Node| {
-                        n.parent.and_then(|p| doc.node(p)).is_some_and(|p| p.is_page() || matches!(p.kind, figcraft_doc::NodeKind::Section { .. }))
+                    let on_board = |n: &reissbrett_doc::Node| {
+                        n.parent.and_then(|p| doc.node(p)).is_some_and(|p| p.is_page() || matches!(p.kind, reissbrett_doc::NodeKind::Section { .. }))
                     };
                     if nodes.is_empty() {
                         None
-                    } else if nodes.iter().all(|n| matches!(n.kind, figcraft_doc::NodeKind::Section { .. })) {
+                    } else if nodes.iter().all(|n| matches!(n.kind, reissbrett_doc::NodeKind::Section { .. })) {
                         Some((tr("Convert to frame"), "object.convertToFrame"))
-                    } else if nodes.iter().all(|n| matches!(n.kind, figcraft_doc::NodeKind::Frame) && on_board(n)) {
+                    } else if nodes.iter().all(|n| matches!(n.kind, reissbrett_doc::NodeKind::Frame) && on_board(n)) {
                         Some((tr("Convert to section"), "object.convertToSection"))
                     } else {
                         None
@@ -516,13 +555,13 @@ pub fn popups(app: &mut FigApp, ctx: &egui::Context) {
                     .session
                     .doc()
                     .ok()
-                    .filter(|doc| figcraft_engine::cmd::component::can_combine_variants(doc, &app.session.selection()))
+                    .filter(|doc| reissbrett_engine::cmd::component::can_combine_variants(doc, &app.session.selection()))
                     .map(|_| i18n::command("component.combineVariants", "Combine as variants"));
                 // Layers with an image fill can be vectorized, and one of them cropped (judged on the
                 // selection, as above).
                 let sel = app.session.selection();
                 let images = app.session.doc().ok().is_some_and(|doc| {
-                    !sel.is_empty() && sel.iter().all(|id| doc.node(*id).and_then(figcraft_engine::cmd::image::top_image_fill).is_some())
+                    !sel.is_empty() && sel.iter().all(|id| doc.node(*id).and_then(reissbrett_engine::cmd::image::top_image_fill).is_some())
                 });
                 let crop = images && sel.len() == 1;
                 let copy_link = i18n::command("edit.copyLink", "Copy link to selection");
@@ -598,7 +637,7 @@ pub fn popups(app: &mut FigApp, ctx: &egui::Context) {
                     .session
                     .doc()
                     .ok()
-                    .is_some_and(|doc| ids.iter().all(|i| doc.node(*i).is_some_and(|n| matches!(n.kind, figcraft_doc::NodeKind::Instance { .. }))))
+                    .is_some_and(|doc| ids.iter().all(|i| doc.node(*i).is_some_and(|n| matches!(n.kind, reissbrett_doc::NodeKind::Instance { .. }))))
                     && let Some(at) = entries.iter().position(|e| e.1 == "component.create")
                 {
                     entries[at] = (tr("Go to main component"), "component.goToMain");

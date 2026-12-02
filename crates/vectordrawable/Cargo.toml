@@ -1,21 +1,21 @@
 [package]
-name = "figcraft-vectordrawable"
+name = "reissbrett-vectordrawable"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "FigCraft Android Vector Drawable export (shapes, strokes, gradients, clips and vector masks as a <vector> XML drawable)"
+description = "Reissbrett Android Vector Drawable export (shapes, strokes, gradients, clips and vector masks as a <vector> XML drawable)"
 
 [lints]
 workspace = true
 
 [dependencies]
 craft-vectordrawable.workspace = true
-figcraft-geom = { workspace = true }
-figcraft-color = { workspace = true }
-figcraft-doc = { workspace = true }
-figcraft-text = { workspace = true }
-figcraft-render = { workspace = true }
-figcraft-pathops = { workspace = true }
+reissbrett-geom = { workspace = true }
+reissbrett-color = { workspace = true }
+reissbrett-doc = { workspace = true }
+reissbrett-text = { workspace = true }
+reissbrett-render = { workspace = true }
+reissbrett-pathops = { workspace = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]

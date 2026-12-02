@@ -5,8 +5,8 @@
 
 use std::collections::BTreeSet;
 
-use figcraft_color::{BlendMode, Color, ImageScaleMode, PaintKind};
-use figcraft_doc::{
+use reissbrett_color::{BlendMode, Color, ImageScaleMode, PaintKind};
+use reissbrett_doc::{
     AutoLayout, CellAlign, CrossAlign, Document, EffectKind, HConstraint, LayoutMode, LetterSpacing, LineHeight, MainAlign, Node, NodeId, NodeKind,
     Sizing, StrokeAlign, TextAlignH, TextAlignV, TextAutoResize, TextCase, TextData, TextDecoration, TextStyle, VConstraint,
 };
@@ -302,7 +302,7 @@ impl Element {
 enum Place {
     Flow,
     /// The layer the code is generated for: placed like `Flow`, but an auto layout frame that hugs
-    /// its content keeps hugging (its size then follows the content, as FigCraft's layout does).
+    /// its content keeps hugging (its size then follows the content, as Reißbrett's layout does).
     Root,
     At(f64, f64),
     Line {
@@ -446,7 +446,7 @@ impl Gen<'_> {
 
     /// A frame with auto layout: an `AutoLayout` (or, in grid mode, a `Grid`) that takes the box
     /// (fill, border, corners) itself. A `Border` pushes its content in by its thickness, so
-    /// the padding is written less the stroke weight, as FigCraft's layout ignores strokes (unless
+    /// the padding is written less the stroke weight, as Reißbrett's layout ignores strokes (unless
     /// they are included). Where that would be negative the border sits behind the layout in a
     /// `Grid`, as for a frame without auto layout.
     fn auto_layout(&mut self, n: &Node, l: &AutoLayout, depth: usize, at: Place) -> Element {
@@ -464,9 +464,12 @@ impl Gen<'_> {
         let kids = self.ctx.kids(n);
         let vertical = l.mode == LayoutMode::Vertical;
         let mut absolute = false;
-        // Grid mode: where FigCraft's own layout puts each child.
-        let (cells, rows) =
-            if grid { figcraft_layout::grid_place(self.ctx.doc, l, &figcraft_layout::flow_children(self.ctx.doc, n.id)) } else { (Vec::new(), 0) };
+        // Grid mode: where Reißbrett's own layout puts each child.
+        let (cells, rows) = if grid {
+            reissbrett_layout::grid_place(self.ctx.doc, l, &reissbrett_layout::flow_children(self.ctx.doc, n.id))
+        } else {
+            (Vec::new(), 0)
+        };
         let tracks = GridTracks::new(l, rows);
         let frame_align = (
             match l.main_align {
@@ -517,7 +520,7 @@ impl Gen<'_> {
             };
             line.kids.extend(self.layer(c, depth + 1, place));
         }
-        // The Toolkit grows a hugging layout to cover a child that ignores it; FigCraft's does not.
+        // The Toolkit grows a hugging layout to cover a child that ignores it; Reißbrett's does not.
         let (aw, ah) = axes(n, at);
         let force = (absolute && aw == Sizing::Hug, absolute && ah == Sizing::Hug);
         let size = |e: &mut Element| {
@@ -714,11 +717,11 @@ impl Gen<'_> {
     fn path(&mut self, n: &Node, at: Place) -> Option<Element> {
         let fills: Vec<_> = n.fills.iter().filter(|p| p.visible).collect();
         let strokes: Vec<_> = n.strokes.iter().filter(|p| p.visible).collect();
-        let plain = |ps: &[&figcraft_color::Paint]| ps.iter().all(|p| matches!(p.kind, PaintKind::Solid { .. }));
+        let plain = |ps: &[&reissbrett_color::Paint]| ps.iter().all(|p| matches!(p.kind, PaintKind::Solid { .. }));
         if fills.len() > 1 || strokes.len() > 1 || !plain(&fills) || !plain(&strokes) || n.effects.iter().any(|f| f.visible) {
             return None;
         }
-        let (outline, rule) = figcraft_render::node_outline(self.ctx.doc, n)?;
+        let (outline, rule) = reissbrett_render::node_outline(self.ctx.doc, n)?;
         let data = path_data(&outline, rule)?;
         let mut e = Element::new("new Microsoft.UI.Xaml.Shapes.Path()");
         place(&mut e, n, at);
@@ -741,7 +744,7 @@ impl Gen<'_> {
 
     /// Text: a `TextBlock`, in a `Grid` of the box's height when it is aligned to the middle or
     /// bottom of a fixed box. An explicit line height puts half the leading above the first line in
-    /// FigCraft and all of it below in Uno, so the text is moved down by the half-leading.
+    /// Reißbrett and all of it below in Uno, so the text is moved down by the half-leading.
     fn text(&mut self, n: &Node, t: &TextData, at: Place) -> Element {
         let fixed = matches!(t.auto_resize, TextAutoResize::None | TextAutoResize::Truncate);
         let framed = fixed && t.align_v != TextAlignV::Top;
@@ -921,9 +924,9 @@ impl GridTracks {
 /// ones `Auto`, filling ones as stars. Uno ignores fractional stars, so the shares of an axis are
 /// scaled by the smallest factor up to 100 that makes them whole; the flag says they could not be
 /// and were rounded. A track missing from `specs` fills one share.
-fn track_string(specs: &[figcraft_doc::GridTrack], count: usize) -> (String, bool) {
+fn track_string(specs: &[reissbrett_doc::GridTrack], count: usize) -> (String, bool) {
     let spec = |i: usize| specs.get(i).copied().unwrap_or_default();
-    let share = |t: figcraft_doc::GridTrack| if t.value.is_finite() { t.value.clamp(0.0, 1e6) } else { 0.0 };
+    let share = |t: reissbrett_doc::GridTrack| if t.value.is_finite() { t.value.clamp(0.0, 1e6) } else { 0.0 };
     let shares: Vec<f64> = (0..count).map(&spec).filter(|t| t.sizing == Sizing::Fill).map(share).collect();
     let whole = |k: f64| shares.iter().all(|f| (f * k - (f * k).round()).abs() < 1e-6);
     let factor = (1..=100).map(f64::from).find(|k| whole(*k));
@@ -941,7 +944,7 @@ fn track_string(specs: &[figcraft_doc::GridTrack], count: usize) -> (String, boo
     (out.join(","), factor.is_none())
 }
 
-/// The calls a `Grid` takes for its tracks, spacing and padding. In grid mode FigCraft's `gap` is
+/// The calls a `Grid` takes for its tracks, spacing and padding. In grid mode Reißbrett's `gap` is
 /// the space between columns and `cross_gap` between rows (`layout_grid` reads them as `gx`, `gy`),
 /// and the main and cross alignment are the children's default alignment in their cell.
 fn grid_calls(e: &mut Element, l: &AutoLayout, t: &GridTracks, pad: [f64; 4]) {
@@ -993,7 +996,7 @@ enum Leading {
 }
 
 /// The half-leading of a text style: `h = (L - (ascent + descent) / upem * size) / 2` for the
-/// explicit line height `L`, from the face FigCraft itself draws with. The number depends on the
+/// explicit line height `L`, from the face Reißbrett itself draws with. The number depends on the
 /// fonts installed where `inspect.code` runs. `find_face` falls back to the default face, so
 /// `has_family` tells whether the family is really here.
 fn leading(s: &TextStyle) -> Leading {
@@ -1006,10 +1009,10 @@ fn leading(s: &TextStyle) -> Leading {
         LineHeight::Percent(p) if p > 0.0 && p.is_finite() => p / 100.0 * size,
         _ => return Leading::None,
     };
-    if !figcraft_text::has_family(&s.font_family) {
+    if !reissbrett_text::has_family(&s.font_family) {
         return Leading::NoFont;
     }
-    let Some(face) = figcraft_text::find_face(&s.font_family, &s.font_style) else { return Leading::NoFont };
+    let Some(face) = reissbrett_text::find_face(&s.font_family, &s.font_style) else { return Leading::NoFont };
     if face.upem <= 0.0 || !face.upem.is_finite() {
         return Leading::NoFont;
     }
@@ -1058,14 +1061,14 @@ const MAX_PATH_ELEMENTS: usize = 5_000;
 /// `None` for an empty outline, one with a coordinate that is not finite, one past
 /// [`MAX_PATH_ELEMENTS`], or one whose text is longer than [`MAX_LITERAL`] (which [`cs_literal`]
 /// would cut, leaving broken geometry): the layer is then exported as an image.
-pub(crate) fn path_data(path: &figcraft_geom::BezPath, rule: figcraft_render::FillRule) -> Option<String> {
-    use figcraft_geom::kurbo::PathEl;
+pub(crate) fn path_data(path: &reissbrett_geom::BezPath, rule: reissbrett_render::FillRule) -> Option<String> {
+    use reissbrett_geom::kurbo::PathEl;
     let els = path.elements();
     if els.is_empty() || els.len() > MAX_PATH_ELEMENTS {
         return None;
     }
-    let pt = |p: figcraft_geom::Point| (p.x.is_finite() && p.y.is_finite()).then(|| format!("{} {}", num(p.x), num(p.y)));
-    let mut out = String::from(if rule == figcraft_render::FillRule::EvenOdd { "F0" } else { "F1" });
+    let pt = |p: reissbrett_geom::Point| (p.x.is_finite() && p.y.is_finite()).then(|| format!("{} {}", num(p.x), num(p.y)));
+    let mut out = String::from(if rule == reissbrett_render::FillRule::EvenOdd { "F0" } else { "F1" });
     for el in els {
         let part = match *el {
             PathEl::MoveTo(p) => format!("M {}", pt(p)?),
@@ -1136,7 +1139,7 @@ fn common(e: &mut Element, n: &Node) {
     }
     // Rotation turns counter-clockwise about the top-left corner (the offsets given); a WinUI
     // `RotateTransform` turns clockwise about the element's own origin.
-    let rot = figcraft_geom::rotation_degrees(n.transform);
+    let rot = reissbrett_geom::rotation_degrees(n.transform);
     if rot.abs() > 0.01 && rot.is_finite() {
         e.call(format!(".RenderTransform(new RotateTransform().Angle({}))", num(-rot)));
     }
@@ -1176,7 +1179,7 @@ fn cs_weight(w: u16) -> &'static str {
 }
 
 /// The colour of the first visible solid or gradient paint (a gradient's first stop).
-fn paints_color(paints: &[figcraft_color::Paint]) -> Option<Color> {
+fn paints_color(paints: &[reissbrett_color::Paint]) -> Option<Color> {
     paints.iter().filter(|p| p.visible).find_map(|p| match &p.kind {
         PaintKind::Solid { color } => Some(color.with_alpha(color.a * p.opacity)),
         PaintKind::Gradient(g) => g.sorted_stops().first().map(|s| s.color),

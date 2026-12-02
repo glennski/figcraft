@@ -6,7 +6,7 @@
 use std::io::Write;
 use std::sync::Arc;
 
-use figcraft_doc::{Document, ImageData, NodeKind};
+use reissbrett_doc::{Document, ImageData, NodeKind};
 
 use super::*;
 
@@ -18,7 +18,7 @@ fn png(r: u8, g: u8, b: u8) -> Vec<u8> {
 }
 
 fn temp_dir(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("figcraft-lazy-images-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("reissbrett-lazy-images-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir

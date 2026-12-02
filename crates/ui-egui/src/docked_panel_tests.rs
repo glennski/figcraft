@@ -4,7 +4,7 @@
 
 use base64::Engine as _;
 use egui::Pos2;
-use figcraft_engine::Session;
+use reissbrett_engine::Session;
 use serde_json::{Value, json};
 
 use crate::LeftTab;

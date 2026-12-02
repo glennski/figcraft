@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*", "apps/*", "xtask"]
 # The plugin SDK and examples build for wasm32 in a workspace of their own (`cargo xtask plugins`).
 exclude = ["plugins"]
-# default-members = ["crates/*", "apps/figcraft", "apps/figcraft-cli", "xtask"]
+# default-members = ["crates/*", "apps/reissbrett", "apps/reissbrett-cli", "xtask"]
 
 [workspace.package]
 version = "0.19.0"
@@ -18,35 +18,35 @@ craft-svg = { version = "0.1.0", git = "https://github.com/storytold/craft-libs"
 craft-vectordrawable = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "d45308b704a4c60e3538c38294b911ba6fa514f0" }
 craft-pdf = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "d45308b704a4c60e3538c38294b911ba6fa514f0" }
 # internal
-figcraft-geom = { path = "crates/geom" }
-figcraft-color = { path = "crates/color" }
-figcraft-doc = { path = "crates/doc" }
-figcraft-layout = { path = "crates/layout" }
-figcraft-text = { path = "crates/text" }
-figcraft-pathops = { path = "crates/pathops" }
-figcraft-render = { path = "crates/render" }
-figcraft-svg = { path = "crates/svg" }
-figcraft-pdf = { path = "crates/pdf" }
-figcraft-vectordrawable = { path = "crates/vectordrawable" }
-figcraft-format = { path = "crates/format" }
-figcraft-tools = { path = "crates/tools" }
-figcraft-collab = { path = "crates/collab" }
-figcraft-engine = { path = "crates/engine" }
-figcraft-ui-egui = { path = "crates/ui-egui" }
-figcraft-mcp = { path = "crates/mcp" }
-figcraft-collab-net = { path = "crates/collab-net" }
-figcraft-plugin = { path = "crates/plugin" }
-figcraft-agent = { path = "crates/agent" }
+reissbrett-geom = { path = "crates/geom" }
+reissbrett-color = { path = "crates/color" }
+reissbrett-doc = { path = "crates/doc" }
+reissbrett-layout = { path = "crates/layout" }
+reissbrett-text = { path = "crates/text" }
+reissbrett-pathops = { path = "crates/pathops" }
+reissbrett-render = { path = "crates/render" }
+reissbrett-svg = { path = "crates/svg" }
+reissbrett-pdf = { path = "crates/pdf" }
+reissbrett-vectordrawable = { path = "crates/vectordrawable" }
+reissbrett-format = { path = "crates/format" }
+reissbrett-tools = { path = "crates/tools" }
+reissbrett-collab = { path = "crates/collab" }
+reissbrett-engine = { path = "crates/engine" }
+reissbrett-ui-egui = { path = "crates/ui-egui" }
+reissbrett-mcp = { path = "crates/mcp" }
+reissbrett-collab-net = { path = "crates/collab-net" }
+reissbrett-plugin = { path = "crates/plugin" }
+reissbrett-agent = { path = "crates/agent" }
 
 # Keep every craft-libs crate on one rev.
 # Which paths stored in a document may be followed (craft-libs).
 craft-docpath = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "d45308b704a4c60e3538c38294b911ba6fa514f0" }
 # Who draws the window frame on Linux — the compositor or the app — so every Craft app shows the
-# same native titlebar per desktop (craft-libs). FigCraft reads the probe result and maps it to its
+# same native titlebar per desktop (craft-libs). Reissbrett reads the probe result and maps it to its
 # own `TitleBar`; the UI runtime takes its window system from here too.
 craft-window = { git = "https://github.com/storytold/craft-libs", rev = "d45308b704a4c60e3538c38294b911ba6fa514f0" }
 # The control channel's token files and the AI agents link through the ArtCraft Launcher's switch:
-# the connection file the app publishes and the `figcraft-cli mcp` side that finds the open window
+# the connection file the app publishes and the `reissbrett-cli mcp` side that finds the open window
 # (craft-libs; #2740).
 craft-control = { git = "https://github.com/storytold/craft-libs", rev = "d45308b704a4c60e3538c38294b911ba6fa514f0", features = ["agents"] }
 # craft-update: app-specific pretend versions apply to startup and manual checks.
@@ -55,7 +55,7 @@ craft-update = { git = "https://github.com/storytold/craft-libs", version = "=0.
 # indexes, and checksum-verified installs into the one folder every Craft app reads (craft-libs).
 craft-font-store = { git = "https://github.com/storytold/craft-libs", rev = "d45308b704a4c60e3538c38294b911ba6fa514f0" }
 craft-font-catalog = { git = "https://github.com/storytold/craft-libs", rev = "d45308b704a4c60e3538c38294b911ba6fa514f0" }
-# The UI runtime FigCraft's egui UI is hosted by (`crates/ui-egui/src/framework.rs`) and the
+# The UI runtime Reissbrett's egui UI is hosted by (`crates/ui-egui/src/framework.rs`) and the
 # framework dialogs on it (craft-libs): who the app is to those dialogs, the runtime's key
 # bindings, the theme mode and the interface direction.
 craft-ui = { git = "https://github.com/storytold/craft-libs", rev = "d45308b704a4c60e3538c38294b911ba6fa514f0" }
@@ -92,7 +92,7 @@ craft-develop = { git = "https://github.com/storytold/craft-libs", rev = "d45308
 craft-color-transform = { git = "https://github.com/storytold/craft-libs", rev = "d45308b704a4c60e3538c38294b911ba6fa514f0" }
 craft-geom = { git = "https://github.com/storytold/craft-libs", rev = "d45308b704a4c60e3538c38294b911ba6fa514f0" }
 craft-gif = { git = "https://github.com/storytold/craft-libs", rev = "d45308b704a4c60e3538c38294b911ba6fa514f0", features = ["frames"] }
-# Video fills (figcraft-format's `video`): the MP4 and MOV reader, the H.264 decoder, and the
+# Video fills (reissbrett-format's `video`): the MP4 and MOV reader, the H.264 decoder, and the
 # Y'CbCr to RGB conversion its pictures need.
 craft-media = { git = "https://github.com/storytold/craft-libs", rev = "d45308b704a4c60e3538c38294b911ba6fa514f0", default-features = false, features = ["isobmff"] }
 craft-video = { git = "https://github.com/storytold/craft-libs", rev = "d45308b704a4c60e3538c38294b911ba6fa514f0", features = ["h264-decode"] }
@@ -101,7 +101,7 @@ craft-color = { git = "https://github.com/storytold/craft-libs", rev = "d45308b7
 # foundation
 kurbo = { version = "0.13", features = ["serde"] }
 thiserror = "2"
-# Command-line parsing for figcraft-cli (craft-contrib RFC-0012: clap derive, as photocraft does).
+# Command-line parsing for reissbrett-cli (craft-contrib RFC-0012: clap derive, as photocraft does).
 clap = { version = "4", features = ["derive", "env"] }
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
@@ -128,7 +128,7 @@ unicode-bidi = "0.3"
 unicode-segmentation = "1.13"
 # Line breaks between the words of Thai, Lao, Khmer and Burmese, which are written without spaces
 # (#1219): ICU4X's line segmenter with its compiled data (pure Rust, Unicode-3.0 like the icu_*
-# crates already in the lock, whose version it matches). figcraft-text picks the dictionaries, or
+# crates already in the lock, whose version it matches). reissbrett-text picks the dictionaries, or
 # in the browser the smaller LSTM models.
 icu_segmenter = { version = "2.3", default-features = false, features = ["compiled_data"] }
 # Code export: layer names transliterated into ASCII identifiers (pure Rust data tables, zero
@@ -175,7 +175,7 @@ dbg_macro = "warn"
 # Style lints from newer toolchains that fight index-heavy pixel code.
 needless_range_loop = "allow"
 chunks_exact_to_as_chunks = "allow"
-# FigCraft never crashes: shipped code returns `Result`/`Option` instead of panicking (see
+# Reissbrett never crashes: shipped code returns `Result`/`Option` instead of panicking (see
 # AGENTS.md › Never crash). Tests may unwrap (clippy.toml).
 unwrap_used = "deny"
 expect_used = "deny"
@@ -202,14 +202,14 @@ opt-level = 1
 [profile.dev.package.figcraft-format]
 opt-level = 1
 
-[profile.dev.package.figcraft-plugin]
+[profile.dev.package.reissbrett-plugin]
 opt-level = 1
 
 [profile.release]
 lto = "thin"
 codegen-units = 4
 
-# The browser build only (apps/figcraft-web/index.html: data-cargo-profile). Optimised for size:
+# The browser build only (apps/reissbrett-web/index.html: data-cargo-profile). Optimised for size:
 # packaging/web/package.sh fails a .wasm over 25 MiB (Cloudflare's per-file cap).
 # wasm32-unknown-unknown always aborts on panic, so panic = "abort" changes nothing there.
 [profile.web-release]

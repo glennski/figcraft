@@ -1,7 +1,7 @@
 //! Elbow connectors going around objects in their way (#1707): the objects besides their ends that
 //! a route keeps out of.
 
-use figcraft_geom::{Point, Rect};
+use reissbrett_geom::{Point, Rect};
 
 use crate::board_route::{RouteEnd, route_around, route_points};
 use crate::{ConnectorPath, Routing, Side};

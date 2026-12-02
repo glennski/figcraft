@@ -2,12 +2,12 @@
 //! and the browser client: the join settings, how a connection ended and what follows, and taking
 //! in what the host sends.
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use figcraft_collab::Client;
-use figcraft_collab::message::{self, ClientMsg, PROTOCOL, Peer, Resolve, ResolveTeam, Resume, ServerMsg};
-use figcraft_engine::live::{Event, MAX_PEERS, Role, SessionInfo, Status, TOO_LARGE_TO_JOIN};
+use reissbrett_collab::Client;
+use reissbrett_collab::message::{self, ClientMsg, PROTOCOL, Peer, Resolve, ResolveTeam, Resume, ServerMsg};
+use reissbrett_engine::live::{Event, MAX_PEERS, Role, SessionInfo, Status, TOO_LARGE_TO_JOIN};
 
 use crate::inbox::Inbox;
 use crate::invite::{Invite, Lookup};
@@ -25,8 +25,22 @@ pub(crate) const CLOSE_AWAY: u16 = 1001;
 pub(crate) const CLOSE_POLICY: u16 = 1008;
 pub(crate) const CLOSE_RESTART: u16 = 1012;
 
+/// Why a fresh hello token couldn't be made.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TokenFailure {
+    /// Not now (the server can't be reached): try again with the next reconnect.
+    Later(String),
+    /// Never, as things are (the sign-in is over): the join ends.
+    Final(String),
+}
+
+/// Makes the token a connection says hello with, each time one is made: a file of a server account
+/// is joined with the account's access token, which runs out after an hour, so every connection
+/// (a reconnect too) asks for a current one. It holds no secret itself.
+pub type TokenSource = Arc<dyn Fn() -> Result<String, TokenFailure> + Send + Sync>;
+
 /// How a guest connects and reconnects.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct GuestConfig {
     pub invite: Invite,
     /// What to ask `invite.server` first (a join code, or the team link of `invite.file`): its
@@ -46,6 +60,18 @@ pub struct GuestConfig {
     /// Join as the client you were (an app that starts over after a crash): the first hello
     /// carries it, and a server that still knows the id gives it back.
     pub resume: Option<Resume>,
+    /// The hello token of a file of the signed-in account, renewed at each connection (`None`: the
+    /// invite's own token).
+    pub tokens: Option<TokenSource>,
+    /// Keep trying from the first connection on, as a live one does: the app has the file's copy
+    /// and works on it until the server is there (a file of the account opened from its local copy).
+    pub keep_trying: bool,
+}
+
+impl std::fmt::Debug for GuestConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("GuestConfig").field("server", &self.invite.server).field("file", &self.invite.file).finish_non_exhaustive()
+    }
 }
 
 impl GuestConfig {
@@ -61,6 +87,8 @@ impl GuestConfig {
             attempts: 12,
             round_pause: Duration::from_secs(60),
             resume: None,
+            tokens: None,
+            keep_trying: false,
         }
     }
 
@@ -185,7 +213,7 @@ pub(crate) fn final_refusal(reason: &str) -> bool {
 pub(crate) fn after(outcome: Outcome, cfg: &GuestConfig, was_live: bool, attempt: &mut u32, inbox: &Inbox) -> Next {
     let failed = |reason: String| Next::Stop(Some(Box::new(Event::Status(Status::Failed { reason }))));
     let outcome = match outcome {
-        Outcome::Refused(why) if was_live && !final_refusal(&why) => Outcome::Retry(why),
+        Outcome::Refused(why) if (was_live || cfg.keep_trying) && !final_refusal(&why) => Outcome::Retry(why),
         o => o,
     };
     match outcome {
@@ -193,7 +221,7 @@ pub(crate) fn after(outcome: Outcome, cfg: &GuestConfig, was_live: bool, attempt
         Outcome::Refused(why) => failed(format!("The host refused: {why}")),
         Outcome::Failed(why) => failed(why),
         Outcome::Ended(reason) => Next::Stop(Some(Box::new(Event::Ended { reason }))),
-        Outcome::Retry(why) if !was_live => failed(format!("Couldn't join the live session: {why}")),
+        Outcome::Retry(why) if !was_live && !cfg.keep_trying => failed(format!("Couldn't join the live session: {why}")),
         Outcome::Retry(why) => {
             *attempt = attempt.saturating_add(1);
             log::info!("live session: connection lost ({why}); reconnecting, attempt {attempt}");
@@ -257,7 +285,7 @@ pub(crate) fn take(mut m: ServerMsg, cfg: &GuestConfig, inbox: &Inbox, seen: &mu
     // A compressed document is read here, within the size the welcome could have had unpacked.
     match message::unpack(&mut m, cfg.limits.max_server_message) {
         Ok(()) => {}
-        Err(figcraft_collab::Error::TooLarge(_)) => return Taken::End(too_large(&cfg.limits)),
+        Err(reissbrett_collab::Error::TooLarge(_)) => return Taken::End(too_large(&cfg.limits)),
         Err(e) => return Taken::End(Outcome::Refused(format!("the host sent a document this version can't read ({e})"))),
     }
     match m {

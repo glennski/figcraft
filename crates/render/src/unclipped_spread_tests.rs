@@ -1,8 +1,8 @@
 //! A frame that doesn't clip its content ignores its drop shadows' spread (#2777): the shadow is its
 //! outline as it is, only moved by the offset; a rectangle and a clipping frame grow (or shrink) it.
 
-use figcraft_color::{Color, Paint};
-use figcraft_doc::{Document, Effect, EffectKind, NodeId, NodeKind, Shadow};
+use reissbrett_color::{Color, Paint};
+use reissbrett_doc::{Document, Effect, EffectKind, NodeId, NodeKind, Shadow};
 
 use crate::{Pixmap, View, render_node, render_nodes_into};
 

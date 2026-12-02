@@ -1,7 +1,7 @@
 //! Shared public Sketch import entry points for the native and browser policies.
 
 use crate::FormatError;
-use figcraft_doc::Document;
+use reissbrett_doc::Document;
 
 /// Finds the installed face a PostScript name belongs to: its family and style.
 pub type FontLookup = Box<dyn Fn(&str) -> Option<(String, String)>>;

@@ -3,10 +3,10 @@
 use std::sync::Arc;
 
 use egui::{Align2, Color32, CornerRadius, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Ui, pos2, vec2};
-use figcraft_doc::{Document, NodeId, NodeKind};
-use figcraft_engine::Preedit;
-use figcraft_engine::tools::{PointerEvent, PointerKind, ToolId, selection_box, selection_frame};
-use figcraft_geom::Point;
+use reissbrett_doc::{Document, NodeId, NodeKind};
+use reissbrett_engine::Preedit;
+use reissbrett_engine::tools::{PointerEvent, PointerKind, ToolId, selection_box, selection_frame};
+use reissbrett_geom::Point;
 use serde_json::json;
 
 use crate::FigApp;
@@ -55,8 +55,8 @@ pub struct CanvasState {
     pub rect: Rect,
     texture: Option<egui::TextureHandle>,
     tex_pixels: Option<Arc<egui::ColorImage>>,
-    tex_view: Option<figcraft_render::View>,
-    /// The file ([`figcraft_engine::DocState::uid`]) and page the texture shows: it is drawn only
+    tex_view: Option<reissbrett_render::View>,
+    /// The file ([`reissbrett_engine::DocState::uid`]) and page the texture shows: it is drawn only
     /// on them.
     tex_of: Option<(u64, NodeId)>,
     /// The texture is a coarse preview (see [`crate::render_worker`]).
@@ -73,23 +73,23 @@ pub struct CanvasState {
     /// The refined image shown before a coarse preview replaced it: drawn over the preview where
     /// it is sharper (after a zoom out it covers the middle of the view at a finer scale), until
     /// the refined image of the new view comes.
-    sharp: Option<(egui::TextureHandle, figcraft_render::View)>,
+    sharp: Option<(egui::TextureHandle, reissbrett_render::View)>,
     /// Refined images of the files and pages shown before, newest first: switching back to one
     /// shows its image at once while it renders again, instead of a blank canvas (and, where
     /// renders are slow, a coarse preview).
     kept: Vec<Kept>,
     /// The coarse image of the area around the view ([`render_worker::Surround`]), shown where
     /// the texture doesn't reach, and the file and page it is of.
-    surround: Option<(egui::TextureHandle, figcraft_render::View, (u64, NodeId))>,
+    surround: Option<(egui::TextureHandle, reissbrett_render::View, (u64, NodeId))>,
     submitted: Option<JobKey>,
     /// The dragged layers drawn from a texture of their own while the base render stays put
     /// ([`drag_sprite`]), and the gesture (its start document, held weakly) that can't have one.
     sprite: Option<drag_sprite::Sprite>,
-    sprite_declined: Option<std::sync::Weak<figcraft_doc::Document>>,
+    sprite_declined: Option<std::sync::Weak<reissbrett_doc::Document>>,
     /// The view of the last render asked for.
-    want_view: Option<figcraft_render::View>,
+    want_view: Option<reissbrett_render::View>,
     /// What the last canvas render had to do (shown by `ui.inspect`).
-    pub render_work: Option<figcraft_render::Work>,
+    pub render_work: Option<reissbrett_render::Work>,
     /// From asking for a render to its preview, and its refined image, handed to egui as the
     /// canvas texture (ms; the texture is uploaded when that frame is painted).
     pub preview_latency_ms: Option<f64>,
@@ -208,14 +208,14 @@ const KEPT: usize = 4;
 /// A refined canvas image of a file and page not shown now ([`CanvasState::kept`]).
 struct Kept {
     texture: egui::TextureHandle,
-    view: figcraft_render::View,
+    view: reissbrett_render::View,
     of: (u64, NodeId),
     seq: u64,
 }
 
 struct HighlighterTexture {
     texture: egui::TextureHandle,
-    view: figcraft_render::View,
+    view: reissbrett_render::View,
     of: (u64, NodeId),
     generation: u64,
     coarse: bool,
@@ -245,7 +245,7 @@ impl CanvasState {
         self.highlighter.as_ref().filter(|preview| Some(preview.generation) == self.requested_highlighter())
     }
 
-    fn shown_texture(&self, shown: Option<(u64, NodeId)>) -> Option<(&egui::TextureHandle, &figcraft_render::View)> {
+    fn shown_texture(&self, shown: Option<(u64, NodeId)>) -> Option<(&egui::TextureHandle, &reissbrett_render::View)> {
         let shown = shown?;
         if let Some(preview) = self.shown_highlighter().filter(|preview| preview.of == shown) {
             return Some((&preview.texture, &preview.view));
@@ -312,7 +312,7 @@ impl CanvasState {
     }
 
     /// The refined image to draw over the coarse preview shown, when it is sharper than that.
-    fn sharper(&self) -> Option<&(egui::TextureHandle, figcraft_render::View)> {
+    fn sharper(&self) -> Option<&(egui::TextureHandle, reissbrett_render::View)> {
         let preview = self.tex_view.as_ref().filter(|_| self.tex_coarse)?;
         self.sharp.as_ref().filter(|(_, v)| v.scale > preview.scale)
     }
@@ -325,7 +325,7 @@ impl CanvasState {
                 let image = Arc::new(image);
                 match &mut self.texture {
                     Some(t) => t.set(Arc::clone(&image), filter),
-                    None => self.texture = Some(ctx.load_texture("figcraft-canvas", Arc::clone(&image), filter)),
+                    None => self.texture = Some(ctx.load_texture("reissbrett-canvas", Arc::clone(&image), filter)),
                 }
                 self.tex_pixels = Some(image);
             }
@@ -384,7 +384,7 @@ impl FigApp {
             return;
         }
         self.canvas.preedit = self.preedit_key().and_then(|key| {
-            let (doc, range, cursor) = figcraft_engine::textedit::preedit_doc(&self.session)?;
+            let (doc, range, cursor) = reissbrett_engine::textedit::preedit_doc(&self.session)?;
             Some(PreeditView { key, doc: Arc::new(doc), range, cursor })
         });
     }
@@ -396,7 +396,7 @@ impl FigApp {
         (Arc::ptr_eq(&p.key.0, &doc) && p.key.1 == pe && p.key.2 == caret).then_some(p)
     }
 
-    pub(crate) fn canvas_document(&self, ds: &figcraft_engine::DocState) -> (Arc<Document>, Option<u64>) {
+    pub(crate) fn canvas_document(&self, ds: &reissbrett_engine::DocState) -> (Arc<Document>, Option<u64>) {
         if let Some(preedit) = self.preedit_view() {
             (preedit.doc.clone(), None)
         } else if let Some((doc, generation)) = self.session.highlighter_preview_doc() {
@@ -451,7 +451,7 @@ pub fn show(app: &mut FigApp, ui: &mut Ui, worker: &mut Worker) {
     let ctx = ui.ctx().clone();
     let ppp = ctx.pixels_per_point();
     let resp = ui.interact(rect, ui.scope_id().with("canvas"), Sense::click_and_drag());
-    // Tab is the focused canvas's (next layer, pick select) only while FigCraft's regions run; over
+    // Tab is the focused canvas's (next layer, pick select) only while Reißbrett's regions run; over
     // a dialog, the palette or the presenter it moves the focus.
     crate::framework::host_canvas(&ctx, resp.id, !crate::a11y::blocked(app));
     // A press on the canvas takes the keyboard from panel fields; Tab is then its own. Real presses
@@ -546,7 +546,7 @@ pub fn show(app: &mut FigApp, ui: &mut Ui, worker: &mut Worker) {
                 (*view, *at) = (around.view, of);
             }
             None => {
-                let t = ctx.load_texture("figcraft-canvas-surround", image, egui::TextureOptions::LINEAR);
+                let t = ctx.load_texture("reissbrett-canvas-surround", image, egui::TextureOptions::LINEAR);
                 app.canvas.surround = Some((t, around.view, of));
             }
         }
@@ -593,6 +593,8 @@ pub fn show(app: &mut FigApp, ui: &mut Ui, worker: &mut Worker) {
             painter.rect_stroke(area, CornerRadius::ZERO, Stroke::new(1.0, accent(&painter)), StrokeKind::Inside);
         }
     }
+    // Above the selection overlays, below the handles you drag.
+    crate::live::swarm::draw(app, ui, &painter, &ctx);
     crate::dev_mode::draw(app, &painter);
     crate::handles::draw(app, &painter);
     crate::board_facilitate::badges(app, &painter);
@@ -664,7 +666,7 @@ fn accept_render(app: &mut FigApp, ctx: &egui::Context, done: Done, shown: Optio
                 texture.set(image, filter);
                 texture
             }
-            _ => ctx.load_texture("figcraft-highlighter-preview", image, filter),
+            _ => ctx.load_texture("reissbrett-highlighter-preview", image, filter),
         };
         app.canvas.highlighter =
             Some(HighlighterTexture { texture, view: done.view, of: (done.uid, done.page), generation, coarse: done.coarse, seq: done.seq });
@@ -677,7 +679,7 @@ fn accept_render(app: &mut FigApp, ctx: &egui::Context, done: Done, shown: Optio
 
 /// The image's screen rect; align native-density renders to device pixels to avoid linear filtering
 /// blending neighbouring texels. Stale and pixel-preview renders retain their original projection.
-pub(super) fn presented_image_rect(tl: Pos2, view: &figcraft_render::View, zoom: f64, ppp: f32, pixel_preview: bool) -> Rect {
+pub(super) fn presented_image_rect(tl: Pos2, view: &reissbrett_render::View, zoom: f64, ppp: f32, pixel_preview: bool) -> Rect {
     let w = (f64::from(view.width) / view.scale * zoom) as f32;
     let h = (f64::from(view.height) / view.scale * zoom) as f32;
     let native_density = !pixel_preview
@@ -693,7 +695,7 @@ pub(super) fn presented_image_rect(tl: Pos2, view: &figcraft_render::View, zoom:
 
 /// What the canvas says to screen readers: the selected layer ("Rectangle 1, Rectangle, 120 by 80,
 /// selected"), how many are selected, or the page with nothing selected.
-pub fn describe(s: &figcraft_engine::Session) -> String {
+pub fn describe(s: &reissbrett_engine::Session) -> String {
     let Ok(ds) = s.ds() else { return String::new() };
     match ds.selection.as_slice() {
         [] => trf("{page}, nothing selected", &[("page", &ds.doc.node(ds.page).map(|p| p.name.as_str()).unwrap_or(tr("Page")))]),

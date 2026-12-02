@@ -2,8 +2,8 @@
 //! dialogs or paths): the file arrives as a download instead of nothing happening (#969).
 
 use base64::Engine as _;
-use figcraft_doc::{ExportSetting, NodeId};
-use figcraft_engine::Session;
+use reissbrett_doc::{ExportSetting, NodeId};
+use reissbrett_engine::Session;
 use serde_json::json;
 
 use crate::FigApp;
@@ -22,7 +22,7 @@ fn toast(app: &FigApp) -> String {
 }
 
 #[test]
-fn save_downloads_the_figcraft_file() {
+fn save_downloads_the_reissbrett_file() {
     let (mut app, got, _) = browser(true);
     app.save();
     let got = got.lock().unwrap();

@@ -4,8 +4,8 @@
 
 use egui::accesskit::{Node, Role};
 use egui::{Event, Key};
-use figcraft_doc::NodeId;
-use figcraft_engine::Session;
+use reissbrett_doc::NodeId;
+use reissbrett_engine::Session;
 use serde_json::json;
 
 use crate::component_swap_default_tests::{centre, click, tree};
@@ -171,7 +171,7 @@ fn the_edit_property_window_renames_the_property_and_sets_its_default() {
     click(&mut u, centre(outline));
     u.frame(vec![]);
     let doc = u.app.session.doc().unwrap();
-    assert_eq!(figcraft_engine::components::default_variant(doc, set), Some(variants[2]), "Outline's variant is the default");
+    assert_eq!(reissbrett_engine::components::default_variant(doc, set), Some(variants[2]), "Outline's variant is the default");
 }
 
 /// Opens the Edit property window of the `k`th property row from the top.

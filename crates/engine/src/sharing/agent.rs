@@ -7,7 +7,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 
-use figcraft_doc::{Document, NodeId};
+use reissbrett_doc::{Document, NodeId};
 use web_time::Instant;
 
 use crate::{Session, changed_nodes};
@@ -42,15 +42,15 @@ pub(crate) type Before = (u64, Arc<Document>, Vec<NodeId>);
 
 /// The layers a command worked on, going from `before` to `after`: the innermost layers it edited
 /// (a parent changes with its children's list), else the selection it changed to; `None` when it
-/// did neither.
-fn touched(before: &Document, after: &Document, sel_before: &[NodeId], sel_after: &[NodeId]) -> Option<Vec<NodeId>> {
+/// did neither. The flag says it edited (the cursor swarm follows edits, not looks).
+fn touched(before: &Document, after: &Document, sel_before: &[NodeId], sel_after: &[NodeId]) -> Option<(Vec<NodeId>, bool)> {
     let changed: Vec<NodeId> = if std::ptr::eq(before, after) { Vec::new() } else { changed_nodes(after, before) };
-    let edited: Vec<&figcraft_doc::Node> = changed.iter().filter_map(|i| after.node(*i)).filter(|n| !n.is_page()).collect();
+    let edited: Vec<&reissbrett_doc::Node> = changed.iter().filter_map(|i| after.node(*i)).filter(|n| !n.is_page()).collect();
     if !edited.is_empty() {
         let parents: HashSet<NodeId> = edited.iter().filter_map(|n| n.parent).collect();
-        return Some(edited.iter().map(|n| n.id).filter(|i| !parents.contains(i)).take(MAX_LAYERS).collect());
+        return Some((edited.iter().map(|n| n.id).filter(|i| !parents.contains(i)).take(MAX_LAYERS).collect(), true));
     }
-    (sel_before != sel_after).then(|| sel_after.iter().copied().take(MAX_LAYERS).collect())
+    (sel_before != sel_after).then(|| (sel_after.iter().copied().take(MAX_LAYERS).collect(), false))
 }
 
 impl Session {
@@ -65,8 +65,15 @@ impl Session {
         let (Some(name), Ok(ds)) = (self.agent.clone(), self.ds()) else { return };
         let uid = ds.uid;
         let now = before.filter(|b| b.0 == uid).and_then(|(_, doc, sel)| touched(&doc, &ds.doc, &sel, &ds.selection));
+        // Where it edited: the places the cursor swarm visits.
+        let edits = now.as_ref().filter(|(_, edited)| *edited).map(|(layers, _)| crate::activity::places(&ds.doc, layers, None));
         let kept = self.agent_presence.take().filter(|p| p.doc == uid && p.name == name).map(|p| p.layers);
-        let layers = now.or(kept).unwrap_or_default();
+        let layers = now.map(|(layers, _)| layers).or(kept).unwrap_or_default();
+        if let Some(places) = edits {
+            let at = self.activity.now();
+            let info = crate::activity::Actor { name: name.clone(), color: None };
+            self.activity.note_places(at, crate::activity::ActorKey::Agent, info, uid, places);
+        }
         self.agent_presence = Some(AgentPresence { name, doc: uid, layers, at: Instant::now() });
     }
 

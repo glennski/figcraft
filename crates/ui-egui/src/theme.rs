@@ -2,6 +2,10 @@
 
 use std::sync::{Arc, OnceLock};
 
+use crate::palette::{
+    self, CYAN_50, CYAN_100, CYAN_300, CYAN_600, CYAN_650, CYAN_700, CYAN_900, CYAN_950, GRAY_50, GRAY_100, GRAY_200, GRAY_300, GRAY_400, GRAY_500,
+    GRAY_600, GRAY_650, GRAY_700, GRAY_750, GRAY_800, GRAY_900, GRAY_950,
+};
 use egui::{Color32, Context, FontData, FontDefinitions, FontFamily, FontId, Stroke, TextStyle, Visuals};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -58,34 +62,34 @@ pub struct Tokens {
     pub focus: Color32,
 }
 
-/// FigCraft's brand green for solid surfaces.
-pub const BRAND: Color32 = Color32::from_rgb(0x02, 0xDA, 0x96);
-/// Contrast-safe green for thin selection outlines and white-on-green labels.
-/// It reaches 4.5:1 on white and 3:1 on the dark canvas.
-pub const ACCENT: Color32 = Color32::from_rgb(0x00, 0x87, 0x5F);
-/// Ink on the bright green brand surface (white would not have enough contrast).
-pub const ACCENT_ON: Color32 = Color32::from_rgb(0x07, 0x35, 0x2A);
-/// Id of the canvas overlays' green for this frame ([`set_canvas_page`]).
-const CANVAS_ACCENT: &str = "figcraft-canvas-accent";
+/// Reißbrett's signature cyan for solid surfaces on dark ones (cyan 400).
+pub const BRAND: Color32 = palette::CYAN_400;
+/// Contrast-safe cyan (cyan 675) for thin selection outlines and white-on-cyan labels.
+/// It reaches 4.5:1 on white and 3:1 on the dark theme's panels and canvas.
+pub const ACCENT: Color32 = palette::CYAN_675;
+/// Ink on the bright cyan surfaces (white would not have enough contrast).
+pub const ACCENT_ON: Color32 = palette::GRAY_950;
+/// Id of the canvas overlays' cyan for this frame ([`set_canvas_page`]).
+const CANVAS_ACCENT: &str = "reissbrett-canvas-accent";
 
 /// Remember the page colour the canvas shows. Its overlays (outlines, handles, arrows) take
-/// whichever green contrasts more with it: the bright one on a dark page, the darker on a light one.
+/// whichever cyan contrasts more with it: the bright one on a dark page, the darker on a light one.
 pub fn set_canvas_page(ctx: &Context, page: Color32) {
     let pick = if c(BRAND).contrast(c(page)) > c(ACCENT).contrast(c(page)) { BRAND } else { ACCENT };
     ctx.data_mut(|d| d.insert_temp(egui::Id::unique(CANVAS_ACCENT), pick));
 }
 
 /// `x` (opaque) as a document colour, for its contrast with another.
-fn c(x: Color32) -> figcraft_color::Color {
-    figcraft_color::Color::new(f32::from(x.r()) / 255.0, f32::from(x.g()) / 255.0, f32::from(x.b()) / 255.0, 1.0)
+fn c(x: Color32) -> reissbrett_color::Color {
+    reissbrett_color::Color::new(f32::from(x.r()) / 255.0, f32::from(x.g()) / 255.0, f32::from(x.b()) / 255.0, 1.0)
 }
 
-/// The green for overlays drawn on the page ([`set_canvas_page`]); [`ACCENT`] before a page shows.
+/// The cyan for overlays drawn on the page ([`set_canvas_page`]); [`ACCENT`] before a page shows.
 pub fn canvas_accent(ctx: &Context) -> Color32 {
     ctx.data(|d| d.get_temp(egui::Id::unique(CANVAS_ACCENT))).unwrap_or(ACCENT)
 }
 
-/// A fill under white text: the darker green stands in for the bright one.
+/// A fill under white text: the darker cyan stands in for the bright one.
 pub fn under_white(c: Color32) -> Color32 {
     if c == BRAND { ACCENT } else { c }
 }
@@ -95,6 +99,21 @@ pub fn under_white(c: Color32) -> Color32 {
 pub const AGENT: Color32 = Color32::from_rgb(0xF5, 0x9E, 0x0B);
 
 pub const COMPONENT: Color32 = Color32::from_rgb(0x97, 0x47, 0xFF);
+// Status and component hues, kept outside the gray and cyan scales so they stay apart from the
+// accent (`theme_contrast_tests`).
+/// Errors, destructive actions and the canvas guides.
+pub const DANGER: Color32 = Color32::from_rgb(0xF2, 0x48, 0x22);
+pub const WARNING: Color32 = Color32::from_rgb(0xFF, 0xCD, 0x29);
+/// Auto layout padding grips on the canvas.
+pub const PADDING_GRIP: Color32 = Color32::from_rgb(0xF2, 0x48, 0x8C);
+/// Component, variant and instance names in the light theme, and the rows of a selected one.
+const COMPONENT_TEXT_LIGHT: Color32 = Color32::from_rgb(0x86, 0x38, 0xF0);
+const COMPONENT_ROW_LIGHT: Color32 = Color32::from_rgb(0xF1, 0xE9, 0xFF);
+const COMPONENT_ROW_CHILD_LIGHT: Color32 = Color32::from_rgb(0xF8, 0xF4, 0xFF);
+/// The same in the dark theme.
+const COMPONENT_TEXT_DARK: Color32 = Color32::from_rgb(0xD2, 0x7C, 0xFF);
+const COMPONENT_ROW_DARK: Color32 = Color32::from_rgb(0x3E, 0x30, 0x52);
+const COMPONENT_ROW_CHILD_DARK: Color32 = Color32::from_rgb(0x36, 0x2B, 0x47);
 /// Handoff status badges (white text on these, in both themes).
 pub const DEV_READY: Color32 = Color32::from_rgb(0x08, 0x7D, 0x4F);
 pub const DEV_CHANGED: Color32 = Color32::from_rgb(0xA7, 0x5B, 0x00);
@@ -104,93 +123,95 @@ impl Tokens {
     pub fn light() -> Self {
         Self {
             dark: false,
-            bg: Color32::from_rgb(0xFF, 0xFF, 0xFF),
-            panel: Color32::from_rgb(0xFF, 0xFF, 0xFF),
-            canvas: Color32::from_rgb(0xF5, 0xF5, 0xF5),
-            border: Color32::from_rgb(0xE6, 0xE6, 0xE6),
-            border_strong: Color32::from_rgb(0xD9, 0xD9, 0xD9),
-            text: Color32::from_rgb(0x1E, 0x1E, 0x1E),
-            // 4.7:1 on fields and hovered rows (#F5F5F5), 4.6:1 on selected rows: WCAG AA.
-            text_secondary: Color32::from_rgb(0x6E, 0x6E, 0x6E),
-            // Dim text: 3.2:1 on the selected component row (#F1E9FF, the tightest of the
-            // rows it lands on; #8A8A8A was 2.93:1 there), still dimmer than secondary text.
-            text_tertiary: Color32::from_rgb(0x84, 0x84, 0x84),
-            icon: Color32::from_rgb(0x1E, 0x1E, 0x1E),
-            icon_secondary: Color32::from_rgb(0x75, 0x75, 0x75),
-            hover: Color32::from_rgb(0xF5, 0xF5, 0xF5),
-            pressed: Color32::from_rgb(0xE6, 0xE6, 0xE6),
-            field: Color32::from_rgb(0xF5, 0xF5, 0xF5),
-            field_hover_border: Color32::from_rgb(0xE6, 0xE6, 0xE6),
-            accent: BRAND,
-            accent_hover: Color32::from_rgb(0x00, 0xAD, 0x78),
+            bg: Color32::WHITE,
+            panel: Color32::WHITE,
+            canvas: GRAY_100,
+            border: GRAY_200,
+            border_strong: GRAY_300,
+            text: GRAY_900,
+            // 6.9:1 on fields and hovered rows, 6.4:1 on a selected component row: WCAG AA.
+            text_secondary: GRAY_600,
+            // Dim text: 4.1:1 on the selected component row (the tightest of the rows it
+            // lands on), still dimmer than secondary text.
+            text_tertiary: GRAY_500,
+            icon: GRAY_900,
+            icon_secondary: GRAY_500,
+            hover: GRAY_100,
+            pressed: GRAY_200,
+            field: GRAY_100,
+            field_hover_border: GRAY_300,
+            // 3.7:1 on white, so a filled control shows against the panel; ink on it 5.5:1.
+            accent: CYAN_600,
+            // A shade darker under the pointer; its ink stays above 4.5:1.
+            accent_hover: CYAN_650,
             accent_on: ACCENT_ON,
-            // Darker green keeps links and labels legible on white and selected rows.
-            accent_text: Color32::from_rgb(0x00, 0x7A, 0x56),
-            selected_row: Color32::from_rgb(0xE0, 0xFB, 0xF1),
-            selected_row_child: Color32::from_rgb(0xF1, 0xFC, 0xF7),
+            // Darker cyan keeps links and labels legible on white and selected rows.
+            accent_text: CYAN_700,
+            selected_row: CYAN_100,
+            selected_row_child: CYAN_50,
             // A shade darker than the canvas purple: 5.5:1 on white, 4.7:1 on the selected
             // component row and 5.0:1 on a hovered row (the canvas purple reaches 3.8:1 and 4.1:1).
-            component: Color32::from_rgb(0x86, 0x38, 0xF0),
-            component_row: Color32::from_rgb(0xF1, 0xE9, 0xFF),
-            component_row_child: Color32::from_rgb(0xF8, 0xF4, 0xFF),
-            danger: Color32::from_rgb(0xF2, 0x48, 0x22),
+            component: COMPONENT_TEXT_LIGHT,
+            component_row: COMPONENT_ROW_LIGHT,
+            component_row_child: COMPONENT_ROW_CHILD_LIGHT,
+            danger: DANGER,
             success: DEV_READY,
-            warning: Color32::from_rgb(0xFF, 0xCD, 0x29),
-            guide: Color32::from_rgb(0xF2, 0x48, 0x22),
-            padding_grip: Color32::from_rgb(0xF2, 0x48, 0x8C),
+            warning: WARNING,
+            guide: DANGER,
+            padding_grip: PADDING_GRIP,
             padding_grip_border: Color32::WHITE,
-            tab_bar: Color32::from_rgb(0xE8, 0xE8, 0xE8),
-            tab_active: Color32::from_rgb(0xFF, 0xFF, 0xFF),
+            tab_bar: GRAY_200,
+            tab_active: Color32::WHITE,
             shadow: Color32::from_black_alpha(40),
-            menu: Color32::from_rgb(0x1E, 0x1E, 0x1E),
-            menu_text: Color32::from_rgb(0xFF, 0xFF, 0xFF),
+            menu: GRAY_900,
+            menu_text: Color32::WHITE,
             menu_hover: ACCENT,
-            menu_dim: Color32::from_rgb(0x9A, 0x9A, 0x9A),
-            focus: Color32::from_rgb(0x00, 0x7A, 0x56),
+            menu_dim: GRAY_400,
+            focus: CYAN_700,
         }
     }
 
     pub fn dark() -> Self {
         Self {
             dark: true,
-            bg: Color32::from_rgb(0x2C, 0x2C, 0x2C),
-            panel: Color32::from_rgb(0x2C, 0x2C, 0x2C),
-            canvas: Color32::from_rgb(0x1E, 0x1E, 0x1E),
-            border: Color32::from_rgb(0x44, 0x44, 0x44),
-            border_strong: Color32::from_rgb(0x55, 0x55, 0x55),
-            text: Color32::from_rgb(0xFF, 0xFF, 0xFF),
-            text_secondary: Color32::from_rgb(0xB3, 0xB3, 0xB3),
-            text_tertiary: Color32::from_rgb(0x88, 0x88, 0x88),
-            icon: Color32::from_rgb(0xF5, 0xF5, 0xF5),
-            icon_secondary: Color32::from_rgb(0xB3, 0xB3, 0xB3),
-            hover: Color32::from_rgb(0x38, 0x38, 0x38),
-            pressed: Color32::from_rgb(0x44, 0x44, 0x44),
-            field: Color32::from_rgb(0x38, 0x38, 0x38),
-            field_hover_border: Color32::from_rgb(0x4D, 0x4D, 0x4D),
+            bg: GRAY_800,
+            panel: GRAY_800,
+            canvas: GRAY_900,
+            border: GRAY_700,
+            border_strong: GRAY_600,
+            text: GRAY_50,
+            text_secondary: GRAY_300,
+            text_tertiary: GRAY_400,
+            icon: GRAY_100,
+            icon_secondary: GRAY_300,
+            hover: GRAY_750,
+            pressed: GRAY_700,
+            field: GRAY_750,
+            field_hover_border: GRAY_650,
             accent: BRAND,
-            accent_hover: Color32::from_rgb(0x52, 0xE9, 0xB7),
+            accent_hover: CYAN_300,
             accent_on: ACCENT_ON,
-            accent_text: Color32::from_rgb(0x52, 0xE9, 0xB7),
-            selected_row: Color32::from_rgb(0x16, 0x42, 0x36),
-            selected_row_child: Color32::from_rgb(0x12, 0x37, 0x2D),
-            // 5.4:1 on the panel, 4.6:1 on the selected component row, 4.5:1 on a hovered row
+            accent_text: CYAN_300,
+            selected_row: CYAN_900,
+            selected_row_child: CYAN_950,
+            // 5.6:1 on the panel, 4.6:1 on the selected component row, 4.8:1 on a hovered row
             // (the canvas purple reaches 3.1:1 and 2.7:1, #1903).
-            component: Color32::from_rgb(0xD2, 0x7C, 0xFF),
-            component_row: Color32::from_rgb(0x3E, 0x30, 0x52),
-            component_row_child: Color32::from_rgb(0x36, 0x2B, 0x47),
-            danger: Color32::from_rgb(0xF2, 0x48, 0x22),
+            component: COMPONENT_TEXT_DARK,
+            component_row: COMPONENT_ROW_DARK,
+            component_row_child: COMPONENT_ROW_CHILD_DARK,
+            danger: DANGER,
             success: DEV_READY,
-            warning: Color32::from_rgb(0xFF, 0xCD, 0x29),
-            guide: Color32::from_rgb(0xF2, 0x48, 0x22),
-            padding_grip: Color32::from_rgb(0xF2, 0x48, 0x8C),
+            warning: WARNING,
+            guide: DANGER,
+            padding_grip: PADDING_GRIP,
             padding_grip_border: Color32::WHITE,
-            tab_bar: Color32::from_rgb(0x1E, 0x1E, 0x1E),
-            tab_active: Color32::from_rgb(0x2C, 0x2C, 0x2C),
+            tab_bar: GRAY_950,
+            tab_active: GRAY_800,
             shadow: Color32::from_black_alpha(90),
-            menu: Color32::from_rgb(0x1E, 0x1E, 0x1E),
-            menu_text: Color32::from_rgb(0xFF, 0xFF, 0xFF),
+            menu: GRAY_950,
+            menu_text: Color32::WHITE,
             menu_hover: ACCENT,
-            menu_dim: Color32::from_rgb(0x9A, 0x9A, 0x9A),
+            menu_dim: GRAY_400,
             focus: BRAND,
         }
     }
@@ -202,7 +223,7 @@ impl Tokens {
 
 /// Stable id for temporary theme tokens.
 fn tokens_id() -> egui::Id {
-    egui::Id::unique("figcraft_tokens")
+    egui::Id::unique("reissbrett_tokens")
 }
 
 /// egui's default for how long hover fades and openings animate.
@@ -260,7 +281,7 @@ fn visuals(t: Tokens) -> Visuals {
     v.menu_corner_radius = egui::CornerRadius::same(13);
     v.selection.bg_fill = t.accent.gamma_multiply(0.3);
     // Also the colour of selected text on that highlight (and a focused text box's outline): the
-    // theme's readable green, not the darker one that sinks into the dark theme's highlight.
+    // theme's readable cyan, not the darker one that sinks into the dark theme's highlight.
     v.selection.stroke = Stroke::new(1.0, t.accent_text);
     v.hyperlink_color = t.accent_text;
     for w in [&mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open, &mut v.widgets.noninteractive] {
@@ -312,7 +333,7 @@ pub fn on_dark<R>(ui: &mut egui::Ui, f: impl FnOnce(&mut egui::Ui) -> R) -> R {
 /// built-in faces are the whole RTL fallback, so tests and releases do not depend on installed fonts.
 pub fn install_fonts(ctx: &Context, system: bool, cjk: u8) {
     let mut fonts = FontDefinitions::default();
-    let find = |family: &str, style: &str| figcraft_text::CRAFT_FONTS.iter().find(|f| f.family == family && f.style == style).map(|f| f.bytes);
+    let find = |family: &str, style: &str| reissbrett_text::CRAFT_FONTS.iter().find(|f| f.family == family && f.style == style).map(|f| f.bytes);
     let regular = find("Inter", "Regular");
     let semibold = find("Inter", "SemiBold").or_else(|| find("Inter", "Bold"));
     if let Some(r) = regular {
@@ -336,7 +357,11 @@ pub fn install_fonts(ctx: &Context, system: bool, cjk: u8) {
     // Keep the logo's typeface independent of UI text. System Archivo is used when available;
     // releases with craft-fonts embed it so the wordmark does not depend on installation.
     let archivo = find("Archivo", "SemiBold").map(FontData::from_static).or_else(|| {
-        system.then(|| figcraft_text::find_face("Archivo", "SemiBold")).flatten().filter(|face| face.family == "Archivo").map(|face| font_data(&face))
+        system
+            .then(|| reissbrett_text::find_face("Archivo", "SemiBold"))
+            .flatten()
+            .filter(|face| face.family == "Archivo")
+            .map(|face| font_data(&face))
     });
     let mut brand = Vec::new();
     if let Some(data) = archivo {
@@ -345,14 +370,14 @@ pub fn install_fonts(ctx: &Context, system: bool, cjk: u8) {
     }
     brand.extend(fonts.families.get(&FontFamily::Name("semibold".into())).cloned().unwrap_or_default());
     fonts.families.insert(FontFamily::Name("brand".into()), brand);
-    // CJK and other scripts from craft-fonts as fallbacks (Noto Sans CJK only with FIGCRAFT_EMBED_CJK).
+    // CJK and other scripts from craft-fonts as fallbacks (Noto Sans CJK only with REISSBRETT_EMBED_CJK).
     const BUILT_IN: [&str; 7] =
         ["Inter", "BIZ UDPGothic", "Noto Sans CJK SC", "Noto Sans Arabic", "Noto Sans Hebrew", "Noto Sans Georgian", "Noto Sans Thai"];
     let lang = crate::i18n::current().map_or("en", |l| l.code);
     // A Chinese UI draws Han in a Chinese face: the built-in Japanese one goes after the system faces.
     let late = |family: &str| family == "BIZ UDPGothic" && crate::cjk::language(lang) == crate::cjk::HAN;
     let craft = |last: bool| {
-        figcraft_text::CRAFT_FONTS
+        reissbrett_text::CRAFT_FONTS
             .iter()
             .filter(move |f| f.family != "Inter" && f.style == "Regular" && BUILT_IN.contains(&f.family) && late(f.family) == last)
             .map(|f| (format!("craft-{}", f.family), crate::cjk::ui_font(f.family, FontData::from_static(f.bytes))))
@@ -363,8 +388,8 @@ pub fn install_fonts(ctx: &Context, system: bool, cjk: u8) {
         let embedded = |c: char| {
             BUILT_IN
                 .into_iter()
-                .filter(|f| !late(f) && figcraft_text::CRAFT_FONTS.iter().any(|cf| cf.family == *f))
-                .filter_map(|f| figcraft_text::find_face(f, "Regular"))
+                .filter(|f| !late(f) && reissbrett_text::CRAFT_FONTS.iter().any(|cf| cf.family == *f))
+                .filter_map(|f| reissbrett_text::find_face(f, "Regular"))
                 .any(|x| x.has_char(c))
         };
         let mut taken = Vec::new();
@@ -389,7 +414,7 @@ pub fn install_fonts(ctx: &Context, system: bool, cjk: u8) {
         }
     }
     // Through the runtime's font loader: it records what framework text reads of the definitions
-    // (the semibold family FigCraft defines above), and a pass that installs them is laid out again.
+    // (the semibold family Reißbrett defines above), and a pass that installs them is laid out again.
     craft_ui::fonts::load(ctx, fonts);
 }
 
@@ -399,22 +424,22 @@ fn color_emoji() -> Option<(String, FontData)> {
     if cfg!(target_arch = "wasm32") {
         return None;
     }
-    figcraft_text::face_with_char('\u{1F600}', &figcraft_text::EMOJI_FAMILIES).map(|f| system_font(&f))
+    reissbrett_text::face_with_char('\u{1F600}', &reissbrett_text::EMOJI_FAMILIES).map(|f| system_font(&f))
 }
 
 /// A system face's egui font name and data.
-fn system_font(face: &figcraft_text::Face) -> (String, FontData) {
+fn system_font(face: &reissbrett_text::Face) -> (String, FontData) {
     (format!("system-{}-{}", face.family, face.style), font_data(face))
 }
 
-/// The glyphs macOS shortcuts are written with ([`figcraft_engine::keymap::display`]).
+/// The glyphs macOS shortcuts are written with ([`reissbrett_engine::keymap::display`]).
 const KEY_SYMBOLS: &str = "⌃⌥⇧⌘⌫↵⇥⇞⇟←→↑↓";
 /// System families that have them, in order of preference.
 const KEY_FAMILIES: [&str; 6] = ["Lucida Grande", "Apple Symbols", "Segoe UI Symbol", "DejaVu Sans", "Noto Sans Symbols 2", "FreeSans"];
 
 /// System faces for the shortcut glyphs the UI's own fonts lack (egui's default face has ⌘ but
 /// not ⌥ or ↵); `taken` as for [`system_fallbacks`].
-fn key_symbol_fallbacks(have: &dyn Fn(char) -> bool, taken: &mut Vec<Arc<figcraft_text::Face>>) -> Vec<(String, FontData)> {
+fn key_symbol_fallbacks(have: &dyn Fn(char) -> bool, taken: &mut Vec<Arc<reissbrett_text::Face>>) -> Vec<(String, FontData)> {
     system_fallbacks(KEY_SYMBOLS.chars(), &KEY_FAMILIES, have, taken)
 }
 
@@ -425,14 +450,14 @@ pub(crate) fn system_fallbacks(
     samples: impl IntoIterator<Item = char>,
     families: &[&str],
     have: &dyn Fn(char) -> bool,
-    taken: &mut Vec<Arc<figcraft_text::Face>>,
+    taken: &mut Vec<Arc<reissbrett_text::Face>>,
 ) -> Vec<(String, FontData)> {
     let mut out = Vec::new();
     for c in samples {
         if have(c) || taken.iter().any(|f| f.has_char(c)) {
             continue;
         }
-        let Some(face) = figcraft_text::face_with_char(c, families) else { continue };
+        let Some(face) = reissbrett_text::face_with_char(c, families) else { continue };
         out.push(system_font(&face));
         taken.push(face);
     }
@@ -442,10 +467,10 @@ pub(crate) fn system_fallbacks(
 /// egui font data over a face's bytes, without copying them (CJK faces are 10–20 MB). Font
 /// database faces are never dropped, so a system face's shared bytes are kept for good: leaking
 /// one more reference to them costs a pointer and gives egui the `'static` slice it needs.
-pub fn font_data(face: &figcraft_text::Face) -> FontData {
+pub fn font_data(face: &reissbrett_text::Face) -> FontData {
     let bytes: &'static [u8] = match &face.bytes {
-        figcraft_text::fontdb::FontBytes::Static(b) => b,
-        figcraft_text::fontdb::FontBytes::Shared(v) => Box::leak(Box::new(v.clone())).as_slice(),
+        reissbrett_text::fontdb::FontBytes::Static(b) => b,
+        reissbrett_text::fontdb::FontBytes::Shared(v) => Box::leak(Box::new(v.clone())).as_slice(),
     };
     let mut data = FontData::from_static(bytes);
     data.index = face.index;
@@ -473,7 +498,7 @@ pub fn paint_wordmark(painter: &egui::Painter, left_center: egui::Pos2, size: f3
 pub fn paint_app_icon(ui: &egui::Ui, rect: egui::Rect) {
     static ICON: OnceLock<Option<egui::ColorImage>> = OnceLock::new();
     let image = ICON.get_or_init(|| {
-        let rgba = image::load_from_memory(include_bytes!("../../../assets/app-icon/figcraft-64.png")).ok()?.to_rgba8();
+        let rgba = image::load_from_memory(include_bytes!("../../../assets/app-icon/reissbrett-64.png")).ok()?.to_rgba8();
         Some(egui::ColorImage::from_rgba_unmultiplied([rgba.width() as usize, rgba.height() as usize], rgba.as_raw()))
     });
     let Some(image) = image else {
@@ -481,9 +506,9 @@ pub fn paint_app_icon(ui: &egui::Ui, rect: egui::Rect) {
         crate::icons::paint(ui.painter(), rect.shrink(rect.width() * 0.22), crate::icons::Icon::Logo, ACCENT_ON);
         return;
     };
-    let id = egui::Id::unique("figcraft_original_app_icon");
+    let id = egui::Id::unique("reissbrett_original_app_icon");
     let texture = ui.ctx().data(|data| data.get_temp::<egui::TextureHandle>(id)).unwrap_or_else(|| {
-        let texture = ui.ctx().load_texture("figcraft-original-app-icon", image.clone(), egui::TextureOptions::LINEAR);
+        let texture = ui.ctx().load_texture("reissbrett-original-app-icon", image.clone(), egui::TextureOptions::LINEAR);
         ui.ctx().data_mut(|data| data.insert_temp(id, texture.clone()));
         texture
     });
@@ -494,27 +519,27 @@ pub fn regular(size: f32) -> FontId {
     FontId::new(size, FontFamily::Proportional)
 }
 
-pub fn c32(c: figcraft_color::Color) -> Color32 {
+pub fn c32(c: reissbrett_color::Color) -> Color32 {
     let [r, g, b, a] = c.to_rgba8();
     Color32::from_rgba_unmultiplied(r, g, b, a)
 }
 
 /// Stable id for the current document-to-screen colour conversion.
 fn screen_conversion_id() -> egui::Id {
-    egui::Id::unique("figcraft_screen_conversion")
+    egui::Id::unique("reissbrett_screen_conversion")
 }
 
 /// Remember the colour profile of the document on screen (once per frame): document colours drawn
 /// by the UI ([`doc_c32`]) go from it to the screen's sRGB.
-pub fn set_doc_profile(ctx: &Context, profile: figcraft_color::ColorProfile) {
-    let conv = profile.conversion_to(figcraft_color::ColorProfile::Srgb);
+pub fn set_doc_profile(ctx: &Context, profile: reissbrett_color::ColorProfile) {
+    let conv = profile.conversion_to(reissbrett_color::ColorProfile::Srgb);
     ctx.data_mut(|d| d.insert_temp(screen_conversion_id(), conv));
 }
 
 /// A document colour (a paint, swatch, background) for the screen: converted from the document's
 /// colour profile to sRGB. UI chrome colours use [`c32`].
-pub fn doc_c32(ctx: &Context, c: figcraft_color::Color) -> Color32 {
-    let conv = ctx.data(|d| d.get_temp::<figcraft_color::ProfileConversion>(screen_conversion_id()));
+pub fn doc_c32(ctx: &Context, c: reissbrett_color::Color) -> Color32 {
+    let conv = ctx.data(|d| d.get_temp::<reissbrett_color::ProfileConversion>(screen_conversion_id()));
     c32(conv.map_or(c, |k| k.apply(c)))
 }
 
@@ -523,16 +548,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn canvas_overlays_take_the_green_that_stands_out_on_the_page() {
+    fn canvas_overlays_take_the_cyan_that_stands_out_on_the_page() {
         let ctx = Context::default();
         assert_eq!(canvas_accent(&ctx), ACCENT, "before any page shows");
         set_canvas_page(&ctx, Color32::from_rgb(0x1E, 0x1E, 0x1E));
-        assert_eq!(canvas_accent(&ctx), BRAND, "the bright green on a dark page");
+        assert_eq!(canvas_accent(&ctx), BRAND, "the bright cyan on a dark page");
         set_canvas_page(&ctx, Color32::WHITE);
-        assert_eq!(canvas_accent(&ctx), ACCENT, "the darker green on a light page");
+        assert_eq!(canvas_accent(&ctx), ACCENT, "the darker cyan on a light page");
         set_canvas_page(&ctx, Color32::from_rgb(0xF5, 0xF5, 0xF5));
         assert_eq!(canvas_accent(&ctx), ACCENT);
-        // White text never sits on the bright green.
+        // White text never sits on the bright cyan.
         assert_eq!(under_white(BRAND), ACCENT);
         assert_eq!(under_white(COMPONENT), COMPONENT);
     }
@@ -567,8 +592,8 @@ mod tests {
 
     #[test]
     fn ui_font_draws_every_mac_shortcut_glyph() {
-        figcraft_text::scan_system_fonts();
-        let lacking: String = KEY_SYMBOLS.chars().filter(|c| figcraft_text::face_with_char(*c, &KEY_FAMILIES).is_none()).collect();
+        reissbrett_text::scan_system_fonts();
+        let lacking: String = KEY_SYMBOLS.chars().filter(|c| reissbrett_text::face_with_char(*c, &KEY_FAMILIES).is_none()).collect();
         if !lacking.is_empty() {
             eprintln!("no system face here draws {lacking}; skipping");
             return;
@@ -591,7 +616,7 @@ mod tests {
     fn ui_font_draws_thai_with_the_built_in_thai_face() {
         // The web build has no system fonts: Thai layer names, frame labels and field text are drawn
         // by craft-fonts' Noto Sans Thai, a built-in fallback, when the build embeds it.
-        if !figcraft_text::CRAFT_FONTS.iter().any(|f| f.family == "Noto Sans Thai") {
+        if !reissbrett_text::CRAFT_FONTS.iter().any(|f| f.family == "Noto Sans Thai") {
             eprintln!("built without craft-fonts' Noto Sans Thai; skipping");
             return;
         }

@@ -7,15 +7,15 @@
 //! document.
 
 use egui::{Align2, Color32, CornerRadius, Id, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
-use figcraft_doc::{Annotation, AnnotationCategory, CodeLink, DevStatus, Document, NodeId};
-use figcraft_engine::annotations::{self, PINNABLE, Pinnable};
-use figcraft_engine::code_connect;
-use figcraft_engine::codegen::{CodeLang, code_for};
-use figcraft_engine::dev_measurements::{self, Placed};
-use figcraft_engine::devinspect::{self, DevItem, Prop};
-use figcraft_engine::plugins::Access;
-use figcraft_engine::snap::Guide;
-use figcraft_engine::{components, dev_resources, responsive};
+use reissbrett_doc::{Annotation, AnnotationCategory, CodeLink, DevStatus, Document, NodeId};
+use reissbrett_engine::annotations::{self, PINNABLE, Pinnable};
+use reissbrett_engine::code_connect;
+use reissbrett_engine::codegen::{CodeLang, code_for};
+use reissbrett_engine::dev_measurements::{self, Placed};
+use reissbrett_engine::devinspect::{self, DevItem, Prop};
+use reissbrett_engine::plugins::Access;
+use reissbrett_engine::snap::Guide;
+use reissbrett_engine::{components, dev_resources, responsive};
 use serde_json::json;
 
 use crate::a11y::Tip;
@@ -214,7 +214,7 @@ pub fn refresh_measurements(app: &mut FigApp) {
 /// tab only; both layers shown; the focus view's frame only).
 pub fn saved_lines(app: &FigApp) -> impl Iterator<Item = &Guide> {
     let ds = app.session.ds().ok().filter(|_| active(app));
-    let focus = ds.and_then(figcraft_engine::DocState::focused);
+    let focus = ds.and_then(reissbrett_engine::DocState::focused);
     app.ui
         .dev
         .measured
@@ -277,8 +277,8 @@ impl Callout {
             let mid = y + 9.0;
             painter.text(pos2(x, mid), Align2::LEFT_CENTER, tr(p.label), regular(10.0), t.text_secondary);
             let mut vx = x + 84.0;
-            if let Some(c) = v.as_ref().and_then(|v| v.color.as_deref()).and_then(figcraft_color::Color::from_hex) {
-                widgets::paint_swatch(painter, Rect::from_center_size(pos2(vx + 5.0, mid), vec2(10.0, 10.0)), &figcraft_color::Paint::solid(c));
+            if let Some(c) = v.as_ref().and_then(|v| v.color.as_deref()).and_then(reissbrett_color::Color::from_hex) {
+                widgets::paint_swatch(painter, Rect::from_center_size(pos2(vx + 5.0, mid), vec2(10.0, 10.0)), &reissbrett_color::Paint::solid(c));
                 vx += 15.0;
             }
             // The style or variable reads better than its value.
@@ -327,7 +327,7 @@ pub fn code(app: &mut FigApp, ui: &Ui, id: NodeId, lang: CodeLang) -> String {
 /// tried here change the preview and the code only (returned when any is set: the Code section
 /// shows it), never the document.
 pub fn playground_section(app: &mut FigApp, ui: &mut Ui, doc: &Document, id: NodeId, lang: CodeLang) -> Option<String> {
-    figcraft_engine::playground::component_of(doc, id)?;
+    reissbrett_engine::playground::component_of(doc, id)?;
     let t = Tokens::get(ui.ctx());
     let Ok((uid, revision)) = app.session.ds().map(|d| (d.uid, d.revision)) else { return None };
     let comps = crate::component_panel::local_components(app, ui, doc);
@@ -338,13 +338,13 @@ pub fn playground_section(app: &mut FigApp, ui: &mut Ui, doc: &Document, id: Nod
     let key: PlayKey = (uid, revision, id, serde_json::Value::Object(play.values.clone()).to_string(), lang);
     if play.shown.as_ref().is_none_or(|(k, _)| *k != key) {
         // Values the component no longer takes (a property renamed or removed) are dropped.
-        let built = figcraft_engine::playground::build(doc, id, &play.values).or_else(|_| {
+        let built = reissbrett_engine::playground::build(doc, id, &play.values).or_else(|_| {
             play.values.clear();
-            figcraft_engine::playground::build(doc, id, &play.values)
+            reissbrett_engine::playground::build(doc, id, &play.values)
         });
         let played = built.ok().map(|(copy, inst)| Played {
             preview: crate::assets_panel::thumbnail(ui.ctx(), &copy, inst, 416.0),
-            properties: figcraft_engine::playground::properties(&copy, inst)["properties"].as_array().cloned().unwrap_or_default(),
+            properties: reissbrett_engine::playground::properties(&copy, inst)["properties"].as_array().cloned().unwrap_or_default(),
             code: code_for(&copy, inst, lang),
         });
         let key = (uid, revision, id, serde_json::Value::Object(play.values.clone()).to_string(), lang);
@@ -402,10 +402,10 @@ pub fn playground_section(app: &mut FigApp, ui: &mut Ui, doc: &Document, id: Nod
             }),
             "instanceSwap" => row(ui, 32.0, |ui| {
                 widgets::label(ui, name, t.text_secondary);
-                let preferred: Vec<NodeId> = p["preferred"].as_array().into_iter().flatten().filter_map(figcraft_engine::params::id_of).collect();
+                let preferred: Vec<NodeId> = p["preferred"].as_array().into_iter().flatten().filter_map(reissbrett_engine::params::id_of).collect();
                 let w = ui.available_width().max(60.0);
                 if let Some(c) =
-                    crate::component_panel::swap_dropdown(ui, doc, figcraft_engine::params::id_of(value), false, &preferred, &comps, w, name).1
+                    crate::component_panel::swap_dropdown(ui, doc, reissbrett_engine::params::id_of(value), false, &preferred, &comps, w, name).1
                 {
                     set = Some((name.to_string(), json!(c.0)));
                 }
@@ -693,7 +693,7 @@ pub fn status(app: &mut FigApp, ui: &mut Ui, doc: &Document, sel: &[NodeId]) {
     if let [id] = sel {
         let changed = doc.node(*id).is_some_and(|n| n.dev_status == DevStatus::ReadyForDev && n.dev_changed);
         let ds = app.session.ds().ok();
-        let focused = ds.and_then(figcraft_engine::DocState::focused) == Some(*id);
+        let focused = ds.and_then(reissbrett_engine::DocState::focused) == Some(*id);
         // Unchanged since it was marked (or not ready for dev): compared with the newest saved version.
         let newest = ds.and_then(|d| d.versions.last()).map(|v| v.id.clone()).filter(|_| !changed);
         row(ui, 32.0, |ui| {
@@ -834,7 +834,7 @@ pub fn dev_resources_section(app: &mut FigApp, ui: &mut Ui, doc: &Document, id: 
         crate::a11y::link(&resp, name);
         // Opened only on a click, never fetched, and a dev resource's URL comes from the
         // document, so only a web link opens.
-        if resp.on_hover_text(url.as_str()).clicked() && figcraft_engine::doc_urls::openable(url) {
+        if resp.on_hover_text(url.as_str()).clicked() && reissbrett_engine::doc_urls::openable(url) {
             ui.ctx().open_url(egui::OpenUrl::new_tab(url));
         }
         if let Some(i) = item.index {
@@ -874,8 +874,8 @@ pub fn dev_resources_section(app: &mut FigApp, ui: &mut Ui, doc: &Document, id: 
 }
 
 /// The menu label of measuring along `side`.
-fn side_label(side: figcraft_doc::Side) -> &'static str {
-    use figcraft_doc::Side;
+fn side_label(side: reissbrett_doc::Side) -> &'static str {
+    use reissbrett_doc::Side;
     match side {
         Side::Top => tr("Along the top"),
         Side::Right => tr("Along the right"),
@@ -889,7 +889,7 @@ fn side_label(side: figcraft_doc::Side) -> &'static str {
 /// − removes it. With a layer selected, a menu places a new one: between two selected layers, to
 /// the layer around it or along one of its sides.
 pub fn measurements_section(app: &mut FigApp, ui: &mut Ui, doc: &Document, sel: &[NodeId]) {
-    use figcraft_doc::Side;
+    use reissbrett_doc::Side;
     refresh_measurements(app);
     let t = Tokens::get(ui.ctx());
     let first = sel.first().copied().filter(|id| doc.node(*id).is_some_and(|n| !n.is_page()));

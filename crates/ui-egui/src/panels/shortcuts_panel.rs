@@ -6,7 +6,7 @@
 //! has asks first.
 
 use egui::{Align2, Context, CornerRadius, Event, Id, Key, Modifiers, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
-use figcraft_engine::keymap::{self, GESTURES, Group, KEYS, Platform};
+use reissbrett_engine::keymap::{self, GESTURES, Group, KEYS, Platform};
 use serde_json::json;
 
 use crate::FigApp;
@@ -63,8 +63,8 @@ fn shown(keys: &[&str], platform: Platform) -> Vec<String> {
 /// The commands with no key, for a search: the menus' items and the engine's commands that run
 /// without parameters (as the Actions palette offers them).
 fn unbound(platform: Platform) -> impl Iterator<Item = (&'static str, &'static str)> {
-    let menu = figcraft_engine::catalog::items().map(|m| (m.id, m.label));
-    let engine = figcraft_engine::all_commands().iter().filter(|c| !figcraft_engine::cmd::needs_params(c.id)).map(|c| (c.id, c.label));
+    let menu = reissbrett_engine::catalog::items().map(|m| (m.id, m.label));
+    let engine = reissbrett_engine::all_commands().iter().filter(|c| !reissbrett_engine::cmd::needs_params(c.id)).map(|c| (c.id, c.label));
     menu.chain(engine).filter(move |(id, _)| keymap::bindings(id, platform).next().is_none() && crate::menus::available(id))
 }
 
@@ -272,8 +272,8 @@ fn label_of(id: &'static str) -> std::borrow::Cow<'static, str> {
     let english = keymap::active()
         .find(|b| b.id == id)
         .map(|b| b.title())
-        .or_else(|| figcraft_engine::catalog::items().find(|m| m.id == id).map(|m| m.label))
-        .or_else(|| figcraft_engine::find_command(id).map(|c| c.label));
+        .or_else(|| reissbrett_engine::catalog::items().find(|m| m.id == id).map(|m| m.label))
+        .or_else(|| reissbrett_engine::find_command(id).map(|c| c.label));
     i18n::command(id, english.unwrap_or(id))
 }
 

@@ -1,4 +1,4 @@
-//! The FigCraft engine.
+//! The Reißbrett engine.
 //!
 //! Every user-visible action is a command with a stable id (`node.create`, `align.left`,
 //! `layout.add`, `component.create`…) taking JSON params. The egui UI, the CLI, the control channel
@@ -9,6 +9,7 @@
 // Tests make and inspect files directly; shipped code goes through `file_access` (clippy.toml).
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
 
+pub mod activity;
 mod assets;
 mod automation;
 mod boards;
@@ -27,6 +28,7 @@ pub mod measure;
 pub mod proto_run;
 mod selection;
 mod sharing;
+pub mod swarm;
 pub use assets::components;
 pub use assets::library;
 pub use assets::library_server;
@@ -85,6 +87,7 @@ pub use selection::selection_colors;
 pub use selection::selection_reorder;
 pub use selection::selection_spacing;
 pub use selection::tidy;
+pub use sharing::account;
 pub use sharing::agent;
 pub use sharing::background;
 pub use sharing::branches;
@@ -92,19 +95,20 @@ pub use sharing::collab;
 pub use sharing::invite_links;
 pub use sharing::live;
 pub use sharing::online;
+pub use sharing::replica;
 pub use sharing::team;
 
 pub use batch::{BatchScope, BatchStep};
 pub use cmd::{CommandSpec, all_commands, find_command};
-pub use figcraft_collab;
-pub use figcraft_doc as doc;
-pub use figcraft_svg::looks_like_svg;
+pub use reissbrett_collab;
+pub use reissbrett_doc as doc;
+pub use reissbrett_svg::looks_like_svg;
 pub use tools::{PointerEvent, PointerKind, ToolId};
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use figcraft_doc::{Document, Node, NodeId};
+use reissbrett_doc::{Document, Node, NodeId};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -152,7 +156,7 @@ pub struct Session {
     group_depth: usize,
     closed_in_group: Vec<DocState>,
     /// Recently used colours.
-    pub recent_colors: Vec<figcraft_color::Color>,
+    pub recent_colors: Vec<reissbrett_color::Color>,
     /// The last undoable command executed through [`Session::execute`], excluding "Repeat".
     pub last_command: Option<(String, Value)>,
     /// Status / toast message for the UI.
@@ -175,6 +179,9 @@ pub struct Session {
     pub agent: Option<String>,
     /// Where an attached AI agent last worked ([`Session::agent_presence_at`]): display only.
     pub agent_presence: Option<agent::AgentPresence>,
+    /// Where an attached agent and the other people of a live session changed the document
+    /// lately, for the agent cursor swarm ([`swarm`]): display only.
+    pub activity: activity::Activity,
 }
 
 impl Default for Session {
@@ -185,6 +192,12 @@ impl Default for Session {
 
 #[cfg(test)]
 mod a11y_keys_tests;
+#[cfg(test)]
+mod account_files_tests;
+#[cfg(test)]
+mod account_tests;
+#[cfg(test)]
+mod activity_tests;
 #[cfg(test)]
 mod agent_presence_tests;
 #[cfg(test)]
@@ -698,6 +711,8 @@ mod styles_behaviour_tests;
 #[cfg(test)]
 mod svg_import_tests;
 #[cfg(test)]
+mod swarm_tests;
+#[cfg(test)]
 mod tailwind_tests;
 #[cfg(test)]
 mod templates_tests;
@@ -731,6 +746,10 @@ mod tidy_tests;
 mod tiff_tests;
 #[cfg(test)]
 mod transform_behaviour_tests;
+#[cfg(test)]
+mod unified_background_tests;
+#[cfg(test)]
+mod unified_tests;
 #[cfg(test)]
 mod unknown_params_tests;
 #[cfg(test)]

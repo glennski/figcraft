@@ -1,28 +1,28 @@
 [package]
-name = "figcraft-engine"
+name = "reissbrett-engine"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "FigCraft engine: sessions, undo history, the command registry every surface (UI, CLI, control channel, MCP) dispatches through, pointer tools, components and the Figma menu catalog"
+description = "Reissbrett engine: sessions, undo history, the command registry every surface (UI, CLI, control channel, MCP) dispatches through, pointer tools, components and the Figma menu catalog"
 
 [lints]
 workspace = true
 
 [dependencies]
-figcraft-geom = { workspace = true }
-figcraft-color = { workspace = true }
-figcraft-doc = { workspace = true }
-figcraft-collab = { workspace = true }
-figcraft-layout = { workspace = true }
-figcraft-text = { workspace = true }
-figcraft-pathops = { workspace = true }
-figcraft-render = { workspace = true }
-figcraft-format = { workspace = true }
-figcraft-svg = { workspace = true }
-figcraft-pdf = { workspace = true }
-figcraft-vectordrawable = { workspace = true }
+reissbrett-geom = { workspace = true }
+reissbrett-color = { workspace = true }
+reissbrett-doc = { workspace = true }
+reissbrett-collab = { workspace = true }
+reissbrett-layout = { workspace = true }
+reissbrett-text = { workspace = true }
+reissbrett-pathops = { workspace = true }
+reissbrett-render = { workspace = true }
+reissbrett-format = { workspace = true }
+reissbrett-svg = { workspace = true }
+reissbrett-pdf = { workspace = true }
+reissbrett-vectordrawable = { workspace = true }
 craft-docpath = { workspace = true }
-figcraft-plugin = { workspace = true }
+reissbrett-plugin = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 # `clock`: the local UTC offset handed to plugins (craft-i18n already enables it, wasmbind too).

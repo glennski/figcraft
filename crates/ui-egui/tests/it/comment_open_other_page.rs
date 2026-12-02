@@ -1,6 +1,6 @@
 use egui::{Pos2, RawInput, Rect, vec2};
-use figcraft_engine::Session;
-use figcraft_ui_egui::{FigApp, NoServices, control};
+use reissbrett_engine::Session;
+use reissbrett_ui_egui::{FigApp, NoServices, control};
 use serde_json::json;
 
 fn frame(ctx: &egui::Context, app: &mut FigApp, time: f64) {
@@ -19,7 +19,7 @@ fn comment_open_other_page() {
     let second = session.execute("page.add", &json!({})).unwrap()["id"].as_u64().unwrap();
     session.execute("page.select", &json!({"id": second})).unwrap();
     let comment = session.execute("comment.add", &json!({"x": 50, "y": 50, "text": "Review this"})).unwrap()["id"].as_u64().unwrap();
-    let ctx = figcraft_ui_egui::framework::headless_context();
+    let ctx = reissbrett_ui_egui::framework::headless_context();
     let mut app = FigApp::new(session, Box::new(NoServices));
     for i in 1..=3 {
         frame(&ctx, &mut app, i as f64 / 60.0);

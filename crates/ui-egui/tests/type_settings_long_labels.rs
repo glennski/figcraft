@@ -5,8 +5,8 @@
 #![allow(clippy::unwrap_used)]
 
 use egui::{Id, Popup, Pos2, RawInput, Rect, vec2};
-use figcraft_engine::Session;
-use figcraft_ui_egui::{FigApp, NoServices};
+use reissbrett_engine::Session;
+use reissbrett_ui_egui::{FigApp, NoServices};
 use serde_json::json;
 
 /// The Type settings popover's width over the frames it is open, the UI in `language`.
@@ -16,7 +16,7 @@ fn widths(language: &str) -> Vec<f32> {
     // Truncating text also shows Max lines.
     let text = s.execute("text.create", &json!({"text": "Type", "props": {"textAutoResize": "truncate"}})).unwrap()["id"].clone();
     s.execute("select.set", &json!({"ids": [text]})).unwrap();
-    let ctx = figcraft_ui_egui::framework::headless_context();
+    let ctx = reissbrett_ui_egui::framework::headless_context();
     let mut app = FigApp::new(s, Box::new(NoServices));
     let open = Id::unique("ty_settings_open");
     let mut widths = Vec::new();
@@ -41,7 +41,7 @@ fn widths(language: &str) -> Vec<f32> {
 fn type_settings_keeps_its_width_with_labels_longer_than_their_column() {
     for language in ["ka", "fr"] {
         let w = widths(language);
-        assert_ne!(figcraft_ui_egui::i18n::tr("Paragraph indent"), "Paragraph indent", "{language} is shown");
+        assert_ne!(reissbrett_ui_egui::i18n::tr("Paragraph indent"), "Paragraph indent", "{language} is shown");
         // The width it asks for (`Popup::width`), every frame.
         assert!(w.iter().all(|x| (x - 264.0).abs() < 0.01), "{language}: Type settings widens: {} → {}", w[0], w[w.len() - 1]);
     }

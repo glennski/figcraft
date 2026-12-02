@@ -1,4 +1,4 @@
-name: FigCraft unsigned nightly
+name: Reissbrett unsigned nightly
 
 # Automated nightly schedule (02:30 UTC) plus supervised manual runs by the reviewed manual actors.
 on:
@@ -26,7 +26,7 @@ jobs:
     uses: storytold/craft-common-actions/.github/workflows/nightly-unsigned.yml@main
     with:
       tooling-revision: main
-      app-name: figcraft
+      app-name: reissbrett
       manual-actors: '["bflatastic","dylanmtaylor","echelon","FredApps","skylartaylor"]'
       craft-fonts-ref: 37827adc41fd165f9a9234ac40f94dbad353aa69
       # One producer run builds every listed platform for one all-or-nothing release. The pin is the

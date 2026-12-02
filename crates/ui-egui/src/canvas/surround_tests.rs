@@ -6,7 +6,7 @@
 
 use std::time::Duration;
 
-use figcraft_render::{View, Work};
+use reissbrett_render::{View, Work};
 use serde_json::json;
 
 use super::zoom_preview_tests::{document, job, view_at};

@@ -1,7 +1,7 @@
 //! An ended vote's results say who voted for each object (as the reference board app shows how
 //! each participant voted once a vote ends); while it runs, nobody's votes but your own show.
 
-use figcraft_engine::Session;
+use reissbrett_engine::Session;
 use serde_json::json;
 
 use crate::export_preview_tests::{click, labelled};

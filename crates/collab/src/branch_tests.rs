@@ -2,8 +2,8 @@
 //! validation, undo of deleted peer layers, aggregate wire-size caps, journal replay, state
 //! restore, and concurrent edits.
 
-use figcraft_doc::ids::STYLE_ID_PREFIX;
-use figcraft_doc::{Document, NodeId, NodeKind, Style, StyleKind};
+use reissbrett_doc::ids::STYLE_ID_PREFIX;
+use reissbrett_doc::{Document, NodeId, NodeKind, Style, StyleKind};
 
 use crate::change::{Change, Entry, Json, Prop};
 use crate::message::{Access, BranchEvent, BranchReq, BranchStatus, ClientMsg, Hello, MAX_SHARED_BRANCHES, ServerMsg, SharedBranch};

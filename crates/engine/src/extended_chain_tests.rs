@@ -3,7 +3,7 @@
 //! extended again, values flowing down the chain as each file accepts updates. A collection of
 //! this file extends too, following its edits at once (and chains of them).
 
-use figcraft_doc::*;
+use reissbrett_doc::*;
 use serde_json::{Value, json};
 
 use crate::Session;
@@ -35,7 +35,7 @@ fn healthy(s: &Session) {
 }
 
 fn dir(name: &str) -> std::path::PathBuf {
-    let d = std::env::temp_dir().join(format!("figcraft-extchain-{}-{name}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("reissbrett-extchain-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&d).unwrap();
     d
 }

@@ -6,8 +6,8 @@
 //! pass-through frame's with the backdrop; inner shadows blend with the fills under them. Plus lighter adds the premultiplied colours and combines the alphas
 //! as source-over does.
 
-use figcraft_color::{BlendMode, Color, Paint};
-use figcraft_doc::{Document, Effect, EffectKind, NodeId, NodeKind, Shadow};
+use reissbrett_color::{BlendMode, Color, Paint};
+use reissbrett_doc::{Document, Effect, EffectKind, NodeId, NodeKind, Shadow};
 
 use super::paint_behaviour_tests::{hex, near, page, px, rect, render, solid_at};
 use super::*;
@@ -148,13 +148,13 @@ fn text_in_frame(effects: Vec<Effect>, base: bool) -> Pixmap {
     let frame = d.create(p, NodeKind::Frame, "Frame", 20.0, 40.0, 160.0, 120.0).unwrap();
     let n = d.get_mut(frame).unwrap();
     (n.fills, n.effects, n.blend) = (vec![], effects, BlendMode::PassThrough);
-    let mut td = figcraft_doc::TextData::new("MM");
+    let mut td = reissbrett_doc::TextData::new("MM");
     td.style.font_size = 72.0;
     let fills = Some(vec![blended("FFFF00", 1.0, BlendMode::Multiply)]);
     if base {
         td.style.fills = fills;
     } else {
-        td.runs = vec![figcraft_doc::StyleRun { start: 0, end: 2, style: figcraft_doc::TextStyle { fills, ..td.style.clone() } }];
+        td.runs = vec![reissbrett_doc::StyleRun { start: 0, end: 2, style: reissbrett_doc::TextStyle { fills, ..td.style.clone() } }];
     }
     let t = d.create(frame, NodeKind::Text(td.into()), "T", 10.0, 10.0, 140.0, 100.0).unwrap();
     d.get_mut(t).unwrap().blend = BlendMode::PassThrough;
@@ -172,7 +172,7 @@ fn text_ink(pix: &Pixmap) -> Option<(u32, u32)> {
 /// The text's ink over [`BACK`] must come out at the Multiply of its yellow fill with the backdrop,
 /// with or without the frame's faint shadow, on a run (`base` false) or its style (`base` true).
 fn assert_text_blends_with_the_backdrop(base: bool) {
-    figcraft_text::scan_system_fonts();
+    reissbrett_text::scan_system_fonts();
     let plain = text_in_frame(vec![], base);
     let Some((x, y)) = text_ink(&plain) else {
         assert!(option_env!("CRAFT_FONTS_REQUIRED").is_none(), "the required craft-fonts build must carry a Latin face that draws text");

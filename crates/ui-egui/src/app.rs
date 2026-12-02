@@ -107,7 +107,7 @@ impl FigApp {
             theme::install_fonts(ctx, false, 0);
             // The runtime lays this frame out again with them (`craft_ui::fonts::load`).
             self.fonts_installed = true;
-        } else if figcraft_text::system_fonts_scanned() {
+        } else if reissbrett_text::system_fonts_scanned() {
             // Once the system fonts are indexed: faces for names in scripts the UI fonts lack, and
             // for each CJK script once something shows it.
             let installed = self.script_fonts.map_or(0, |(s, _)| s);
@@ -210,7 +210,7 @@ impl FigApp {
     pub(crate) fn frame(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         // Before anything reads the keys: the window's Escape, which the runtime routes to no
-        // component while nothing has the keyboard, reaches FigCraft's handlers through egui.
+        // component while nothing has the keyboard, reaches Reißbrett's handlers through egui.
         crate::framework::return_window_escape(&ctx);
         // Bind this input batch before controls or pointer input can replace its composing
         // target/caret. Outgoing IME receipts run after mutation and cannot authorize it.
@@ -254,7 +254,7 @@ impl FigApp {
         if self.ui.icon_gallery {
             icons::gallery(&ctx);
         }
-        theme::set_doc_profile(&ctx, self.session.doc().map_or(figcraft_color::ColorProfile::Srgb, |d| d.color_profile));
+        theme::set_doc_profile(&ctx, self.session.doc().map_or(reissbrett_color::ColorProfile::Srgb, |d| d.color_profile));
         widgets::set_nudge(&ctx, self.session.prefs.nudge_small, self.session.prefs.nudge_big);
         widgets::field_wheel::set_on(&ctx, self.session.prefs.wheel_steps_fields);
         self.sync_dev_mode();

@@ -5,7 +5,7 @@
 // The tables read best as tuples.
 #![allow(clippy::type_complexity)]
 
-use figcraft_doc::{Comment, NodeId};
+use reissbrett_doc::{Comment, NodeId};
 use serde_json::{Value, json};
 
 use crate::Session;
@@ -59,7 +59,7 @@ fn versions(s: &mut Session) -> Vec<Value> {
 }
 
 fn temp_path(name: &str) -> (std::path::PathBuf, String) {
-    let dir = std::env::temp_dir().join(format!("figcraft-history-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("reissbrett-history-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join(format!("{name}.figcraft")).to_string_lossy().to_string();
     (dir, path)

@@ -95,13 +95,13 @@ fn attr_escape(s: &str) -> String {
 /// A vector as a self-contained SVG asset and its local painted bounds. CSS owns the node's
 /// placement and opacity, so the embedded geometry is node-local and fully opaque. No filesystem
 /// export or URL escaping is needed, and nested vectors work exactly like top-level ones.
-fn vector_data_uri(doc: &mut Document, n: &Node) -> Option<(String, figcraft_geom::Rect)> {
+fn vector_data_uri(doc: &mut Document, n: &Node) -> Option<(String, reissbrett_geom::Rect)> {
     let node = doc.get_mut(n.id).ok()?;
     node.parent = None;
-    node.transform = figcraft_geom::Affine::IDENTITY;
+    node.transform = reissbrett_geom::Affine::IDENTITY;
     node.opacity = 1.0;
-    let bounds = figcraft_render::export_bounds(doc, n.id)?;
-    let svg = figcraft_svg::export_svg(doc, &[n.id], &Default::default())?;
+    let bounds = reissbrett_render::export_bounds(doc, n.id)?;
+    let svg = reissbrett_svg::export_svg(doc, &[n.id], &Default::default())?;
     Some((format!("data:image/svg+xml;base64,{}", base64::engine::general_purpose::STANDARD.encode(svg)), bounds))
 }
 
@@ -189,7 +189,7 @@ fn placement_decls(n: &Node, parent: Option<&Node>, root: bool, in_flow: bool) -
     } else {
         let c = n.transform.as_coeffs();
         decls.push_str(&format!("position: absolute;\nleft: {}px;\ntop: {}px;\n", num(c[4]), num(c[5])));
-        let rot = figcraft_geom::rotation_degrees(n.transform);
+        let rot = reissbrett_geom::rotation_degrees(n.transform);
         if rot.abs() > 0.01 {
             decls.push_str(&format!("transform: rotate({}deg);\ntransform-origin: 0 0;\n", num(-rot)));
         }
@@ -309,7 +309,7 @@ impl<'c, 'a> Markup<'c, 'a> {
         false
     }
 
-    fn text_body(&self, n: &Node, t: &figcraft_doc::TextData) -> String {
+    fn text_body(&self, n: &Node, t: &reissbrett_doc::TextData) -> String {
         match (self.ctx.param(n, "characters").filter(|_| self.code()), self.lang) {
             (Some(p), CodeLang::Leptos) => format!("{{{}.clone()}}", self.ident(p)),
             (Some(p), CodeLang::Vue) => format!("{{{{ {} }}}}", self.ident(p)),

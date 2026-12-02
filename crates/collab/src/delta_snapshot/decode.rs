@@ -6,9 +6,9 @@ use std::io::Read;
 use std::mem::size_of;
 use std::sync::Arc;
 
-use figcraft_doc::color::Paint;
-use figcraft_doc::proto::Interaction;
-use figcraft_doc::{
+use reissbrett_doc::color::Paint;
+use reissbrett_doc::proto::Interaction;
+use reissbrett_doc::{
     Annotation, CodeLink, DevResource, Document, Effect, ExportSetting, Guide, LayoutGrid, Measurement, Node, NodeId, NodeKind, Region, Segment,
     VectorNetwork, Vertex,
 };
@@ -165,7 +165,7 @@ struct DecodeState {
     doc: Document,
     positions: Positions,
     touched: BTreeSet<NodeId>,
-    vectors: Vec<figcraft_doc::Shared<VectorNetwork>>,
+    vectors: Vec<reissbrett_doc::Shared<VectorNetwork>>,
     vector_sizes: Vec<usize>,
     node_sizes: HashMap<NodeId, usize>,
     meta: Option<WireMeta>,
@@ -280,7 +280,7 @@ impl<'de> Visitor<'de> for VectorsSeed<'_> {
                 return Err(self.0.fail(err));
             }
             self.0.vector_sizes.push(size);
-            self.0.vectors.push(figcraft_doc::Shared::new(net));
+            self.0.vectors.push(reissbrett_doc::Shared::new(net));
             crate::heap::keep_ahead();
         }
         Ok(())

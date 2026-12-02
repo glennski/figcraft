@@ -1,8 +1,8 @@
 //! A boolean group past the path operations' caps: it stays a boolean group, flattening it is
 //! refused with the reason, and the document is unchanged.
 
-use figcraft_doc::{NodeKind, VectorNetwork};
-use figcraft_geom::kurbo::{BezPath, Rect, Shape};
+use reissbrett_doc::{NodeKind, VectorNetwork};
+use reissbrett_geom::kurbo::{BezPath, Rect, Shape};
 use serde_json::json;
 
 use crate::Session;

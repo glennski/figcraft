@@ -11,9 +11,9 @@
 
 use std::collections::HashMap;
 
-use figcraft_color::{BlendMode, Color};
-use figcraft_doc::{Blur, Effect, EffectKind, Shadow};
-use figcraft_geom::{Affine, Vec2};
+use reissbrett_color::{BlendMode, Color};
+use reissbrett_doc::{Blur, Effect, EffectKind, Shadow};
+use reissbrett_geom::{Affine, Vec2};
 use usvg::filter::{ColorMatrixKind, CompositeOperator, Input, Kind, MorphologyOperator};
 
 use super::paint::color;

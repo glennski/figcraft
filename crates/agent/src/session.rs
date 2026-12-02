@@ -22,7 +22,7 @@ const CHARS_PER_TOKEN: usize = 3;
 /// Tool output longer than this is clipped before the model sees it.
 const TOOL_TEXT_MAX: usize = 60_000;
 /// The name every command runs as in the app (its avatar, its comment signature).
-pub const AGENT_NAME: &str = "FigCraft Agent";
+pub const AGENT_NAME: &str = "Reißbrett Agent";
 /// What the agent is told when it is handed the canvas to check its own work.
 const REVIEW_PROMPT: &str = "Automatic self-review: the canvas after your changes is attached. \
 Compare it with what the user asked for. Fix anything wrong with the tools (overlap, clipping, \
@@ -72,7 +72,7 @@ pub struct Agent {
     pub workdir: Option<PathBuf>,
     /// The command-line agent's conversation to resume, and which program it belongs to.
     cli_session: Option<(ApiKind, String)>,
-    /// FigCraft's tools served to a command-line agent, started on its first turn.
+    /// Reißbrett's tools served to a command-line agent, started on its first turn.
     endpoint: Option<crate::mcp_http::Endpoint>,
     /// Set by the endpoint when the command-line agent changed the document this turn.
     cli_edited: Arc<AtomicBool>,
@@ -82,10 +82,10 @@ pub struct Agent {
 
 impl Agent {
     pub fn new(provider: Provider, backend: crate::bridge::Remote) -> Self {
-        let mut tools = figcraft_mcp::tool_definitions();
+        let mut tools = reissbrett_mcp::tool_definitions();
         tools.push(crate::skills::tool_definition());
         tools.push(crate::brief::tool_definition());
-        let session = format!("figcraft-{}", now_id());
+        let session = format!("reissbrett-{}", now_id());
         Self {
             provider,
             messages: Vec::new(),
@@ -246,7 +246,7 @@ impl Agent {
     }
 
     /// One turn through an installed command-line agent: it runs its own loop and calls
-    /// FigCraft's tools over MCP; the tool cards reach the panel from the MCP side.
+    /// Reißbrett's tools over MCP; the tool cards reach the panel from the MCP side.
     fn run_cli_turn(
         &mut self,
         prompt: &str,
@@ -300,11 +300,11 @@ impl Agent {
                 edited: self.cli_edited.clone(),
                 skills: self.skills.clone(),
             };
-            let endpoint = crate::mcp_http::start(self.backend.clone(), gate).map_err(|e| format!("can't serve FigCraft's tools: {e}"))?;
+            let endpoint = crate::mcp_http::start(self.backend.clone(), gate).map_err(|e| format!("can't serve Reißbrett's tools: {e}"))?;
             self.endpoint = Some(endpoint);
         }
-        let endpoint = self.endpoint.as_ref().ok_or_else(|| "can't serve FigCraft's tools".to_string())?;
-        let workdir = self.workdir.clone().unwrap_or_else(|| std::env::temp_dir().join("figcraft-agent"));
+        let endpoint = self.endpoint.as_ref().ok_or_else(|| "can't serve Reißbrett's tools".to_string())?;
+        let workdir = self.workdir.clone().unwrap_or_else(|| std::env::temp_dir().join("reissbrett-agent"));
         let session = self.cli_session.as_ref().filter(|(k, _)| *k == kind).map(|(_, s)| s.clone());
         let system = app_rules();
         let turn = crate::cli::Turn {
@@ -424,7 +424,7 @@ impl Agent {
         if cancel.load(Ordering::Relaxed) {
             return denied("the user stopped the agent".into());
         }
-        let result = figcraft_mcp::call_tool(&mut self.backend, &call.name, &call.args);
+        let result = reissbrett_mcp::call_tool(&mut self.backend, &call.name, &call.args);
         if !result.is_error && mutating(&call.name, &call.args) {
             self.did_edit = true;
         }
@@ -464,7 +464,7 @@ impl Agent {
     fn look(&mut self, out: &dyn Fn(ChatEvent)) -> Option<crate::neutral::Image> {
         let id = "self-review".to_string();
         out(ChatEvent::ToolStart { id: id.clone(), name: "screenshot".into(), args: json!({}) });
-        let result = figcraft_mcp::call_tool(&mut self.backend, "screenshot", &json!({}));
+        let result = reissbrett_mcp::call_tool(&mut self.backend, "screenshot", &json!({}));
         let (text, images) = crate::neutral::tool_output(&result);
         let image = images.into_iter().next().filter(|_| !result.is_error);
         out(ChatEvent::ToolEnd {
@@ -657,7 +657,7 @@ pub fn approval(tool: &str, args: &Value) -> Option<String> {
         "save_file" => Some("writes the document to a file".into()),
         "export" => Some("writes an export to a file".into()),
         "export_assets" => Some("writes assets into a project folder".into()),
-        "sync_mappings" => Some("reads or writes figcraft.connect.json".into()),
+        "sync_mappings" => Some("reads or writes reissbrett.connect.json".into()),
         "compare_design" => Some("reads a capture from disk".into()),
         "component_mappings" => Some("reads a code project".into()),
         "run_command" => {
@@ -702,6 +702,9 @@ fn command_reason(cmd: &str) -> Option<String> {
     if cmd.starts_with("collab.") {
         return Some("reaches a collaboration server".into());
     }
+    if cmd.starts_with("account.") {
+        return Some("signs in or out of a server account".into());
+    }
     if ["plugin.", "plugins.", "library.", "libraries."].iter().any(|p| cmd.starts_with(p)) {
         return Some("installs or runs a plugin, or reaches a library server".into());
     }
@@ -723,13 +726,13 @@ fn command_reason(cmd: &str) -> Option<String> {
 /// The instructions an in-app agent gets: the MCP conventions the external clients get, plus how
 /// this one is expected to behave in front of the person.
 pub fn system_prompt() -> String {
-    format!("{}\n\n---\n{}", figcraft_mcp::INSTRUCTIONS, app_rules())
+    format!("{}\n\n---\n{}", reissbrett_mcp::INSTRUCTIONS, app_rules())
 }
 
 /// How the in-app agent behaves in front of the person. A command-line agent gets these alone:
-/// FigCraft's tool conventions reach it through the MCP server's own instructions.
+/// Reißbrett's tool conventions reach it through the MCP server's own instructions.
 pub fn app_rules() -> String {
-    "You are the FigCraft agent, running inside the window the user has open. \
+    "You are the Reißbrett agent, running inside the window the user has open. \
 They see every change on the canvas as you make it.\n\
 - Work in small steps and verify with `screenshot` (or `design_context`) before claiming a screen is done.\n\
 - The user's current selection is given with each request; change that unless they name something else.\n\
@@ -773,7 +776,7 @@ mod tests {
         assert!(approval("run_command", &json!({"command": "file.save"})).is_some());
         assert!(approval("run_command", &json!({"command": "collab.host"})).is_some());
         assert!(approval("save_file", &json!({})).is_some());
-        for cmd in ["plugins.runLast", "libraries.publish", "pref.publishServer"] {
+        for cmd in ["plugins.runLast", "libraries.publish", "pref.publishServer", "account.connect", "account.disconnect"] {
             assert!(approval("run_command", &json!({"command": cmd})).is_some(), "{cmd}");
         }
         assert!(approval("screenshot", &json!({})).is_none());
@@ -858,7 +861,7 @@ mod tests {
 
     #[test]
     fn the_conversation_round_trips_through_its_file() {
-        let dir = std::env::temp_dir().join(format!("figcraft-conv-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("reissbrett-conv-{}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("dir");
         let path = dir.join("chat.context.json");
         let mut p = Provider::new("Go", ApiKind::OpenAiCompletions, "https://example.test/v1");

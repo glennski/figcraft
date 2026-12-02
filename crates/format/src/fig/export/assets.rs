@@ -57,7 +57,7 @@ impl<'d> Exporter<'d> {
                 }
                 _ => {}
             }
-            for a in n.interactions.iter().flat_map(|it| figcraft_doc::proto::walk(&it.actions)) {
+            for a in n.interactions.iter().flat_map(|it| reissbrett_doc::proto::walk(&it.actions)) {
                 if let Action::OpenOverlay { dest, position, close_on_outside, background, anchor, .. } = a {
                     let position = if !anchor.is_screen() && *position != OverlayPosition::Manual { OverlayPosition::Manual } else { *position };
                     let o = Overlay { position, close_on_outside: *close_on_outside, background: *background };
@@ -252,7 +252,7 @@ impl<'d> Exporter<'d> {
             let mut values = Vec::new();
             for m in &c.modes {
                 let (Some(mode), Some(val)) = (self.mode_ids.get(&(c.id.as_str(), m.id.as_str())), v.values.get(&m.id)) else { continue };
-                // The Figma binary has no encoding FigCraft writes for calculations: the colour
+                // The Figma binary has no encoding Reißbrett writes for calculations: the colour
                 // they show in this mode goes out as a plain colour value.
                 let Some(val) = doc.variables.flattened(v, &m.id, val) else {
                     self.warn(crate::CALCULATIONS_LEFT_OUT);

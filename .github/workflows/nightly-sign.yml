@@ -1,4 +1,4 @@
-name: FigCraft release-ref nightly signer
+name: Reissbrett release-ref nightly signer
 
 # Enabled for supervised manual dispatch on the dedicated nightly-signer branch, which only ever
 # fast-forwards to reviewed main commits (never the stable release branch).
@@ -18,7 +18,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: figcraft-nightly-release
+  group: reissbrett-nightly-release
   cancel-in-progress: false
 
 jobs:
@@ -37,7 +37,7 @@ jobs:
     uses: storytold/craft-common-actions/.github/workflows/nightly-release.yml@main
     with:
       tooling-revision: main
-      app-name: figcraft
+      app-name: reissbrett
       producer_run_id: ${{ inputs.producer_run_id }}
       producer_run_attempt: ${{ inputs.producer_run_attempt }}
     secrets:

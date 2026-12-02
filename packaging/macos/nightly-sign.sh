@@ -2,8 +2,8 @@
 # Trusted signing step for the Apple-silicon Nightly, the stable release's macOS signing route
 # (import-cert.sh, then package.sh's codesign, notarytool and stapler steps):
 #
-#   nightly-sign.sh --arch aarch64 --input /abs/figcraft-<version>-macos-aarch64-nightly.zip \
-#                   --output /abs/<dir>/figcraft-<version>-macos-aarch64-nightly.zip
+#   nightly-sign.sh --arch aarch64 --input /abs/reissbrett-<version>-macos-aarch64-nightly.zip \
+#                   --output /abs/<dir>/reissbrett-<version>-macos-aarch64-nightly.zip
 #
 # Input: the unsigned archive nightly.sh made. Output: the same bundle signed with the Developer ID and
 # hardened runtime, notarized, with the ticket stapled into the bundle, zipped without extended
@@ -46,7 +46,7 @@ mac_nightly_require_secrets
 [[ "$(uname -s)" == Darwin ]] || mac_nightly_die 'signing needs macOS (codesign, notarytool, stapler)'
 
 BASE="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
-WORK="$(mktemp -d "${BASE%/}/figcraft-nightly-sign.XXXXXX")"
+WORK="$(mktemp -d "${BASE%/}/reissbrett-nightly-sign.XXXXXX")"
 KEYCHAIN=''
 cleanup() {
   if [[ -n "$KEYCHAIN" && -e "$KEYCHAIN" ]]; then security delete-keychain "$KEYCHAIN" >/dev/null 2>&1 || rm -f -- "$KEYCHAIN"; fi
@@ -65,7 +65,7 @@ if ! { [[ "$IDENTITY" =~ ^[0-9A-F]{40}$ ]] && mac_nightly_keychain_is_ours "$KEY
 fi
 mac_nightly_identity_is_team "$(security find-identity -v -p codesigning "$KEYCHAIN" | grep -F " $IDENTITY " || true)" "$IDENTITY" "$APPLE_TEAM_ID" \
   || mac_nightly_die "the imported identity is not a Developer ID Application of team $APPLE_TEAM_ID"
-echo "==> FigCraft Nightly $VERSION for macOS (aarch64), identity: $IDENTITY"
+echo "==> Reissbrett Nightly $VERSION for macOS (aarch64), identity: $IDENTITY"
 
 # ---- the unsigned bundle ---------------------------------------------------------------------------
 mac_nightly_check_zip_entries "$INPUT"

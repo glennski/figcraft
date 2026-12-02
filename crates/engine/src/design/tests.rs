@@ -1,6 +1,6 @@
 //! `design.audit`, `design.fix` and `design.rules`: the checks, the repairs and the report.
 
-use figcraft_doc::{EffectKind, NodeId, NodeKind, Sizing};
+use reissbrett_doc::{EffectKind, NodeId, NodeKind, Sizing};
 use serde_json::{Value, json};
 
 use crate::Session;
@@ -502,7 +502,7 @@ fn fix_leaves_content_and_gradients_alone() {
     let doc = s.doc().unwrap();
     let NodeKind::Text(td) = &doc.node(t).unwrap().kind else { panic!() };
     assert_eq!(td.characters, "Ship it 🚀!");
-    assert!(matches!(&td.style.fills.as_deref().unwrap_or(&doc.node(t).unwrap().fills)[0].kind, figcraft_color::PaintKind::Gradient(_)));
+    assert!(matches!(&td.style.fills.as_deref().unwrap_or(&doc.node(t).unwrap().fills)[0].kind, reissbrett_color::PaintKind::Gradient(_)));
 }
 
 #[test]
@@ -519,7 +519,7 @@ fn fix_darkens_low_contrast_text() {
         let NodeKind::Text(td) = &n.kind else { panic!() };
         let paints = td.style.fills.as_deref().unwrap_or(&n.fills);
         let color = paints.iter().rev().find_map(|p| p.solid_color()).unwrap();
-        assert!(color.contrast(figcraft_color::Color::WHITE) >= 4.5, "{color:?}");
+        assert!(color.contrast(reissbrett_color::Color::WHITE) >= 4.5, "{color:?}");
     }
     assert!(!has(&ex(&mut s, "design.audit", json!({"scope": "page"})), "color.contrast"));
 }
@@ -589,7 +589,7 @@ fn fix_uses_the_sibling_background_for_contrast() {
     let w = fill(white);
     assert_eq!((w.r, w.g, w.b), (1.0, 1.0, 1.0), "the legible white text is left alone");
     let d = fill(dark);
-    assert!(d.contrast(figcraft_color::Color::from_rgb8_const(0x1E, 0x1E, 0x1E)) >= 4.5, "the dark text is lightened: {d:?}");
+    assert!(d.contrast(reissbrett_color::Color::from_rgb8_const(0x1E, 0x1E, 0x1E)) >= 4.5, "the dark text is lightened: {d:?}");
 }
 
 #[test]

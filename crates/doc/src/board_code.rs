@@ -2,7 +2,7 @@
 //! which stretches of its code are keywords, strings, numbers and comments. Pure data: the engine
 //! makes the block ([`crate::BoardItem::CodeBlock`]) and colours its text.
 
-use figcraft_color::Color;
+use reissbrett_color::Color;
 use serde::{Deserialize, Serialize};
 
 /// The language a code block is highlighted as.
@@ -133,7 +133,7 @@ pub enum CodeToken {
 }
 
 impl CodeToken {
-    /// Its colour on the panel (FigCraft's own, each at least 4.5:1 on [`CODE_PANEL`]).
+    /// Its colour on the panel (Reißbrett's own, each at least 4.5:1 on [`CODE_PANEL`]).
     pub fn color(self) -> Color {
         match self {
             CodeToken::Keyword => Color::from_rgb8_const(0x86, 0xB0, 0xFF),

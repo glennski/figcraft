@@ -2,7 +2,7 @@
 //! selected chars being edited, edits stay linked as local changes, style edits follow the links,
 //! detach, delete, create from selected chars, old files; live previews of styles and axis values.
 
-use figcraft_doc::{NodeId, StyleKind, TextData};
+use reissbrett_doc::{NodeId, StyleKind, TextData};
 use serde_json::{Value, json};
 
 use crate::Session;
@@ -166,8 +166,8 @@ fn a_bold_word_stays_linked_and_follows_style_edits() {
     for i in [0, 8] {
         assert_eq!((d.style_at(i).font_size, d.style_at(i).font_family.as_str()), (20.0, "Roboto"), "char {i}");
     }
-    assert_eq!((d.style_at(0).font_style.as_str(), d.style_at(0).decoration), ("Regular", figcraft_doc::TextDecoration::None));
-    assert_eq!((d.style_at(8).font_style.as_str(), d.style_at(8).decoration), ("Bold", figcraft_doc::TextDecoration::Underline));
+    assert_eq!((d.style_at(0).font_style.as_str(), d.style_at(0).decoration), ("Regular", reissbrett_doc::TextDecoration::None));
+    assert_eq!((d.style_at(8).font_style.as_str(), d.style_at(8).decoration), ("Bold", reissbrett_doc::TextDecoration::Underline));
     assert!(links(&s, t).iter().all(|l| l.as_deref() == Some(b.as_str())), "following the style keeps the links");
     // The style now sets what the word set itself: the word has nothing of its own left.
     let v = json!({"fontFamily": "Roboto", "fontStyle": "Bold", "fontSize": 20, "decoration": "underline"});
@@ -189,7 +189,7 @@ fn a_file_linking_a_layer_keeps_its_chars_own_values_as_changes() {
     s.execute("style.apply", &json!({"ids": [t], "style": b})).unwrap();
     // A layer linked as a whole, one char bold of its own and no char link (an import, an old file).
     let mut doc = s.doc().unwrap().clone();
-    if let figcraft_doc::NodeKind::Text(td) = &mut doc.get_mut(t).unwrap().kind {
+    if let reissbrett_doc::NodeKind::Text(td) = &mut doc.get_mut(t).unwrap().kind {
         td.unlink_text_style(0, 3);
         td.restyle(0, 1, |st| st.set_font_style("Bold"));
     }
@@ -207,8 +207,8 @@ fn a_fig_file_keeps_a_bold_word_on_its_style() {
     s.execute("style.apply", &json!({"ids": [t], "style": b})).unwrap();
     s.execute("text.style", &json!({"id": t, "start": 6, "end": 11, "fontStyle": "Bold"})).unwrap();
     // The layer is written linked to its style, the word's weight as its own value.
-    let (bytes, _) = figcraft_format::fig::export(s.doc().unwrap(), None).unwrap();
-    let (back, _) = figcraft_format::fig::import(&bytes, "x").unwrap();
+    let (bytes, _) = reissbrett_format::fig::export(s.doc().unwrap(), None).unwrap();
+    let (back, _) = reissbrett_format::fig::import(&bytes, "x").unwrap();
     let mut s2 = Session::with_document(back);
     let doc = s2.doc().unwrap();
     let n = doc.nodes().find(|n| n.kind.text().is_some_and(|t| t.characters == "Hello world")).unwrap();
@@ -227,7 +227,7 @@ fn files_from_before_char_links_link_their_chars() {
     // An old file: the layer is linked, its chars carry nothing.
     let mut doc = s.doc().unwrap().clone();
     let n = doc.get_mut(t).unwrap();
-    if let figcraft_doc::NodeKind::Text(td) = &mut n.kind {
+    if let reissbrett_doc::NodeKind::Text(td) = &mut n.kind {
         let len = td.char_count();
         td.unlink_text_style(0, len);
     }
@@ -236,8 +236,8 @@ fn files_from_before_char_links_link_their_chars() {
     assert!(links(&s2, t).iter().all(|l| l.as_deref() == Some(h.as_str())));
     assert_eq!(layer_link(&s2, t).as_deref(), Some(h.as_str()));
     // Saved and read back, the links survive.
-    let bytes = figcraft_format::save_bytes(s.doc().unwrap(), None).unwrap();
-    let (back, _) = figcraft_format::load_bytes(&bytes).unwrap();
+    let bytes = reissbrett_format::save_bytes(s.doc().unwrap(), None).unwrap();
+    let (back, _) = reissbrett_format::load_bytes(&bytes).unwrap();
     assert_eq!(back.node(t).unwrap().kind.text().unwrap().style.style_id.as_deref(), Some(h.as_str()));
 }
 

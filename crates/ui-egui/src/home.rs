@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 
 use egui::{Align2, Color32, CornerRadius, Id, Rect, Response, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
-use figcraft_engine::templates::{Kind, TEMPLATES, Template};
+use reissbrett_engine::templates::{Kind, TEMPLATES, Template};
 use serde_json::json;
 
 use crate::FigApp;
@@ -15,6 +15,7 @@ use crate::i18n::{tr, tr_noop};
 use crate::icons::{self, Icon};
 use crate::theme::{ACCENT, Tokens, regular, semibold};
 use crate::widgets;
+pub mod account;
 pub mod home_recents;
 pub mod online;
 pub mod server_files;
@@ -24,13 +25,16 @@ pub mod server_files;
 pub enum Section {
     #[default]
     Recents,
+    /// The files of the account the page is signed in to (only then).
+    Account,
     Online,
     Templates,
 }
 
 impl Section {
     /// The sidebar, top to bottom.
-    const ALL: [(Section, Icon, &str); 3] = [
+    const ALL: [(Section, Icon, &str); 4] = [
+        (Section::Account, Icon::Home, tr_noop("Your files")),
         (Section::Recents, Icon::Home, tr_noop("Recents")),
         (Section::Online, Icon::Online, tr_noop("Online")),
         (Section::Templates, Icon::Assets, tr_noop("Templates")),
@@ -40,6 +44,7 @@ impl Section {
     pub fn id(self) -> &'static str {
         match self {
             Section::Recents => "recents",
+            Section::Account => "account",
             Section::Online => "online",
             Section::Templates => "templates",
         }
@@ -61,6 +66,8 @@ pub struct Home {
     pub kind: Option<Kind>,
     /// The recent files: what is known about each, and the selection.
     pub recents: crate::home_recents::Recents,
+    /// Your files, when the page is signed in to an account.
+    pub account: account::AccountUi,
 }
 
 const SIDEBAR: f32 = 240.0;
@@ -164,10 +171,26 @@ pub fn show(app: &mut FigApp, ui: &mut Ui) {
         sidebar(app, ui, &t, side);
         let main =
             if rtl { Rect::from_min_max(rect.min, pos2(side.min.x, rect.max.y)) } else { Rect::from_min_max(pos2(side.max.x, rect.min.y), rect.max) };
+        // A page signed in to an account starts on its files (once: the person may go elsewhere).
+        if account::available(app) && !std::mem::replace(&mut app.ui.home_view.account.shown, true) {
+            app.ui.home_view.section = Section::Account;
+        }
+        if !account::available(app) && app.ui.home_view.section == Section::Account {
+            app.ui.home_view.section = Section::Recents;
+        }
+        if app.session.unified() && matches!(app.ui.home_view.section, Section::Recents | Section::Online) {
+            app.ui.home_view.section = Section::Account;
+        }
         if app.ui.home_view.file_query.trim().is_empty() && app.ui.home_view.section == Section::Online {
             // Your online files lay themselves out in the area (and scroll their own list).
             let area = main.shrink2(vec2(40.0, 24.0));
             crate::online::section(app, ui, area, &t);
+            opened_join(app);
+            return;
+        }
+        if app.ui.home_view.file_query.trim().is_empty() && app.ui.home_view.section == Section::Account {
+            let area = main.shrink2(vec2(40.0, 24.0));
+            account::section(app, ui, area, &t);
             opened_join(app);
             return;
         }
@@ -205,6 +228,12 @@ fn dropped(app: &mut FigApp, ctx: &egui::Context) {
             app.toast(tr("Drop a .figcraft, .fig, .jam, .sketch, .json, .svg or image file."));
             continue;
         }
+        // Connected to an account: a file dropped from this computer goes into it.
+        if app.session.unified() {
+            let path = f.path();
+            crate::unified::import(app, ctx, json!({"path": path.to_string_lossy()}));
+            continue;
+        }
         crate::pending_open::open_dropped(app, &f);
     }
 }
@@ -232,6 +261,13 @@ fn sidebar(app: &mut FigApp, ui: &mut Ui, t: &Tokens, left: Rect) {
     });
     y += widgets::FIELD_H + 12.0;
     for (section, icon, label) in Section::ALL {
+        // Your files are there only once the page is signed in to an account. Connected to one,
+        // the app has that one list: no Recents and no Online beside it.
+        if (section == Section::Account && !account::available(app))
+            || (app.session.unified() && matches!(section, Section::Recents | Section::Online))
+        {
+            continue;
+        }
         let r = Rect::from_min_size(pos2(left.min.x + 8.0, y), vec2(SIDEBAR - 16.0, 32.0));
         let resp = ui.interact(r, ui.scope_id().with(("home_section", label)), Sense::click());
         let current = app.ui.home_view.file_query.trim().is_empty() && app.ui.home_view.section == section;
@@ -265,7 +301,7 @@ fn sidebar(app: &mut FigApp, ui: &mut Ui, t: &Tokens, left: Rect) {
         ui.painter().rect_filled(r, CornerRadius::same(5), if current { t.selected_row } else { t.hover });
     }
     focus_ring(ui, t, r, &resp, 5);
-    let key_label = figcraft_engine::keymap::display("Cmd+,", crate::shortcuts::platform());
+    let key_label = reissbrett_engine::keymap::display("Cmd+,", crate::shortcuts::platform());
     if crate::i18n::right_to_left() {
         icons::paint(ui.painter(), Rect::from_min_size(pos2(r.max.x - 26.0, r.center().y - 8.0), vec2(16.0, 16.0)), Icon::Adjust, t.icon);
         ui.painter().text(pos2(r.max.x - 36.0, r.center().y), Align2::RIGHT_CENTER, tr("Preferences"), regular(12.0), t.text);
@@ -291,15 +327,19 @@ fn search_results(app: &mut FigApp, ui: &mut Ui, t: &Tokens) {
     heading(ui, t, tr("Search results"));
     let query = app.ui.home_view.file_query.trim().to_lowercase();
     let mut count = open_files(app, ui, t, &query);
-    count += crate::home_recents::section(app, ui, t, &query);
+    // Connected to an account, the files are the account's: not the recent files, nor the online ones.
+    let unified = app.session.unified();
+    if !unified {
+        count += crate::home_recents::section(app, ui, t, &query);
+    }
 
-    let online: Vec<_> = app.session.prefs.online_files.iter().filter(|f| file_matches(&f.name, &f.server, &query)).cloned().collect();
+    let online: Vec<_> = app.session.prefs.online_files.iter().filter(|f| !unified && file_matches(&f.name, &f.server, &query)).cloned().collect();
     let mut open_online = None;
     if !online.is_empty() {
         subheading(ui, t, tr("Online files"));
         for f in &online {
             count += 1;
-            let host = figcraft_engine::online::server_host(&f.server);
+            let host = reissbrett_engine::online::server_host(&f.server);
             let icon = crate::online::mark(f.shared.is_some());
             let row = FileRow {
                 mark: Some((icon, if f.shared.is_some() { t.success } else { t.icon_secondary })),
@@ -422,7 +462,7 @@ fn recents(app: &mut FigApp, ui: &mut Ui, t: &Tokens) {
 /// The Open files list: the documents whose name or path has `query` (lower case; all for ""), a
 /// row each; choosing one shows its tab. How many are listed.
 fn open_files(app: &mut FigApp, ui: &mut Ui, t: &Tokens, query: &str) -> usize {
-    let hit = |d: &&figcraft_engine::DocState| file_matches(&d.doc.name, d.path.as_deref().unwrap_or_default(), query);
+    let hit = |d: &&reissbrett_engine::DocState| file_matches(&d.doc.name, d.path.as_deref().unwrap_or_default(), query);
     let count = app.session.docs.iter().filter(hit).count();
     if count == 0 {
         return 0;
@@ -453,7 +493,7 @@ fn open_files(app: &mut FigApp, ui: &mut Ui, t: &Tokens, query: &str) -> usize {
 /// The file joined from the home screen (a code, or one of your online files) opened in a tab of
 /// its own: show it. (A join that was left is forgotten.)
 fn opened_join(app: &mut FigApp) {
-    match app.ui.live.home_join.map(|id| app.session.live.get(id).map(figcraft_engine::live::Live::syncing)) {
+    match app.ui.live.home_join.map(|id| app.session.live.get(id).map(reissbrett_engine::live::Live::syncing)) {
         Some(Some(true)) => {
             app.ui.live.home_join = None;
             app.ui.home = false;
@@ -505,7 +545,7 @@ fn getting_started(app: &mut FigApp, ui: &mut Ui, t: &Tokens) {
 
 /// A command's shortcut as this platform writes it, as the keymap has it now.
 pub(crate) fn shortcut(command: &str) -> Option<String> {
-    crate::shortcuts::shortcut(command).map(|key| figcraft_engine::keymap::display(key, crate::shortcuts::platform()))
+    crate::shortcuts::shortcut(command).map(|key| reissbrett_engine::keymap::display(key, crate::shortcuts::platform()))
 }
 
 /// `text` wrapped at `width`, at most `rows` lines (the last one ends with an ellipsis).
@@ -590,6 +630,12 @@ fn template_grid(app: &mut FigApp, ui: &mut Ui, t: &Tokens, list: &[&Template]) 
         && app.run("file.newFromTemplate", json!({"template": template.id, "name": tr(template.name)})).is_some()
     {
         app.ui.home = false;
+        // A file from a template is the account's too once it is made.
+        if app.session.unified()
+            && let Some(ctx) = app.ui_context.clone()
+        {
+            crate::unified::keep_open_file(app, &ctx);
+        }
     }
 }
 
@@ -637,18 +683,18 @@ struct Thumb {
 struct Thumbs(BTreeMap<(&'static str, bool), Option<Thumb>>);
 
 /// Build `template` and render the top of its first page to fit a card.
-fn thumbnail(ctx: &egui::Context, template: &Template, background: figcraft_color::Color) -> Option<Thumb> {
+fn thumbnail(ctx: &egui::Context, template: &Template, background: reissbrett_color::Color) -> Option<Thumb> {
     let doc = template.build(background).ok()?;
     let frames = doc.node(doc.first_page()?)?.children.clone();
-    let bounds = frames.iter().filter_map(|id| figcraft_render::export_bounds(&doc, *id)).reduce(|a, b| a.union(b))?;
+    let bounds = frames.iter().filter_map(|id| reissbrett_render::export_bounds(&doc, *id)).reduce(|a, b| a.union(b))?;
     if !(bounds.width() > 0.0 && bounds.height() > 0.0) {
         return None;
     }
     // A page much taller than a card shows its top, as wide as the card.
     let (w, h) = (f64::from(CARD_W - 22.0), f64::from(THUMB_H - 22.0));
-    let area = figcraft_geom::Rect::new(bounds.x0, bounds.y0, bounds.x1, bounds.y1.min(bounds.y0 + bounds.width() * h / w * 1.5));
+    let area = reissbrett_geom::Rect::new(bounds.x0, bounds.y0, bounds.x1, bounds.y1.min(bounds.y0 + bounds.width() * h / w * 1.5));
     let scale = (w / area.width()).min(h / area.height()) * f64::from(ctx.pixels_per_point());
-    let pix = figcraft_render::render_area(&doc, &frames, area, scale.min(1.0))?;
+    let pix = reissbrett_render::render_area(&doc, &frames, area, scale.min(1.0))?;
     let image = crate::render_worker::screen_image(&pix, doc.color_profile);
     let texture = ctx.load_texture(format!("template-thumb-{}", template.id), image, egui::TextureOptions::LINEAR);
     Some(Thumb { texture, page: crate::theme::c32(background) })

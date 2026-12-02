@@ -1,6 +1,6 @@
 use super::host::{clean_hosting, clean_shared};
-use figcraft_collab::Change;
-use figcraft_collab::merge::{self, Side};
+use reissbrett_collab::Change;
+use reissbrett_collab::merge::{self, Side};
 
 use super::types::{Event, MAX_PEERS, PageInfo, Role, SessionId, SessionInfo, Status};
 use super::{
@@ -155,6 +155,7 @@ impl Session {
             self.live_deferred(id);
             self.live_follow_apply(id);
             self.live_kept(id);
+            self.live_account_saved(id);
         }
         self.online_recoveries();
         true

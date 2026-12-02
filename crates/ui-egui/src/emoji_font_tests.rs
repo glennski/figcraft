@@ -33,8 +33,8 @@ fn atlas_has_colour(ctx: &egui::Context, text: &str) -> bool {
 /// one. A machine with no colour emoji face skips the check (CI has few fonts).
 #[test]
 fn the_emoji_face_draws_emoji_in_colour() {
-    figcraft_text::scan_system_fonts();
-    if figcraft_text::face_with_char('\u{1F600}', &figcraft_text::EMOJI_FAMILIES).is_none() {
+    reissbrett_text::scan_system_fonts();
+    if reissbrett_text::face_with_char('\u{1F600}', &reissbrett_text::EMOJI_FAMILIES).is_none() {
         eprintln!("no colour emoji face on this system; skipping");
         return;
     }

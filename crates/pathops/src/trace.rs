@@ -6,7 +6,7 @@
 //! dropped from one shows the layer under it. Each shape's pixel outline is simplified, and its
 //! gentle bends become curves while its corners stay sharp.
 
-use figcraft_geom::{BezPath, Point};
+use reissbrett_geom::{BezPath, Point};
 
 /// A pixel at least this opaque is traced; a fainter one is left out.
 const OPAQUE: u8 = 128;

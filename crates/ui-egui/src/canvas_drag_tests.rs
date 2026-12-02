@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use egui::{Event, vec2};
-use figcraft_engine::Session;
+use reissbrett_engine::Session;
 use serde_json::json;
 
 use crate::layers_drag_tests::Ui;
@@ -27,7 +27,7 @@ pub(crate) fn settle(u: &mut Ui) {
 #[test]
 fn a_drag_shows_on_the_canvas_while_it_moves() {
     let mut s = Session::new();
-    let id = |v: serde_json::Value| figcraft_engine::params::id_of(&v["id"]).unwrap();
+    let id = |v: serde_json::Value| reissbrett_engine::params::id_of(&v["id"]).unwrap();
     let f = id(s.execute("frame.create", &json!({"x": 100, "y": 100, "width": 300, "height": 200})).unwrap());
     s.execute("node.set", &json!({"id": f, "rotation": 25})).unwrap();
     let r =
@@ -65,8 +65,8 @@ fn a_drag_shows_on_the_canvas_while_it_moves() {
 #[test]
 fn releasing_a_canvas_drag_outside_finishes_the_interaction() {
     let mut s = Session::new();
-    let r =
-        figcraft_engine::params::id_of(&s.execute("shape.rectangle", &json!({"x": 40, "y": 40, "width": 80, "height": 60})).unwrap()["id"]).unwrap();
+    let r = reissbrett_engine::params::id_of(&s.execute("shape.rectangle", &json!({"x": 40, "y": 40, "width": 80, "height": 60})).unwrap()["id"])
+        .unwrap();
     s.execute("select.set", &json!({"ids": [r]})).unwrap();
     let mut u = Ui::new(s);
     let start = u.app.to_screen(80.0, 70.0);
@@ -90,7 +90,7 @@ fn key(u: &mut Ui, key: egui::Key) {
 fn a_drag_released_off_the_window_ends_where_the_pointer_was_last_seen_and_later_edits_stay() {
     // #278: a drag left open made a later text edit roll back the changes made since.
     let mut s = Session::new();
-    let id = |v: serde_json::Value| figcraft_engine::params::id_of(&v["id"]).unwrap();
+    let id = |v: serde_json::Value| reissbrett_engine::params::id_of(&v["id"]).unwrap();
     let kept = id(s.execute("shape.rectangle", &json!({"x": 40, "y": 400, "width": 80, "height": 40})).unwrap());
     let gone = id(s.execute("shape.rectangle", &json!({"x": 160, "y": 400, "width": 80, "height": 40})).unwrap());
     let text = id(s.execute("text.create", &json!({"text": "A", "x": 40, "y": 500})).unwrap());
@@ -125,9 +125,9 @@ fn a_drag_released_off_the_window_ends_where_the_pointer_was_last_seen_and_later
 }
 
 /// A frame with a child, selected, and the screen point of an empty spot in it.
-fn frame_with_child(effects: bool) -> (Ui, figcraft_doc::NodeId, egui::Pos2) {
+fn frame_with_child(effects: bool) -> (Ui, reissbrett_doc::NodeId, egui::Pos2) {
     let mut s = Session::new();
-    let id = |v: serde_json::Value| figcraft_engine::params::id_of(&v["id"]).unwrap();
+    let id = |v: serde_json::Value| reissbrett_engine::params::id_of(&v["id"]).unwrap();
     let f = id(s.execute("frame.create", &json!({"x": 100, "y": 100, "width": 300, "height": 200})).unwrap());
     s.execute("shape.rectangle", &json!({"x": 40, "y": 40, "width": 80, "height": 60, "parent": f, "props": {"fill": "#e03030"}})).unwrap();
     if effects {
@@ -160,7 +160,7 @@ fn dragging_a_plain_frame_draws_its_sprite_with_the_outline() {
         u.frame(vec![Event::PointerMoved(p + vec2(k as f32 * 7.0, k as f32 * 3.0))]);
         let ds = u.app.session.ds().unwrap();
         let (base, (dx, dy)) = crate::selection_cache::moved(ds).expect("a plain move");
-        let b = figcraft_engine::tools::selection_box(&base, &[f]).unwrap();
+        let b = reissbrett_engine::tools::selection_box(&base, &[f]).unwrap();
         let outline = u.app.to_screen(b[0].x + dx, b[0].y + dy);
         let sprite = u.app.canvas.sprite_rect(&u.app).unwrap();
         assert!((sprite.min - outline).length() < 0.6, "sprite {:?} outline {outline:?}", sprite.min);
@@ -204,7 +204,7 @@ fn past_the_largest_render_scale_the_drag_keeps_the_old_path() {
     // At 8000% a small frame still fits a texture, but `render_area` renders at most at 64x:
     // the sprite would draw smaller than the layers, so there is none.
     let mut s = Session::new();
-    let id = |v: serde_json::Value| figcraft_engine::params::id_of(&v["id"]).unwrap();
+    let id = |v: serde_json::Value| reissbrett_engine::params::id_of(&v["id"]).unwrap();
     let f = id(s.execute("frame.create", &json!({"x": 0, "y": 0, "width": 4, "height": 4})).unwrap());
     s.execute("shape.rectangle", &json!({"x": 1, "y": 1, "width": 2, "height": 2, "parent": f, "props": {"fill": "#e03030"}})).unwrap();
     s.execute("select.set", &json!({"ids": [f]})).unwrap();
@@ -319,7 +319,7 @@ fn a_page_switch_does_not_keep_the_drags_base_render_as_the_pages_image() {
     settle(&mut u);
     assert_eq!(u.app.canvas.submitted_skip(), Some(&[f][..]), "the render shown leaves the dragged layer out");
     let ds = u.app.session.ds().unwrap();
-    let (here, other) = ((ds.uid, ds.page), (ds.uid, figcraft_doc::NodeId(ds.page.0 + 1)));
+    let (here, other) = ((ds.uid, ds.page), (ds.uid, reissbrett_doc::NodeId(ds.page.0 + 1)));
     assert_eq!(u.app.canvas.tex_of(), Some(here));
     // Switching away while it shows must not keep it: coming back would show the page without the dragged layer.
     u.app.canvas.switch_to(other);

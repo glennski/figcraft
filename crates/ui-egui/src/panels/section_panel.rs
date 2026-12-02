@@ -2,7 +2,7 @@
 //! handoff status (with resolving a change to a ready-for-dev layer) and resize to fit.
 
 use egui::{CornerRadius, Rect, Sense, Stroke, Ui, vec2};
-use figcraft_doc::{DevStatus, Document, NodeId, NodeKind};
+use reissbrett_doc::{DevStatus, Document, NodeId, NodeKind};
 use serde_json::json;
 
 use crate::FigApp;
@@ -11,7 +11,7 @@ use crate::icons::{self, Icon};
 use crate::right::{common, menu_check, menu_popup, row};
 use crate::widgets;
 
-/// The names of the section fill presets ([`figcraft_doc::SECTION_COLORS`], in its order).
+/// The names of the section fill presets ([`reissbrett_doc::SECTION_COLORS`], in its order).
 const SECTION_COLOR_NAMES: [&str; 8] =
     [tr_noop("White"), tr_noop("Gray"), tr_noop("Red"), tr_noop("Orange"), tr_noop("Yellow"), tr_noop("Green"), tr_noop("Blue"), tr_noop("Violet")];
 
@@ -19,7 +19,7 @@ fn is_section(doc: &Document, id: NodeId) -> bool {
     doc.node(id).is_some_and(|n| matches!(n.kind, NodeKind::Section { .. }))
 }
 
-pub use figcraft_engine::devinspect::has_status;
+pub use reissbrett_engine::devinspect::has_status;
 
 /// The handoff status shown by either control ("Changed" when edited since marked ready,
 /// "Mixed" when the selection differs).
@@ -84,7 +84,7 @@ pub fn section(app: &mut FigApp, ui: &mut Ui, doc: &Document, sel: &[NodeId]) {
         row(ui, 32.0, |ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
             let current = common(doc, sel, |n| n.fills.first().and_then(|p| p.solid_color()).map(|c| c.to_hex()));
-            for (name, (light, dark)) in SECTION_COLOR_NAMES.into_iter().zip(figcraft_doc::SECTION_COLORS) {
+            for (name, (light, dark)) in SECTION_COLOR_NAMES.into_iter().zip(reissbrett_doc::SECTION_COLORS) {
                 let (r, resp) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::click());
                 // The swatch shows the tone the canvas draws: the dark one on a dark interface.
                 let shown = if t.dark { dark } else { light };

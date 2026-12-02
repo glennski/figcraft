@@ -3,9 +3,9 @@
 //! makes nothing, and onto a frame outside the set it still navigates.
 
 use egui::{Pos2, pos2};
-use figcraft_doc::NodeId;
-use figcraft_doc::proto::{Action, Transition, Trigger};
-use figcraft_engine::Session;
+use reissbrett_doc::NodeId;
+use reissbrett_doc::proto::{Action, Transition, Trigger};
+use reissbrett_engine::Session;
 use serde_json::json;
 
 use crate::FigApp;
@@ -69,7 +69,7 @@ fn drag(t: &mut Setup, source: NodeId, to: Pos2) {
     t.u.frames(2, Vec::new);
 }
 
-fn interactions(t: &Setup, n: NodeId) -> Vec<figcraft_doc::proto::Interaction> {
+fn interactions(t: &Setup, n: NodeId) -> Vec<reissbrett_doc::proto::Interaction> {
     t.u.app.session.doc().unwrap().node(n).unwrap().interactions.clone()
 }
 

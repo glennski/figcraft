@@ -7,7 +7,7 @@ use base64::Engine as _;
 use serde_json::{Value, json};
 
 use crate::Session;
-use figcraft_doc::{NodeId, NodeKind};
+use reissbrett_doc::{NodeId, NodeKind};
 
 fn at(x: f64, y: f64) -> Value {
     json!([[1.0, 0.0, x], [0.0, 1.0, y]])
@@ -155,7 +155,7 @@ fn open_kit(expanded: bool) -> Session {
 /// The Chip instance inside the Dark frame.
 fn dark_chip(s: &Session) -> NodeId {
     let doc = s.doc().unwrap();
-    let in_dark = |n: &figcraft_doc::Node| doc.ancestors(n.id).iter().any(|a| doc.node(*a).is_some_and(|p| p.name == "Dark screen"));
+    let in_dark = |n: &reissbrett_doc::Node| doc.ancestors(n.id).iter().any(|a| doc.node(*a).is_some_and(|p| p.name == "Dark screen"));
     doc.nodes().find(|n| n.name == "Chip" && matches!(n.kind, NodeKind::Instance { .. }) && in_dark(n)).unwrap().id
 }
 

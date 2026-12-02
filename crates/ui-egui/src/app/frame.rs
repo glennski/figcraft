@@ -13,7 +13,7 @@ impl FigApp {
         if let Some((c, p, rev)) = &self.ui.text_preview
             && c == command
             && *p == params
-            && (*rev == revision || figcraft_engine::textpreview::active(&self.session))
+            && (*rev == revision || reissbrett_engine::textpreview::active(&self.session))
         {
             return;
         }
@@ -126,7 +126,7 @@ impl FigApp {
             return;
         }
         self.ui.last_right_tab = self.ui.right_tab;
-        if self.ui.right_tab != RightTab::Design && self.session.tool.tool == figcraft_engine::tools::ToolId::Pen {
+        if self.ui.right_tab != RightTab::Design && self.session.tool.tool == reissbrett_engine::tools::ToolId::Pen {
             self.run("tool.set", json!({"tool": "move"}));
         }
     }
@@ -261,7 +261,7 @@ impl FigApp {
     /// Whether the right panel shows: never with the UI `hidden`; always on a design file; on a
     /// board, which has no prototypes or Dev Mode (its tab stays Design), only when asked for.
     pub(super) fn right_panel_shown(&mut self, hidden: bool) -> bool {
-        let board = self.session.doc().is_ok_and(figcraft_engine::board::is_board);
+        let board = self.session.doc().is_ok_and(reissbrett_engine::board::is_board);
         if board {
             self.ui.right_tab = RightTab::Design;
         }
@@ -375,14 +375,16 @@ impl FigApp {
             .order(egui::Order::Tooltip)
             .show(ctx, |ui| {
                 egui::Frame::NONE
-                    .fill(egui::Color32::from_rgb(0x1E, 0x1E, 0x1E))
+                    .fill(crate::palette::GRAY_900)
                     .corner_radius(egui::CornerRadius::same(8))
                     .inner_margin(egui::Margin::symmetric(14, 10))
                     .show(ui, |ui| {
                         // Wrapped at a readable width (the area alone would wrap at a sliver).
                         let width = (screen.width() - 64.0).clamp(120.0, 480.0);
-                        let galley = ui.painter().layout(msg, theme::regular(12.0), egui::Color32::WHITE, width);
-                        ui.label(galley);
+                        let galley = ui.painter().layout(msg.clone(), theme::regular(12.0), egui::Color32::WHITE, width);
+                        let resp = ui.label(galley);
+                        // Read out when it appears: a toast tells what happened away from the keyboard.
+                        crate::a11y::live_status(&resp, &msg);
                     });
             });
     }

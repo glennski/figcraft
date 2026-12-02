@@ -1,4 +1,4 @@
-//! Blocking HTTP for the provider adapters: rustls, no async runtime (the shape `figcraft-mcp`
+//! Blocking HTTP for the provider adapters: rustls, no async runtime (the shape `reissbrett-mcp`
 //! and `collab-net` already use).
 
 use std::io::{BufRead, BufReader};

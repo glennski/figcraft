@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Ebene_1" data-name="Ebene 1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 256 256">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: none;
+      }
+
+      .cls-2 {
+        fill: #f9fafb;
+      }
+
+      .cls-3 {
+        clip-path: url(#clippath);
+      }
+
+      .cls-4 {
+        fill: url(#Unbenannter_Verlauf_41);
+      }
+    </style>
+    <clipPath id="clippath">
+      <rect class="cls-1" width="256" height="256" rx="56" ry="56"/>
+    </clipPath>
+    <radialGradient id="Unbenannter_Verlauf_41" data-name="Unbenannter Verlauf 41" cx="125.38" cy="129.94" fx="125.38" fy="129.94" r="153.22" gradientTransform="translate(5.65 -.64)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#111827"/>
+      <stop offset="1" stop-color="#030712"/>
+    </radialGradient>
+  </defs>
+  <g class="cls-3">
+    <rect class="cls-4" width="256" height="256"/>
+    <path class="cls-2" d="M34.87,203.04h7.17v-7.17h7.17v-7.17h14.34v-7.17h28.69v-43h-28.69v-14.33h28.69v-14.33h-28.69v-14.33h28.69v-14.33h-7.17v-7.17h-7.17v-7.17h-21.52v-7.17h-7.17v-7.17h-7.17v-14.33h7.17v7.17h7.17v7.17h7.17v-7.17h7.17v-7.17h28.69v7.17h7.17v7.17h7.17v7.17h7.17v7.17h14.35v-7.17h7.17v-7.17h7.17v-7.17h7.17v-7.17h21.52v7.17h7.17v7.17h14.35v-7.17h7.17v-7.17h7.17v14.33h-7.17v7.17h-7.17v7.17h-7.17v35.83h-7.17v7.17h-7.17v7.17h-7.17v7.17h-7.17v-50.17h-7.17v-7.17h-14.34v7.17h-7.17v7.17h-7.17v7.17h-7.17v100.33h-14.34v7.17h21.52v-7.17h7.17v-35.83h14.35v35.83h-7.17v7.17h-7.17v7.17h-7.17v7.17h-7.17v7.17h-43.03v-7.17h-7.17v-7.17h-21.52v7.17h-7.17v7.17h-7.17v-14.33ZM135.28,88.37h14.35v21.5h-14.35v-21.5ZM135.28,124.2h28.69v14.33h-28.69v-14.33ZM171.15,203.04h-7.17v-64.5h14.34v7.17h7.17v7.17h7.17v43h7.17v7.17h7.17v-7.17h7.17v-7.17h7.17v14.33h-7.17v7.17h-7.17v7.17h-28.69v-7.17h-7.17v-7.17Z"/>
+  </g>
+</svg>

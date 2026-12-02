@@ -20,7 +20,7 @@ fn grey(p: &crate::video::Picture) -> u8 {
 fn a_clip_reads_as_a_video_of_its_size_and_an_image_does_not() {
     let bytes = clip(&[40, 200]);
     assert_eq!(crate::video::size(&bytes), Some((SIDE, SIDE)));
-    let mut doc = figcraft_doc::Document::new("v");
+    let mut doc = reissbrett_doc::Document::new("v");
     let (_, w, h) = crate::add_image(&mut doc, bytes).unwrap();
     assert_eq!((w, h), (SIDE, SIDE), "a video is placed at its own size");
     assert!(crate::video::size(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR").is_none());

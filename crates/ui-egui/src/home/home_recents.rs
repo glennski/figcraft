@@ -12,8 +12,8 @@ use std::path::Path;
 
 use chrono::Datelike;
 use egui::{Align2, Color32, CornerRadius, Id, Key, Rect, Response, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
-use figcraft_engine::Prefs;
-use figcraft_format::thumbnail::{FileKind, Preview};
+use reissbrett_engine::Prefs;
+use reissbrett_format::thumbnail::{FileKind, Preview};
 use serde_json::{Value, json};
 
 use crate::FigApp;
@@ -257,7 +257,7 @@ pub struct Shown {
     /// `None` until the file has been looked at.
     pub stat: Option<Stat>,
     /// A design file or a board (design until its picture has been read).
-    pub kind: figcraft_doc::FileKind,
+    pub kind: reissbrett_doc::FileKind,
 }
 
 impl Shown {
@@ -265,7 +265,7 @@ impl Shown {
         // Shown without its extension, like a document's name; the full path is the tooltip.
         let p = Path::new(path);
         let name = p.file_stem().or_else(|| p.file_name()).map_or_else(|| path.to_string(), |f| f.to_string_lossy().into_owned());
-        Shown { path: path.to_string(), name, stat, kind: figcraft_doc::FileKind::Design }
+        Shown { path: path.to_string(), name, stat, kind: reissbrett_doc::FileKind::Design }
     }
 
     fn date(&self, key: SortKey) -> Option<u64> {
@@ -317,7 +317,7 @@ struct Ready {
     modified: Option<u64>,
     page: Option<Color32>,
     texture: Option<egui::TextureHandle>,
-    kind: figcraft_doc::FileKind,
+    kind: reissbrett_doc::FileKind,
     /// When it came in (for its fade).
     arrived: f64,
 }
@@ -380,7 +380,7 @@ fn run(job: Job) -> Reply {
             Reply::Stat(path, stat)
         }
         Job::Preview(path, modified) => {
-            let preview = figcraft_format::thumbnail::file_preview(Path::new(&path), PICTURE_PX);
+            let preview = reissbrett_format::thumbnail::file_preview(Path::new(&path), PICTURE_PX);
             Reply::Preview(path, modified, preview)
         }
     }
@@ -401,7 +401,7 @@ impl Loader {
             let (tx, jobs) = std::sync::mpsc::channel::<Job>();
             let (done_tx, rx) = std::sync::mpsc::channel::<Reply>();
             let ctx = ctx.clone();
-            let spawned = std::thread::Builder::new().name("figcraft-recents".into()).spawn(move || {
+            let spawned = std::thread::Builder::new().name("reissbrett-recents".into()).spawn(move || {
                 while let Ok(job) = jobs.recv() {
                     let reply = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(job)));
                     if let Ok(reply) = reply
@@ -483,7 +483,7 @@ impl Recents {
                             let image = egui::ColorImage::from_rgba_unmultiplied(size, &p.rgba);
                             ctx.load_texture(format!("recent-file:{path}"), image, egui::TextureOptions::LINEAR)
                         });
-                        let page = preview.page.map(|[r, g, b, a]| crate::theme::c32(figcraft_color::Color { r, g, b, a }));
+                        let page = preview.page.map(|[r, g, b, a]| crate::theme::c32(reissbrett_color::Color { r, g, b, a }));
                         // A changed file's new picture shows at once; a first one fades in.
                         let arrived = if k.shown.is_some() { f64::NEG_INFINITY } else { time };
                         k.shown = Some(Ready { modified, page, texture, kind: preview.kind, arrived });
@@ -559,7 +559,7 @@ impl Recents {
 /// The recent files that may be listed: all of them, or, when the app runs confined to automation
 /// roots, those inside them (no name or picture of another file is shown).
 pub(crate) fn listed(recents: &[String]) -> impl Iterator<Item = &String> {
-    recents.iter().filter(|p| figcraft_engine::file_access::allowed(p, figcraft_engine::file_access::Access::Read))
+    recents.iter().filter(|p| reissbrett_engine::file_access::allowed(p, reissbrett_engine::file_access::Access::Read))
 }
 
 /// The recent files for `ui.inspect`: `{view, sort, order, files: [{path, name, exists, picture,
@@ -593,7 +593,7 @@ pub fn section(app: &mut FigApp, ui: &mut Ui, t: &Tokens, query: &str) -> usize 
     // A search reaches every recent file; the files shown without one stay known through it.
     let paths: Vec<String> = listed(&app.session.prefs.recent_files).take(if searching { usize::MAX } else { SHOWN }).cloned().collect();
     let time = ui.input(|i| i.time);
-    let now = figcraft_engine::cmd::comment::now_secs();
+    let now = reissbrett_engine::cmd::comment::now_secs();
     let reduce_motion = app.reduce_motion();
     let (view, sort) = (View::of(&app.session.prefs), Sort::of(&app.session.prefs));
     let state = &mut app.ui.home_view.recents;
@@ -768,7 +768,7 @@ fn arrows(ui: &Ui, recents: &mut Recents, files: &[Shown], across: usize, down: 
 fn file_icon(ui: &Ui, t: &Tokens, center: egui::Pos2, file: &Shown) {
     let r = Rect::from_center_size(center, vec2(16.0, 16.0));
     match FileKind::of(Path::new(&file.path)) {
-        FileKind::FigCraft | FileKind::Fig | FileKind::Sketch => {
+        FileKind::Reissbrett | FileKind::Fig | FileKind::Sketch => {
             ui.painter().rect_filled(r, CornerRadius::same(4), t.accent);
             icons::paint(ui.painter(), r.shrink(3.0), icons::file_mark(file.kind), t.accent_on);
         }

@@ -3,7 +3,7 @@
 use std::io::Write;
 use std::sync::Arc;
 
-use figcraft_doc::{Document, NodeKind};
+use reissbrett_doc::{Document, NodeKind};
 
 use super::*;
 

@@ -28,8 +28,8 @@ mod width_sides_tests;
 #[cfg(test)]
 mod width_tests;
 
-use figcraft_doc::{Corners, Document, HandleMirroring, NodeId, NodeKind, StrokeAlign, StrokeCap, StrokeJoin, VectorNetwork, Vertex, WindingRule};
-use figcraft_geom::{Affine, Point, Rect, Vec2};
+use reissbrett_doc::{Corners, Document, HandleMirroring, NodeId, NodeKind, StrokeAlign, StrokeCap, StrokeJoin, VectorNetwork, Vertex, WindingRule};
+use reissbrett_geom::{Affine, Point, Rect, Vec2};
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -330,12 +330,12 @@ pub fn ensure_vector(doc: &mut Document, id: NodeId) -> Result<()> {
     if !n.kind.is_shape() && !matches!(n.kind, NodeKind::BooleanOp { .. }) {
         return Err(EngineError::Other(format!("{} layers can't be edited as vectors", n.kind.label())));
     }
-    let (path, rule) = figcraft_render::node_outline(doc, &n).ok_or_else(|| EngineError::Other("no outline".into()))?;
+    let (path, rule) = reissbrett_render::node_outline(doc, &n).ok_or_else(|| EngineError::Other("no outline".into()))?;
     let mut net = VectorNetwork::from_path(&path);
     if matches!(n.kind, NodeKind::Line) {
         net.regions.clear();
     }
-    if rule == figcraft_render::FillRule::EvenOdd {
+    if rule == reissbrett_render::FillRule::EvenOdd {
         for r in &mut net.regions {
             r.winding = WindingRule::EvenOdd;
         }
@@ -446,7 +446,7 @@ pub fn hit(doc: &Document, ve: &VectorEdit, p: Point, tol: f64) -> Option<VHit> 
         (_, Some((index, _))) => return Some(VHit::Vertex { index }),
         (None, None) => {}
     }
-    use figcraft_geom::kurbo::ParamCurveNearest;
+    use reissbrett_geom::kurbo::ParamCurveNearest;
     let nearest_seg = (0..net.segments.len())
         .filter_map(|si| {
             let near = net.cubic(si)?.nearest(lp, 0.01);
@@ -1372,7 +1372,7 @@ pub fn paint_all(doc: &mut Document, id: NodeId, pts: &[Point]) -> Result<bool> 
     .ok_or_else(|| bad("vector.edit.paint", "click inside a closed area"))?;
     let n = doc.get_mut(id)?;
     if filled && n.fills.iter().all(|f| !f.visible) {
-        let default = figcraft_color::Paint::solid(figcraft_color::Color::DEFAULT_SHAPE);
+        let default = reissbrett_color::Paint::solid(reissbrett_color::Color::DEFAULT_SHAPE);
         let targets: std::collections::BTreeSet<usize> = match &n.kind {
             NodeKind::Vector { network } => pts.iter().filter_map(|point| network.region_at(*point)).collect(),
             _ => std::collections::BTreeSet::new(),
@@ -1394,7 +1394,7 @@ pub fn paint_all(doc: &mut Document, id: NodeId, pts: &[Point]) -> Result<bool> 
 /// mode: the stack those regions share (their own, else the layer's), `Some(None)` when they
 /// differ (mixed), `None` when no region of that layer is selected (the layer's fills show). The
 /// fill commands edit the same regions then (#1875).
-pub fn selected_region_fills(s: &Session, id: NodeId) -> Option<Option<Vec<figcraft_color::Paint>>> {
+pub fn selected_region_fills(s: &Session, id: NodeId) -> Option<Option<Vec<reissbrett_color::Paint>>> {
     let ve = s.ds().ok()?.vector_edit.as_ref().filter(|ve| ve.id == id && !ve.regions.is_empty())?;
     let doc = s.doc().ok()?;
     let node = doc.node(id)?;

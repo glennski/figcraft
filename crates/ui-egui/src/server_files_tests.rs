@@ -2,7 +2,7 @@
 //! lists every file the server keeps, Remove from server… asks first and then removes the file as
 //! the server's operator, and the key never shows in `ui.inspect`.
 
-use figcraft_engine::figcraft_collab::message::Admin;
+use reissbrett_engine::reissbrett_collab::message::Admin;
 use serde_json::json;
 
 use crate::live_tests::has_text;

@@ -1,12 +1,12 @@
 //! Code blocks (#2237): `board.codeBlock` and `board.setLanguage`, the pass that keeps a block as
 //! tall as its lines and its text plain code, and the text editor's three literal-typing lines.
 
-use figcraft_color::{Color, Paint};
-use figcraft_doc::{
+use reissbrett_color::{Color, Paint};
+use reissbrett_doc::{
     BoardItem, CODE_FONT, CODE_MAX_CHARS, CodeLanguage, CodeToken, EffectKind, FileKind, LayoutMode, LineHeight, ListStyle, NodeId, NodeKind, Sizing,
     TextAlignH, TextAutoResize, TextCase, TextData, TextDecoration,
 };
-use figcraft_geom::Rect;
+use reissbrett_geom::Rect;
 use serde_json::{Value, json};
 
 use crate::board::{is_code_text, text_of};
@@ -36,7 +36,7 @@ fn block(s: &mut Session, p: Value) -> (NodeId, NodeId) {
 /// How many visual lines the text lays out in.
 fn lines(s: &Session, text: NodeId) -> usize {
     let n = node(s, text);
-    figcraft_text::layout_node(&n).map_or(0, |(l, _)| l.lines.len())
+    reissbrett_text::layout_node(&n).map_or(0, |(l, _)| l.lines.len())
 }
 
 fn solid(hex: (u8, u8, u8)) -> Vec<Paint> {
@@ -137,7 +137,7 @@ fn long_lines_wrap_and_each_visual_line_adds_24() {
     assert!(n >= 3, "{n}");
     assert_eq!(bx(&s, f).height(), 32.0 + 24.0 * n as f64);
     assert_eq!(bx(&s, t).width(), 496.0);
-    if figcraft_text::has_family(CODE_FONT) {
+    if reissbrett_text::has_family(CODE_FONT) {
         let (f, _) = block(&mut s, json!({"x": 0, "y": 0, "width": 976, "text": "x".repeat(93)}));
         assert_eq!(bx(&s, f).height(), 128.0);
         let (f, t) = block(&mut s, json!({"x": 0, "y": 0, "width": 976, "text": "x".repeat(94)}));
@@ -190,7 +190,7 @@ fn a_block_has_handles_on_its_left_and_right_edges_only() {
     let mut s = board();
     let (f, _) = block(&mut s, json!({"x": 100, "y": 200}));
     let sel = [f];
-    let at = |s: &Session, x: f64, y: f64| crate::tools::handle_at(s.doc().unwrap(), &sel, figcraft_geom::Point::new(x, y), 1.0);
+    let at = |s: &Session, x: f64, y: f64| crate::tools::handle_at(s.doc().unwrap(), &sel, reissbrett_geom::Point::new(x, y), 1.0);
     // The box runs 100..676 by 200..328.
     assert_eq!(at(&s, 676.0, 264.0), Some(crate::tools::Handle::Edge(1)));
     assert_eq!(at(&s, 100.0, 264.0), Some(crate::tools::Handle::Edge(3)));
@@ -199,7 +199,7 @@ fn a_block_has_handles_on_its_left_and_right_edges_only() {
     }
     // Zoomed out to 10%, a press a screen pixel right of the right edge's middle is that edge's,
     // although a corner (which a block has no handle on) is nearer than a corner's reach.
-    let far = crate::tools::handle_at(s.doc().unwrap(), &sel, figcraft_geom::Point::new(686.0, 264.0), 0.1);
+    let far = crate::tools::handle_at(s.doc().unwrap(), &sel, reissbrett_geom::Point::new(686.0, 264.0), 0.1);
     assert_eq!(far, Some(crate::tools::Handle::Edge(1)));
     // The left edge widens it leftwards; a drag from a corner or the bottom edge moves it whole.
     drag(&mut s, (100.0, 264.0), (40.0, 300.0));
@@ -547,7 +547,7 @@ fn saved_files_live_sessions_and_a_second_pass() {
     let mut s = board();
     let (f, _) = block(&mut s, json!({"x": 100, "y": 200, "width": 400, "language": "rust", "text": "a\nb"}));
     let doc = s.doc().unwrap();
-    let (back, _) = figcraft_format::from_json(&figcraft_format::to_json(doc).unwrap().to_string()).unwrap();
+    let (back, _) = reissbrett_format::from_json(&reissbrett_format::to_json(doc).unwrap().to_string()).unwrap();
     let n = back.node(f).unwrap();
     assert_eq!(n.board, Some(BoardItem::CodeBlock { language: CodeLanguage::Rust }));
     assert_eq!((n.width, n.height), (400.0, 128.0));

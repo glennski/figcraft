@@ -6,7 +6,7 @@
 
 use std::collections::VecDeque;
 
-use figcraft_doc::Document;
+use reissbrett_doc::Document;
 
 use crate::change::{Change, Target};
 use crate::history::Touches;

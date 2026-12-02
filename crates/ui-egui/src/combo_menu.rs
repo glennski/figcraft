@@ -1,4 +1,4 @@
-//! The searchable drop-down menus under a field FigCraft draws itself (the font family picker, the
+//! The searchable drop-down menus under a field Reißbrett draws itself (the font family picker, the
 //! component swap menu): a menu that offers its contents the full height on every pass, so a list
 //! that shrank while it was open (a search with no matches) grows back (egui#5225), with a header
 //! (the search field) that stays in place above the scrolled list.
@@ -124,7 +124,7 @@ impl<'a> Menu<'a> {
 /// grows while open doesn't jump to the other side.
 fn side(popup: &Popup<'_>) -> (RectAlign, bool) {
     let ctx = popup.ctx();
-    let key = popup.get_id().with("figcraft-menu-side");
+    let key = popup.get_id().with("reissbrett-menu-side");
     if !popup.is_open() || ctx.read_response(popup.get_id()).is_none() {
         ctx.data_mut(|d| d.remove::<RectAlign>(key));
         return (popup.get_best_align(), false);

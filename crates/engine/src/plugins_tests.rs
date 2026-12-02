@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 use crate::components::tests::{ex, idv, node};
 use crate::{EngineError, Session};
-use figcraft_doc::NodeId;
+use reissbrett_doc::NodeId;
 
 /// What a test plugin does when a call is refused: fail the run (status 1), or carry on and report
 /// the refusal as its output.
@@ -538,6 +538,16 @@ fn file_commands_stay_closed_to_plugins() {
     let calls = [("file.saveAs", json!({"path": "/tmp/x.figcraft"}))];
     install(&mut s, manifest("org.test.files", "read", &[]), &script(&calls, OnRefusal::Report, ""));
     let out = ex(&mut s, "plugin.run", json!({"id": "org.test.files"}));
+    assert!(out["output"].as_str().unwrap_or_default().contains("isn't available to plugins"), "{out}");
+}
+
+#[test]
+fn the_server_account_stays_closed_to_plugins() {
+    let mut s = Session::new();
+    let calls =
+        [("account.connect", json!({"url": "reissbrett.example.com", "email": "a@b.test", "password": "x"})), ("account.disconnect", json!({}))];
+    install(&mut s, manifest("org.test.account", "read", &[]), &script(&calls, OnRefusal::Report, ""));
+    let out = ex(&mut s, "plugin.run", json!({"id": "org.test.account"}));
     assert!(out["output"].as_str().unwrap_or_default().contains("isn't available to plugins"), "{out}");
 }
 

@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use figcraft_doc::{BoardItem, Document, MIND_MAX_NODES, NodeId};
+use reissbrett_doc::{BoardItem, Document, MIND_MAX_NODES, NodeId};
 use serde_json::{Value, json};
 
 use super::super::{Result, Session, bad, id, is_board, num, require, text_of};
@@ -177,7 +177,7 @@ pub(in super::super) fn mind_map_move(s: &mut Session, p: &Value) -> Result<Valu
         let (out, back) = grow.sides();
         // Its own branch leaves the new parent; the ones under it follow its way.
         if k == 0 {
-            c.from = figcraft_doc::End::Node { node: parent, side: out, at: None };
+            c.from = reissbrett_doc::End::Node { node: parent, side: out, at: None };
         } else {
             set_side(&mut c.from, out);
         }

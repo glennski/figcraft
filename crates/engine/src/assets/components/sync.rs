@@ -50,7 +50,7 @@ pub(super) fn sync_instance_depth(doc: &mut Document, inst: NodeId, depth: usize
     // A resized instance: children follow their constraints (auto layout re-flows later).
     let (iw, ih) = doc.node(inst).map(|n| (n.width, n.height)).unwrap_or((comp.width, comp.height));
     if (iw - comp.width).abs() > 1e-9 || (ih - comp.height).abs() > 1e-9 {
-        figcraft_layout::apply_constraints(doc, inst, comp.width, comp.height);
+        reissbrett_layout::apply_constraints(doc, inst, comp.width, comp.height);
         remeasure = map.values().copied().collect();
     }
     follow_geometry_overrides(doc, &src, &map, &old, &mut remeasure);
@@ -266,7 +266,7 @@ fn follow_geometry_overrides(
             && doc.node(nid).is_some_and(|n| n.kind.is_frame_like() && n.layout.is_none())
             && let Some((mw, mh)) = doc.node(*s).map(|m| (m.width, m.height))
         {
-            figcraft_layout::apply_constraints(doc, nid, mw, mh);
+            reissbrett_layout::apply_constraints(doc, nid, mw, mh);
         }
         if !o.overrides.contains("size") && !o.overrides.contains("position") {
             continue;
@@ -275,9 +275,9 @@ fn follow_geometry_overrides(
         let Some((ow, oh)) = doc.node(nid).map(|n| (n.width, n.height)) else { continue };
         if o.overrides.contains("size") {
             // Through set_size so vector networks scale with the box.
-            figcraft_layout::set_size(doc, nid, o.width, o.height);
+            reissbrett_layout::set_size(doc, nid, o.width, o.height);
             if doc.node(nid).is_some_and(|n| n.kind.is_frame_like() && n.layout.is_none()) {
-                figcraft_layout::apply_constraints(doc, nid, ow, oh);
+                reissbrett_layout::apply_constraints(doc, nid, ow, oh);
             }
         }
         if let Some(n) = doc.node_mut(nid) {
@@ -350,10 +350,10 @@ fn apply_enclosing_props(
 fn remeasure_text(doc: &mut Document, remeasure: Vec<NodeId>) {
     for nid in remeasure {
         if let Some(n) = doc.node(nid)
-            && let Some((w, h)) = figcraft_text::auto_size(n)
+            && let Some((w, h)) = reissbrett_text::auto_size(n)
             && ((w - n.width).abs() > 1e-6 || (h - n.height).abs() > 1e-6)
         {
-            figcraft_layout::set_size(doc, nid, w, h);
+            reissbrett_layout::set_size(doc, nid, w, h);
         }
     }
 }
@@ -400,15 +400,15 @@ fn index_old_layers(doc: &Document, inst: NodeId, spare: BTreeMap<NodeId, std::s
 /// content (Hug, Fixed), which follows the main unless the instance overrides its size (measured in
 /// Figma: a plain instance turns Fixed when its main does and back to Hug with it; a typed width
 /// stays), and Fill in an auto layout parent, which is the instance's own and is kept.
-fn instance_child_layout(doc: &Document, root: &Node, comp: &Node) -> figcraft_doc::ChildLayout {
+fn instance_child_layout(doc: &Document, root: &Node, comp: &Node) -> reissbrett_doc::ChildLayout {
     let mut cl = root.child_layout.clone();
     // One "size" override covers both axes, as in Figma ("Reset size"): it keeps both.
     if root.overrides.contains("size") || root.overrides.contains("resizing") {
         return cl;
     }
     let in_flow = root.parent.and_then(|p| doc.node(p)).is_some_and(|p| p.layout.is_some());
-    let take = |own: &mut figcraft_doc::Sizing, main: figcraft_doc::Sizing| {
-        if !(in_flow && *own == figcraft_doc::Sizing::Fill) && main != figcraft_doc::Sizing::Fill {
+    let take = |own: &mut reissbrett_doc::Sizing, main: reissbrett_doc::Sizing| {
+        if !(in_flow && *own == reissbrett_doc::Sizing::Fill) && main != reissbrett_doc::Sizing::Fill {
             *own = main;
         }
     };

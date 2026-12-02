@@ -7,10 +7,10 @@
 use std::sync::{Arc, Mutex};
 
 use egui::Pos2;
-use figcraft_engine::Session;
-use figcraft_engine::figcraft_collab::message::{ClientMsg, PluginEntry, PluginReply, PluginReq};
-use figcraft_engine::live::{Event, HostOptions, LiveLink, NetReply, NetRequest, Presence, SessionInfo};
-use figcraft_engine::plugin_directory::bundle::{Bundle, sha256_hex};
+use reissbrett_engine::Session;
+use reissbrett_engine::live::{Event, HostOptions, LiveLink, NetReply, NetRequest, Presence, SessionInfo};
+use reissbrett_engine::plugin_directory::bundle::{Bundle, sha256_hex};
+use reissbrett_engine::reissbrett_collab::message::{ClientMsg, PluginEntry, PluginReply, PluginReq};
 use serde_json::json;
 
 use crate::layers_drag_tests::Ui;
@@ -105,10 +105,10 @@ fn deliver(wire: &Arc<Mutex<Wire>>, bytes: &[u8]) -> usize {
 }
 
 /// Services that keep what the app saved.
-struct Saved(Arc<Mutex<Vec<figcraft_engine::Prefs>>>);
+struct Saved(Arc<Mutex<Vec<reissbrett_engine::Prefs>>>);
 
 impl crate::Services for Saved {
-    fn save_prefs(&mut self, prefs: &figcraft_engine::Prefs) {
+    fn save_prefs(&mut self, prefs: &reissbrett_engine::Prefs) {
         self.0.lock().unwrap().push(prefs.clone());
     }
 }

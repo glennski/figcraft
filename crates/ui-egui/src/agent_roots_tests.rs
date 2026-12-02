@@ -6,15 +6,15 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 
 use egui::{RawInput, ViewportId, ViewportInfo};
-use figcraft_engine::Session;
-use figcraft_engine::file_access::Roots;
+use reissbrett_engine::Session;
+use reissbrett_engine::file_access::Roots;
 use serde_json::{Value, json};
 
 use crate::control::{ControlReply, ControlRequest};
 use crate::{FigApp, NoServices};
 
 fn folder(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("figcraft-agent-roots-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("reissbrett-agent-roots-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir

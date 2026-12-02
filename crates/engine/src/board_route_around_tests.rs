@@ -1,8 +1,8 @@
 //! Elbow connectors going around the objects in their way (#1707), on a board: as they are made,
 //! when an object is moved into or out of their way, and when one is deleted.
 
-use figcraft_doc::NodeId;
-use figcraft_geom::{Point, Rect};
+use reissbrett_doc::NodeId;
+use reissbrett_geom::{Point, Rect};
 use serde_json::json;
 
 use crate::Session;
