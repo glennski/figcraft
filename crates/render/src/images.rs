@@ -12,16 +12,16 @@
 //! everywhere (canvas, exports). The presenter plays them: [`frame_at`] decodes every frame on
 //! first use (capped by [`MAX_FRAMES`] and [`MAX_ANIMATION_BYTES`]) and picks the one due.
 //!
-//! Videos are kept the same way (see [`figcraft_format::video`]): their first frame is the image
+//! Videos are kept the same way (see [`reissbrett_format::video`]): their first frame is the image
 //! everywhere, and the presenter plays them, decoding one frame at a time ([`frame_at`]).
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use craft_image_codecs::{ChannelLayout, SampleType};
-use figcraft_color::{ColorProfile, ImageFilters, PaintKind};
-use figcraft_doc::{Document, ImageData, NodeId};
-use figcraft_format::video::{Clip, Player};
+use reissbrett_color::{ColorProfile, ImageFilters, PaintKind};
+use reissbrett_doc::{Document, ImageData, NodeId};
+use reissbrett_format::video::{Clip, Player};
 use tiny_skia::Pixmap;
 
 /// Image, filters, colour profile and the largest side it was decoded at.
@@ -124,15 +124,15 @@ fn decode_in(bytes: &[u8], target: ColorProfile) -> Option<(Pixmap, bool)> {
 /// from their header, before any pixels are decoded), scaled down to at most `max_side` wide and
 /// tall.
 pub(crate) fn decode_within(bytes: &[u8], target: ColorProfile, max_side: u32, max_bytes: u64) -> Option<(Pixmap, bool)> {
-    if figcraft_format::jpeg::finer_than_first(bytes) {
+    if reissbrett_format::jpeg::finer_than_first(bytes) {
         return None;
     }
-    if let Some(p) = figcraft_format::video::poster(bytes) {
+    if let Some(p) = reissbrett_format::video::poster(bytes) {
         return Some((shrink(premultiplied_rgba(p.width, p.height, &p.rgba)?, max_side)?, true));
     }
     let opts = craft_image_codecs::DecodeOptions {
         limits: craft_image_codecs::Limits::new(u32::MAX, u32::MAX, u64::MAX, max_bytes),
-        keep_orientation: figcraft_format::keeps_stored_orientation(bytes),
+        keep_orientation: reissbrett_format::keeps_stored_orientation(bytes),
     };
     let img = craft_image_codecs::decode_with(bytes, &opts).ok()?;
     let source = crate::image_profile::Source::from_decoded(bytes, img.icc.as_deref());
@@ -633,7 +633,7 @@ fn exposure_curve(x: f64, gain: f64) -> f64 {
 /// [`exposure_curve`] at a gain of 2^(2e); brightened colours fade towards white.
 fn exposed(rgb: [f32; 3], e: f32) -> [f32; 3] {
     let gain = 2f64.powf(f64::from(e.clamp(-1.0, 1.0)) * 2.0);
-    figcraft_color::srgb_from_oklab_cones(figcraft_color::oklab_cones(rgb).map(|c| exposure_curve(c, gain)))
+    reissbrett_color::srgb_from_oklab_cones(reissbrett_color::oklab_cones(rgb).map(|c| exposure_curve(c, gain)))
 }
 
 /// Image adjustments (exposure, and approximations of contrast, saturation, temperature, tint,

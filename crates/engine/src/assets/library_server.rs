@@ -1,4 +1,4 @@
-//! Team libraries: a file's published library kept on a `figcraft-server` under that file, and
+//! Team libraries: a file's published library kept on a `reissbrett-server` under that file, and
 //! used by other files through one of its share links (a view link is enough to read it).
 //!
 //! A library on a server is the same published library a library file holds (manifest and
@@ -15,8 +15,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::Cursor;
 use std::sync::Arc;
 
-use figcraft_collab::message::{AssetActions, AssetUsage, Detached, LibraryReply, LibraryReq, MAX_ASSET_USAGE, Usage};
-use figcraft_doc::{DetachCount, Document, ImportedRecord, NodeId, NodeKind, PublishedLibrary};
+use reissbrett_collab::message::{AssetActions, AssetUsage, Detached, LibraryReply, LibraryReq, MAX_ASSET_USAGE, Usage};
+use reissbrett_doc::{DetachCount, Document, ImportedRecord, NodeId, NodeKind, PublishedLibrary};
 
 use crate::live::{NetReply, NetRequest};
 use crate::{EngineError, Result, Session};
@@ -34,7 +34,7 @@ pub const MAX_TEAM_LIBRARIES: usize = 500;
 /// How [`Prefs::team_libraries`](crate::Prefs) keeps a link: its SHA-256, so the preferences hold
 /// no token.
 fn link_key(link: &str) -> String {
-    figcraft_format::image_hash(link.trim().as_bytes())
+    reissbrett_format::image_hash(link.trim().as_bytes())
 }
 
 /// Whether a library's path is a share link of a file on a server (else it is a library file).
@@ -57,12 +57,12 @@ pub fn shown_path(path: &str) -> String {
 pub fn archive(lib: &PublishedLibrary) -> Result<Vec<u8>> {
     let mut holder = Document::new(lib.manifest.name.clone());
     holder.published = Some(Arc::new(lib.clone()));
-    figcraft_format::save_bytes(&holder, None).map_err(|e| EngineError::Other(format!("couldn't pack the library: {e}")))
+    reissbrett_format::save_bytes(&holder, None).map_err(|e| EngineError::Other(format!("couldn't pack the library: {e}")))
 }
 
 /// The library in an archive from a server (untrusted: read with the library file's limits).
 pub fn read_archive(bytes: &[u8]) -> std::result::Result<PublishedLibrary, String> {
-    match figcraft_format::read_library(Cursor::new(bytes)) {
+    match reissbrett_format::read_library(Cursor::new(bytes)) {
         Ok(Some(lib)) => Ok(crate::library::settled(lib)),
         Ok(None) => Err("the server sent a file without a library".into()),
         Err(e) => Err(format!("the server sent a library that can't be read ({e})")),
@@ -108,7 +108,7 @@ pub fn asset_usage(doc: &Document, library: &str) -> Option<AssetUsage> {
     }
     let store = doc.library_store();
     let (mut styles, mut variables) = (BTreeMap::<&str, u32>::new(), BTreeMap::<&str, u32>::new());
-    let instance = |n: &figcraft_doc::Node| matches!(n.kind, NodeKind::Instance { .. }) || crate::components::inside_instance(doc, n.id);
+    let instance = |n: &reissbrett_doc::Node| matches!(n.kind, NodeKind::Instance { .. }) || crate::components::inside_instance(doc, n.id);
     let own = doc.nodes().filter(|n| store.is_none_or(|st| doc.page_of(n.id) != Some(st)) && !instance(n));
     for n in own {
         let used = crate::library::style_links(n).filter_map(|s| style_keys.get(s)).collect::<BTreeSet<_>>();
@@ -125,11 +125,11 @@ pub fn asset_usage(doc: &Document, library: &str) -> Option<AssetUsage> {
 
 /// How many times `doc` has inserted and detached `library`'s styles and variables, its totals;
 /// `None` when it has done neither. Every count the document keeps is included (up to
-/// [`figcraft_doc::MAX_DETACH_COUNTS`]); the wire message is capped at [`MAX_ASSET_USAGE`], so
+/// [`reissbrett_doc::MAX_DETACH_COUNTS`]); the wire message is capped at [`MAX_ASSET_USAGE`], so
 /// [`asset_action_reports`] splits them into batches an older server still accepts.
 pub fn asset_actions(doc: &Document, library: &str) -> Option<AssetActions> {
     let counts: Vec<_> = doc.libraries.asset_counts.iter().filter(|c| c.library == library).collect();
-    let totals = |n: fn(&figcraft_doc::AssetCount) -> u32| counts.iter().filter(|c| n(c) > 0).map(|c| (c.key.clone(), n(c))).collect();
+    let totals = |n: fn(&reissbrett_doc::AssetCount) -> u32| counts.iter().filter(|c| n(c) > 0).map(|c| (c.key.clone(), n(c))).collect();
     (!counts.is_empty()).then(|| AssetActions { file: doc.name.clone(), inserted: totals(|c| c.inserted), detached: totals(|c| c.detached) })
 }
 

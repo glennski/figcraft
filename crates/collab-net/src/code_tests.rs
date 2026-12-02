@@ -1,16 +1,16 @@
 //! Join codes over the network: a file shared on the local network joined by its code, and by
 //! its view-only code to look without editing (engine sessions over loopback), what the browser's driver does with an online code, a server
-//! older than join codes, and the links that name a code. (A `figcraft-server` handing codes out
+//! older than join codes, and the links that name a code. (A `reissbrett-server` handing codes out
 //! and resolving them is tested in its own crate, with the same link.)
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use figcraft_collab::code::{self, Code, Local};
-use figcraft_collab::message::{self, ClientMsg, PROTOCOL, ServerMsg};
-use figcraft_engine::Session;
-use figcraft_engine::live::{Event, Status};
+use reissbrett_collab::code::{self, Code, Local};
+use reissbrett_collab::message::{self, ClientMsg, PROTOCOL, ServerMsg};
+use reissbrett_engine::Session;
+use reissbrett_engine::live::{Event, Status};
 use serde_json::json;
 use tungstenite::{Bytes, Message};
 
@@ -312,7 +312,7 @@ fn old_server() -> (Endpoint, std::thread::JoinHandle<()>) {
 /// A server from before join codes that manages a file's links as it always did: two connections,
 /// the first makes links, the second (asked for codes) can't read the request.
 fn old_server_with_links() -> (Endpoint, std::thread::JoinHandle<()>) {
-    use figcraft_collab::message::{Admin, AdminReply, LinkInfo, NewLink};
+    use reissbrett_collab::message::{Admin, AdminReply, LinkInfo, NewLink};
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let at = Endpoint::plain(listener.local_addr().unwrap().to_string());
     let t = std::thread::spawn(move || {
@@ -477,19 +477,19 @@ fn the_browser_shows_why_a_code_didnt_join() {
 
 #[test]
 fn links_can_name_a_file_of_a_servers_team_list() {
-    let link = "figcraft://join?server=wss://figcraft.example/team/&file=0123456789abcdef&team=1";
+    let link = "figcraft://join?server=wss://reissbrett.example/team/&file=0123456789abcdef&team=1";
     let (invite, found) = Invite::parse_join(link).unwrap();
     assert_eq!(
         (invite.server.url(), invite.file.as_str(), invite.token.as_str(), found),
-        ("wss://figcraft.example:443/team/".to_string(), "0123456789abcdef", "", Some(Lookup::Team))
+        ("wss://reissbrett.example:443/team/".to_string(), "0123456789abcdef", "", Some(Lookup::Team))
     );
     assert_eq!(Invite::parse_join(&invite.team_link()).unwrap(), (invite.clone(), Some(Lookup::Team)));
     let plain = Invite::new("127.0.0.1:47900", "abc", "");
     assert_eq!(plain.team_link(), "figcraft://join?host=127.0.0.1:47900&file=abc&team=1");
     // It names no token, so it isn't a link to join with directly; it needs a file.
     assert!(Invite::parse(link).is_err_and(|e| e.contains("team list")));
-    assert!(Invite::parse_join("figcraft://join?server=wss://figcraft.example/&team=1").is_err());
-    assert!(Invite::parse_join("figcraft://join?server=wss://figcraft.example/&file=../x&team=1").is_err());
+    assert!(Invite::parse_join("figcraft://join?server=wss://reissbrett.example/&team=1").is_err());
+    assert!(Invite::parse_join("figcraft://join?server=wss://reissbrett.example/&file=../x&team=1").is_err());
 }
 
 /// The browser's driver joining a file of a server's team list.

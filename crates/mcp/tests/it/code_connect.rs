@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use crate::common::Client;
 
 fn repo(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("figcraft-mcp-connect-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("reissbrett-mcp-connect-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::canonicalize(dir).unwrap()
@@ -17,7 +17,7 @@ fn mappings_travel_through_a_repositorys_file() {
     let mut c = Client::new();
     let frame = c.create(json!({"type": "frame", "name": "Tag", "width": 80, "height": 24}));
     let main = c.run("component.create", json!({"ids": [frame]}))["id"].clone();
-    let file = dir.join("figcraft.connect.json");
+    let file = dir.join("reissbrett.connect.json");
     std::fs::write(&file, r#"{"version":1,"project":{"name":"shop"},"links":[{"component":"Tag","language":"react","importPath":"@/ui/tag","name":"Tag","template":"<Tag />","source":"src/tag.tsx"}]}"#).unwrap();
     let before = c.ok("component_mappings", json!({"unmapped": true, "root": dir}));
     assert_eq!(before["unmapped"], 1);

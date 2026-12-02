@@ -6,10 +6,10 @@ use super::{
 /// The server files are shared through online unless Preferences name another: the only place
 /// its address is written.
 ///
-/// A build can ship another one, or none: set `FIGCRAFT_DEFAULT_SERVER` when compiling to a
-/// server's address (`wss://host/`), or to nothing (`FIGCRAFT_DEFAULT_SERVER=`) for a build whose
+/// A build can ship another one, or none: set `REISSBRETT_DEFAULT_SERVER` when compiling to a
+/// server's address (`wss://host/`), or to nothing (`REISSBRETT_DEFAULT_SERVER=`) for a build whose
 /// online sharing stays off until the user enters a server in Preferences.
-pub const DEFAULT_SERVER: &str = match option_env!("FIGCRAFT_DEFAULT_SERVER") {
+pub const DEFAULT_SERVER: &str = match option_env!("REISSBRETT_DEFAULT_SERVER") {
     Some(server) => server,
     None => "wss://collab.craftapps.dev/",
 };
@@ -17,7 +17,7 @@ pub const DEFAULT_SERVER: &str = match option_env!("FIGCRAFT_DEFAULT_SERVER") {
 /// Most selected ids one presence update carries (the rest aren't shown to others).
 pub const MAX_SELECTION: usize = 10_000;
 
-pub use figcraft_collab::message::MAX_PEERS;
+pub use reissbrett_collab::message::MAX_PEERS;
 
 /// Longest name shown to others (characters).
 pub const MAX_NAME: usize = Signal::MAX_NAME;
@@ -372,7 +372,7 @@ pub enum FilesReq {
         id: String,
     },
     /// A new file that starts as this document: `bytes` is the encoded snapshot
-    /// (`figcraft_collab::message::encode` of `Replica::snapshot`), kept as the file's first state
+    /// (`reissbrett_collab::message::encode` of `Replica::snapshot`), kept as the file's first state
     /// with the ids it has. A file from this computer, or an offline draft, goes up this way.
     Import {
         name: String,
@@ -392,7 +392,7 @@ pub enum FilesReply {
 
 /// What a session that can't ask a server for an account's files says.
 pub const NO_ACCOUNT_FILES: &str =
-    "account files need the desktop app connected to a server account, or the browser build signed in to a figcraft-server";
+    "account files need the desktop app connected to a server account, or the browser build signed in to a reissbrett-server";
 
 impl NetRequest {
     /// What a session without the network says.

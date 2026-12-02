@@ -8,7 +8,7 @@
 //! Picking such a family from a font menu ([`fetch`]) opens the window on its download.
 
 use egui::RichText;
-use figcraft_engine::fonts::{Download, Missing, allow_downloads, downloads, downloads_allowed, missing, source};
+use reissbrett_engine::fonts::{Download, Missing, allow_downloads, downloads, downloads_allowed, missing, source};
 use serde_json::{Value, json};
 
 use crate::FigApp;
@@ -65,7 +65,7 @@ fn list(app: &mut FigApp, uid: u64) -> Option<Vec<Missing>> {
 /// Text ▸ Missing fonts (`dialog.missingFonts`): the window for the file in front.
 pub fn request(app: &mut FigApp) {
     let Ok(uid) = app.session.ds().map(|d| d.uid) else { return };
-    if figcraft_text::installed_fonts_known() {
+    if reissbrett_text::installed_fonts_known() {
         list(app, uid);
     } else {
         app.ui.missing_fonts = Some(Shown::new(uid, Vec::new(), true));
@@ -92,7 +92,7 @@ pub fn show(app: &mut FigApp, ctx: &egui::Context) {
 fn list_when_known(app: &mut FigApp) {
     // Whether the installed fonts are indexed is asked only while a list waits for it.
     let waiting = app.ui.missing_fonts.as_ref().filter(|m| m.indexing).map(|m| m.uid);
-    if (waiting.is_some() || !app.ui.font_checks.is_empty()) && figcraft_text::installed_fonts_known() {
+    if (waiting.is_some() || !app.ui.font_checks.is_empty()) && reissbrett_text::installed_fonts_known() {
         if let Some(uid) = waiting {
             list(app, uid);
         }
@@ -156,7 +156,7 @@ fn body(ui: &mut egui::Ui, t: &Tokens, shown: &Shown) -> Clicks {
 /// downloads as its Download button would, in the window for the file in front (its progress
 /// shows there).
 pub fn fetch(app: &mut FigApp, family: &str) {
-    if !figcraft_text::has_family(family) && source(family).is_some() {
+    if !reissbrett_text::has_family(family) && source(family).is_some() {
         request(app);
         download(app, family.to_string());
     }

@@ -3,7 +3,7 @@ use super::{
     RepaintWaker, Services, TaskContext, Value, Waker, dialogs, i18n, json, repaint_in, windows,
 };
 use crate::Delivery;
-use figcraft_engine::cmd::file::FileSnapshot;
+use reissbrett_engine::cmd::file::FileSnapshot;
 
 impl FigApp {
     pub fn save_as_dialog(&mut self) {
@@ -61,7 +61,7 @@ impl FigApp {
     fn deliver_document(&mut self, name: &str, result: &Value) -> Delivery {
         use base64::Engine as _;
         let bytes = result["data"].as_str().and_then(|d| base64::engine::general_purpose::STANDARD.decode(d).ok());
-        let file = self.session.docs.get(figcraft_engine::branches::file_tab(&self.session)).map(FileSnapshot::of);
+        let file = self.session.docs.get(reissbrett_engine::branches::file_tab(&self.session)).map(FileSnapshot::of);
         let delivery = match (bytes, file) {
             (Some(bytes), Some(file)) => self.services.deliver_document(name, &bytes, file),
             _ => Delivery::Refused,
@@ -89,7 +89,7 @@ impl FigApp {
 
     pub fn save(&mut self) {
         // A branch tab saves its main file.
-        let tab = figcraft_engine::branches::file_tab(&self.session);
+        let tab = reissbrett_engine::branches::file_tab(&self.session);
         // A file of your account is saved on the server as you edit (one made without the server, on
         // this computer): nothing to save or download.
         if let Some(words) = self.session.docs.get(tab).and_then(|d| crate::unified::save_words(self, d.uid)) {
@@ -160,7 +160,7 @@ impl FigApp {
         };
         // Camera raw files place as the image they develop to; videos as a layer with a video fill.
         let exts: Vec<&str> =
-            exts.iter().chain(figcraft_format::raw::openable_extensions()).chain(&figcraft_format::video::EXTENSIONS).copied().collect();
+            exts.iter().chain(reissbrett_format::raw::openable_extensions()).chain(&reissbrett_format::video::EXTENSIONS).copied().collect();
         let title = if place { i18n::tr("Place image") } else { i18n::tr("Import") };
         self.pick_file(title, &exts, true, |app, file| {
             app.run_user("file.import", file);
@@ -315,7 +315,7 @@ impl FigApp {
         // The browser has no files to save to.
         let on = !cfg!(target_arch = "wasm32") && self.session.prefs.auto_save;
         let saving = &self.ui.auto_saving;
-        let due = |d: &&figcraft_engine::DocState| {
+        let due = |d: &&reissbrett_engine::DocState| {
             d.path.as_deref().is_some_and(|p| d.images_lost_saving_to(p).is_none())
                 && d.branch_of.is_none()
                 && d.preview.is_none()
@@ -337,13 +337,13 @@ impl FigApp {
                 } else {
                     self.ui.auto_save_at = None;
                     let files: Vec<_> =
-                        self.session.docs.iter().filter(due).map(|d| (d.uid, figcraft_engine::cmd::file::FileSnapshot::of(d))).collect();
+                        self.session.docs.iter().filter(due).map(|d| (d.uid, reissbrett_engine::cmd::file::FileSnapshot::of(d))).collect();
                     for (uid, file) in files {
                         let encode = move || {
                             let bytes = file.encode();
                             (file, bytes)
                         };
-                        match std::thread::Builder::new().name("figcraft-save".into()).stack_size(figcraft_render::RENDER_STACK).spawn(encode) {
+                        match std::thread::Builder::new().name("reissbrett-save".into()).stack_size(reissbrett_render::RENDER_STACK).spawn(encode) {
                             Ok(h) => self.ui.auto_saving.push((uid, h)),
                             Err(e) => {
                                 failed.get_or_insert(e.to_string());

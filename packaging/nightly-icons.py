@@ -25,9 +25,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ICONS = ROOT / "assets/app-icon"
-MASTER = ICONS / "figcraft-1024.png"
+MASTER = ICONS / "reissbrett-1024.png"
 
-# The stable icon (assets/app-icon/figcraft.svg): Tailwind gray-900 shading to gray-950, gray-50 glyph.
+# The stable icon (assets/app-icon/reissbrett.svg): Tailwind gray-900 shading to gray-950, gray-50 glyph.
 STABLE_FIELD_CENTRE = (0x11, 0x18, 0x27)
 STABLE_FIELD_EDGE = (0x03, 0x07, 0x12)
 STABLE_GLYPH = (0xF9, 0xFA, 0xFB)
@@ -250,14 +250,14 @@ def build():
     files = {}
     for size in PNG_SIZES:
         files[file_name(size)] = png_bytes(rendered[size], size)
-    files["figcraft-nightly.ico"] = ico([(size, dib(rendered[size], size)) for size in ICO_DIB_SIZES] + [(size, files[file_name(size)]) for size in ICO_PNG_SIZES])
-    files["figcraft-nightly.icns"] = icns({size: files[file_name(size)] for _, size in ICNS_SLOTS})
+    files["reissbrett-nightly.ico"] = ico([(size, dib(rendered[size], size)) for size in ICO_DIB_SIZES] + [(size, files[file_name(size)]) for size in ICO_PNG_SIZES])
+    files["reissbrett-nightly.icns"] = icns({size: files[file_name(size)] for _, size in ICNS_SLOTS})
     return files
 
 
 def file_name(size):
     """The committed file a frame of `size` px lives in (the 512 one is the plain nightly PNG)."""
-    return "figcraft-nightly.png" if size == 512 else f"figcraft-nightly-{size}.png"
+    return "reissbrett-nightly.png" if size == 512 else f"reissbrett-nightly-{size}.png"
 
 
 def png_bytes(rows, size):

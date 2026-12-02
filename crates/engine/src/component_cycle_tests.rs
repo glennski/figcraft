@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use base64::Engine;
-use figcraft_doc::{Document, NodeId, NodeKind};
+use reissbrett_doc::{Document, NodeId, NodeKind};
 use serde_json::{Value, json};
 
 use crate::Session;
@@ -116,7 +116,7 @@ fn a_variant_holds_a_sibling_but_no_loop_back_through_it() {
 
 /// `doc` saved and opened again: the session and what opening it reported.
 fn reopened(doc: &Document) -> (Session, Value) {
-    let data = base64::engine::general_purpose::STANDARD.encode(figcraft_format::save_bytes(doc, None).unwrap());
+    let data = base64::engine::general_purpose::STANDARD.encode(reissbrett_format::save_bytes(doc, None).unwrap());
     let mut s = Session::new();
     let r = ex(&mut s, "file.open", json!({"data": data, "name": "variants.figcraft"}));
     (s, r)
@@ -196,7 +196,7 @@ fn edit_mains(s: &mut Session, a: NodeId, b: NodeId, n: usize) -> Vec<usize> {
 #[test]
 fn a_file_with_a_loop_opens_with_it_broken_and_a_note() {
     let (doc, card, badge) = looped();
-    let bytes = figcraft_format::save_bytes(&doc, None).unwrap();
+    let bytes = reissbrett_format::save_bytes(&doc, None).unwrap();
     let data = base64::engine::general_purpose::STANDARD.encode(&bytes);
     let mut s = Session::new();
     let r = ex(&mut s, "file.open", json!({"data": data, "name": "looped.figcraft"}));

@@ -1,5 +1,5 @@
 //! Home ▸ Your files: the files of the account the browser build is signed in to
-//! (`docs/server-accounts.md`; `account.files.*`). Shown when a `figcraft-server` with accounts
+//! (`docs/server-accounts.md`; `account.files.*`). Shown when a `reissbrett-server` with accounts
 //! serves the page. A row opens its file, which saves into the account as you edit (nothing to
 //! save, nothing to download); New file makes an empty one on the server and opens it; a row's menu
 //! renames or deletes (confirmed). Everything is a command, so a script or an agent does the same;
@@ -7,7 +7,7 @@
 //! says so while it waits or when the server can't be reached.
 
 use egui::{Align2, CornerRadius, Rect, RichText, Sense, Ui, pos2, vec2};
-use figcraft_engine::live::{Row, Signed, SyncState, utc_date};
+use reissbrett_engine::live::{Row, Signed, SyncState, utc_date};
 use serde_json::{Value, json};
 
 use crate::FigApp;
@@ -145,7 +145,7 @@ pub fn section(app: &mut FigApp, ui: &mut Ui, main: Rect, t: &Tokens) {
     ui.scope_builder(egui::UiBuilder::new().max_rect(body).layout(egui::Layout::top_down(egui::Align::Min)), |ui| {
         ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
         ui.spacing_mut().item_spacing.y = 6.0;
-        let host = figcraft_engine::online::server_host(&who.server).to_string();
+        let host = reissbrett_engine::online::server_host(&who.server).to_string();
         let args: [(&str, &dyn std::fmt::Display); 2] = [("name", &who.name), ("server", &host)];
         let intro = if who.desktop {
             trf("Signed in as {name} on {server}. Your files are saved to your account as you work, and each is kept on this computer too: they open without the server, and what you change is sent when it is back.", &args)

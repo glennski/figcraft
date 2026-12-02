@@ -1,7 +1,7 @@
 //! Canvas rendering off the UI thread (desktop) or inline (web). The latest request wins (queued
 //! older ones are skipped); the UI shows each finished image, re-projected to the current view,
 //! until the next one arrives.
-//! The renderer keeps its last image ([`figcraft_render::Retained`]): a pan renders only the
+//! The renderer keeps its last image ([`reissbrett_render::Retained`]): a pan renders only the
 //! uncovered strips and an edit only the areas of the layers that changed.
 //! A new zoom can't reuse that image, and the old one, re-projected, covers little of the view
 //! after a zoom out (an eighth of the width from 800% to 100%). When full renders are slow, the
@@ -16,7 +16,7 @@
 //! is refined only once no newer request has come for [`SETTLE_MS`] (the zoom has paused), or for
 //! as long as the last full render took when that is shorter (a wait never costs more than the
 //! render it may save), and the full render is then drawn a band at a time
-//! ([`figcraft_render::Steps`]), at least a band a frame and more while they fit in [`STEP_MS`],
+//! ([`reissbrett_render::Steps`]), at least a band a frame and more while they fit in [`STEP_MS`],
 //! so input is handled while it draws (on a page whose render takes seconds, a band is a
 //! fraction of that: eight at most).
 //! On the desktop a third thread keeps a coarse image of the area around the view
@@ -25,9 +25,9 @@
 
 use std::sync::Arc;
 
-use figcraft_color::ColorProfile;
-use figcraft_doc::{Document, NodeId};
-use figcraft_render::{Begun, Pixmap, Retained, Steps, View, Work};
+use reissbrett_color::ColorProfile;
+use reissbrett_doc::{Document, NodeId};
+use reissbrett_render::{Begun, Pixmap, Retained, Steps, View, Work};
 // A monotonic clock in the browser too: preview decisions rest on how long renders take there.
 use web_time::Instant;
 
@@ -39,7 +39,7 @@ pub const PREVIEW_AFTER_MS: f64 = 12.0;
 /// the last full render took, when shorter): in the browser a full render blocks the page, and on
 /// the desktop it can't be stopped, so one between every two wheel steps of a zoom held it up.
 pub const SETTLE_MS: u64 = 120;
-/// The browser draws a full render a band at a time ([`figcraft_render::Steps`]): at least one
+/// The browser draws a full render a band at a time ([`reissbrett_render::Steps`]): at least one
 /// band a frame, and more while they fit in this long, so input is handled while it draws. A
 /// band of a render that takes seconds takes a fraction of that (see [`MAX_BANDS`]).
 pub const STEP_MS: f64 = 24.0;
@@ -58,7 +58,7 @@ pub struct Job {
     pub view: View,
     pub outline: bool,
     /// Outline mode's options (hidden layers, object bounds).
-    pub outline_extras: figcraft_render::Outline,
+    pub outline_extras: reissbrett_render::Outline,
     /// Layers drawn as outlines (outlines for the selection).
     pub outlined: Vec<NodeId>,
     pub skip: Vec<NodeId>,
@@ -67,10 +67,10 @@ pub struct Job {
     /// Soft-proof sRGB: stripe the colours sRGB can't show.
     pub proof: bool,
     /// A board's dot grid under the layers.
-    pub dots: Option<figcraft_render::Dots>,
-    /// The interface is dark: sections draw in dark tones ([`figcraft_render::Options::dark_sections`]).
+    pub dots: Option<reissbrett_render::Dots>,
+    /// The interface is dark: sections draw in dark tones ([`reissbrett_render::Options::dark_sections`]).
     pub dark_sections: bool,
-    /// The document's [`figcraft_engine::DocState::uid`]: images of other files are never shown.
+    /// The document's [`reissbrett_engine::DocState::uid`]: images of other files are never shown.
     pub uid: u64,
     /// A transient render belongs to this highlighter gesture, never to the page's stable image.
     pub highlighter_generation: Option<u64>,
@@ -173,8 +173,8 @@ fn mark_outside_srgb(image: &mut egui::ColorImage, pix: &Pixmap, profile: ColorP
 }
 
 /// The canvas is a preview: what's too small to see in detail at this zoom is approximated.
-fn options(job: &Job) -> figcraft_render::Options {
-    figcraft_render::Options {
+fn options(job: &Job) -> reissbrett_render::Options {
+    reissbrett_render::Options {
         outline_mode: job.outline,
         outline: job.outline_extras,
         outlined: job.outlined.clone(),
@@ -366,7 +366,7 @@ fn same_request(a: &Job, fonts: u64, b: &Job) -> bool {
         && Arc::ptr_eq(&a.doc, &b.doc)
         && a.view.origin.0.to_bits() == b.view.origin.0.to_bits()
         && a.view.origin.1.to_bits() == b.view.origin.1.to_bits()
-        && figcraft_text::layout_generation() == fonts
+        && reissbrett_text::layout_generation() == fonts
 }
 
 /// What [`Renders::refine_for`] got to.
@@ -589,7 +589,7 @@ impl Renders {
             Ok(Ok(steps)) => {
                 // A pan or an edit at this zoom builds on this render: no preview for it.
                 self.last = Some((job.uid, job.page, job.view.scale));
-                self.steps = Some(Stepping { job: job.clone(), fonts: figcraft_text::layout_generation(), steps, spent: 0.0 });
+                self.steps = Some(Stepping { job: job.clone(), fonts: reissbrett_text::layout_generation(), steps, spent: 0.0 });
                 drawn.map(|d| {
                     self.handed_over(&d);
                     Refined::Shown(d)
@@ -698,7 +698,7 @@ impl Worker {
         let (late_tx, late_rx) = std::sync::mpsc::channel::<(u64, u64, NodeId, View)>();
         let (preview_tx, preview_ctx) = (done_tx.clone(), ctx.clone());
         let watchdog =
-            std::thread::Builder::new().name("figcraft-render-preview".into()).stack_size(figcraft_render::RENDER_STACK).spawn(move || {
+            std::thread::Builder::new().name("reissbrett-render-preview".into()).stack_size(reissbrett_render::RENDER_STACK).spawn(move || {
                 let mut retained = Retained::default();
                 let after = std::time::Duration::from_secs_f64(PREVIEW_AFTER_MS / 1000.0);
                 while let Ok((mut seq, mut job, mut started)) = watched.recv() {
@@ -742,7 +742,7 @@ impl Worker {
         let surround_done = Arc::new(std::sync::atomic::AtomicU64::new(0));
         let (asked, surrounded) = (surround_asked.clone(), surround_done.clone());
         let surrounding =
-            std::thread::Builder::new().name("figcraft-render-surround".into()).stack_size(figcraft_render::RENDER_STACK).spawn(move || {
+            std::thread::Builder::new().name("reissbrett-render-surround".into()).stack_size(reissbrett_render::RENDER_STACK).spawn(move || {
                 let mut surround = Surround::default();
                 while let Ok((mut seq, mut job)) = around.recv() {
                     while let Ok(newer) = around.try_recv() {
@@ -760,7 +760,7 @@ impl Worker {
         if let Err(e) = surrounding {
             log::error!("render surround thread: {e}");
         }
-        let spawned = std::thread::Builder::new().name("figcraft-render".into()).stack_size(figcraft_render::RENDER_STACK).spawn(move || {
+        let spawned = std::thread::Builder::new().name("reissbrett-render".into()).stack_size(reissbrett_render::RENDER_STACK).spawn(move || {
             let mut next = None;
             loop {
                 let Some((mut seq, mut job)) = next.take().or_else(|| jobs.recv().ok()) else { break };

@@ -1,6 +1,6 @@
 # Connect to a server account
 
-The desktop app can connect to a `figcraft-server` that has accounts
+The desktop app can connect to a `reissbrett-server` that has accounts
 ([`server-accounts.md`](server-accounts.md) is the design; [`server.md`](server.md) runs the
 server). Connected, the account's files are the app's files: **one list**, each with a copy on this
 computer that is kept in step ([`unified-files.md`](unified-files.md)). Connecting signs in, keeps the
@@ -10,8 +10,8 @@ sign-in, and turns the home screen into that list.
 
 **Preferences ▸ Server account**:
 
-1. Type the server's address (`figcraft.example.com`, `figcraft.example.com:8443` or
-   `https://figcraft.example.com`). A bare name is `https`, except this computer (`localhost`,
+1. Type the server's address (`reissbrett.example.com`, `reissbrett.example.com:8443` or
+   `https://reissbrett.example.com`). A bare name is `https`, except this computer (`localhost`,
    `127.0.0.1`), which is `http`, so a server started for a try-out needs no certificate. A path,
    query or fragment in the address is dropped; a name and password in it are refused.
 2. **Connect with browser** opens your browser at the server's `/oauth/authorize`. Sign in there if
@@ -70,7 +70,7 @@ Automation does what the panel does (`docs/control-protocol.md`, `docs/mcp.md`):
 - The account's files: `account.files.list | create | open | rename | delete | import`,
   `account.sync.status`, `account.sync.run` ([`unified-files.md`](unified-files.md)).
 
-While automation roots confine a session (`figcraft-cli mcp`), commands don't reach the network
+While automation roots confine a session (`reissbrett-cli mcp`), commands don't reach the network
 and neither do these.
 
 ## What the app sends
@@ -78,7 +78,7 @@ and neither do these.
 | When | Request |
 |---|---|
 | Password sign-in | `POST /api/v1/session {email, password, client}` |
-| Browser sign-in | the browser at `GET /oauth/authorize?response_type=code&client_id=figcraft-desktop&redirect_uri=http://127.0.0.1:<port>/callback&scope=files mcp&state=…&code_challenge=…&code_challenge_method=S256`; then `POST /oauth/token` (form-encoded: `grant_type=authorization_code`, `code`, `redirect_uri`, `client_id`, `code_verifier`), and `GET /api/v1/me` for the name |
+| Browser sign-in | the browser at `GET /oauth/authorize?response_type=code&client_id=reissbrett-desktop&redirect_uri=http://127.0.0.1:<port>/callback&scope=files mcp&state=…&code_challenge=…&code_challenge_method=S256`; then `POST /oauth/token` (form-encoded: `grant_type=authorization_code`, `code`, `redirect_uri`, `client_id`, `code_verifier`), and `GET /api/v1/me` for the name |
 | Keeping the sign-in | `POST /api/v1/session/refresh {refresh_token}` when the access token has run out (or the server refused it), once at a time |
 | Status line, file list | `GET /api/v1/me`, `GET /api/v1/files` (the count after a sign-in is the first; the home screen asks again every 45 seconds, every 8 while the server can't be reached) |
 | New, rename, delete, import | `POST /api/v1/files {name}`, `PATCH /api/v1/files/{id} {name}`, `DELETE /api/v1/files/{id}`, `POST /api/v1/files?name=…` with a document snapshot (`application/vnd.figcraft.snapshot`) |
@@ -95,11 +95,11 @@ of an answer and gives each request 15 seconds.
 
 ## In code
 
-`figcraft_collab_net::account` (`crates/collab-net/src/account.rs`): `Accounts` (cloneable, shared
+`reissbrett_collab_net::account` (`crates/collab-net/src/account.rs`): `Accounts` (cloneable, shared
 by the threads that need it; `NetLink::with_accounts` installs one), `ServerUrl`, `RemoteFile`.
 `Accounts::files()` lists the account's files, `Accounts::files_request` does the engine's files
 requests (list, create, rename, delete, import), `Accounts::access_token()` gives a fresh access token
 and `Accounts::token_source` is what a joining connection asks for the hello token each time it
 connects. The engine reaches it through `NetRequest::Account` / `NetRequest::AccountFiles` like the
 other server requests, so nothing below the L6 crates knows a token. The copies of the files are
-`figcraft_collab_net::replicas::FileReplicas`, behind the engine's `ReplicaStore` trait.
+`reissbrett_collab_net::replicas::FileReplicas`, behind the engine's `ReplicaStore` trait.

@@ -121,7 +121,7 @@ pub fn import(app: &mut FigApp, ctx: &Context, params: Value) {
 pub fn save_words(app: &FigApp, uid: u64) -> Option<&'static str> {
     if app.session.account_doc(uid) {
         let live = app.session.live_of(uid);
-        let sent = live.status == figcraft_engine::live::Status::Live && live.client().is_some_and(|c| c.pending() == 0);
+        let sent = live.status == reissbrett_engine::live::Status::Live && live.client().is_some_and(|c| c.pending() == 0);
         Some(if sent { tr("Saved to your account as you work") } else { tr("Saved on this computer: it is sent to your account when you reconnect") })
     } else if app.session.draft_doc(uid) {
         Some(tr("Saved on this computer: it goes to your account when you are back online"))

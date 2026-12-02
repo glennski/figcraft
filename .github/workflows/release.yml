@@ -53,8 +53,8 @@ jobs:
     uses: storytold/craft-common-actions/.github/workflows/release.yml@main
     with:
       dry-run: ${{ github.event_name == 'schedule' }}
-      app-name: figcraft
-      app-title: FigCraft
+      app-name: reissbrett
+      app-title: Reissbrett
       macos-runner: macos-15
       # Combined Latin presentation and core UI catalog. Required web builds enforce
       # Inter Regular/SemiBold and Noto Sans Georgian Regular after asset-policy filtering.
@@ -121,7 +121,7 @@ jobs:
           set -euo pipefail
           # The image is the repository owner's (ghcr.io needs lower case), so a release cut from a fork
           # points at the fork's image and sources.
-          export IMAGE="ghcr.io/${OWNER,,}/figcraft-server"
+          export IMAGE="ghcr.io/${OWNER,,}/reissbrett-server"
           export DIST="$RUNNER_TEMP/docker-assets"
           tag="v$VERSION"
           if [ "$(gh release view "$tag" --json isDraft --jq .isDraft)" != true ]; then
@@ -130,7 +130,7 @@ jobs:
           fi
           packaging/server/package-compose.sh "$VERSION"
           cd "$DIST"
-          files=(docker-compose.yml "figcraft-server-$VERSION-docker.zip")
+          files=(docker-compose.yml "reissbrett-server-$VERSION-docker.zip")
           gh release download "$tag" --pattern 'SHA256SUMS.txt*' --dir . --clobber
           test -f SHA256SUMS.txt || { echo "::error::$tag has no SHA256SUMS.txt"; exit 1; }
           awk -v a="${files[0]}" -v b="${files[1]}" '{ n = $2; sub(/^[*]/, "", n) } n != a && n != b' SHA256SUMS.txt >SHA256SUMS.new
@@ -191,7 +191,7 @@ jobs:
         run: |
           set -euo pipefail
           # ghcr.io needs lower case; the image belongs to whoever runs the workflow (a fork's owner).
-          image="ghcr.io/${OWNER,,}/figcraft-server"
+          image="ghcr.io/${OWNER,,}/reissbrett-server"
           tags="$image:$VERSION"
           if [ "$PRERELEASE" != true ]; then
             tags="$tags"$'\n'"$image:latest"

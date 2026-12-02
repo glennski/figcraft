@@ -3,7 +3,7 @@
 //! accent kept apart in hue from the status and component colours. Relations, not exact colours.
 
 use egui::Color32;
-use figcraft_color::{Color, Oklch};
+use reissbrett_color::{Color, Oklch};
 
 use crate::theme::{ACCENT, ACCENT_ON, BRAND, Tokens};
 

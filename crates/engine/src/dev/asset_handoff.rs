@@ -8,8 +8,8 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use figcraft_color::{Paint, PaintKind};
-use figcraft_doc::{Document, ExportFormat, ImageData, NodeId};
+use reissbrett_color::{Paint, PaintKind};
+use reissbrett_doc::{Document, ExportFormat, ImageData, NodeId};
 use serde_json::{Value, json};
 
 use crate::cmd::CommandSpec;
@@ -57,7 +57,7 @@ fn image_kind(b: &[u8]) -> Option<&'static str> {
 fn adjustments(p: &Paint) -> Option<Value> {
     let PaintKind::Image(i) = &p.kind else { return None };
     let mut changed = serde_json::Map::new();
-    if i.filters != figcraft_color::ImageFilters::default() {
+    if i.filters != reissbrett_color::ImageFilters::default() {
         changed.insert("filters".into(), serde_json::to_value(i.filters).unwrap_or(Value::Null));
     }
     if let Some(crop) = i.crop {
@@ -101,7 +101,7 @@ pub(crate) fn image_file<'a>(doc: &'a Document, key: &str) -> std::result::Resul
     let data = doc.images.get(key).ok_or("the file doesn't hold this image")?;
     let bytes = data.bytes().filter(|b| !b.is_empty()).ok_or("the file doesn't hold this image")?;
     let ext = image_kind(&bytes).ok_or("not an image format a project can use as it is")?;
-    let hash = figcraft_format::image_hash(&bytes);
+    let hash = reissbrett_format::image_hash(&bytes);
     Ok(HandedImage { data, bytes, hash, ext })
 }
 
@@ -158,7 +158,7 @@ fn collect(doc: &Document, listed: &[Asset]) -> (BTreeMap<String, File>, Vec<Val
                     continue;
                 }
             };
-            let hash = figcraft_format::image_hash(&bytes);
+            let hash = reissbrett_format::image_hash(&bytes);
             let vector = matches!(setting.format, ExportFormat::Svg);
             let file = File {
                 name: format!("{}.{}", file_stem(&hash), setting.format.ext()),

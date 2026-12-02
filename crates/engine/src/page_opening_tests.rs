@@ -1,7 +1,7 @@
 //! `page.setOpening` (#1817): the page a file opens on, for everyone who opens or joins it, written
 //! as a document change (so it syncs and undoes) without moving anyone's own view.
 
-use figcraft_doc::NodeId;
+use reissbrett_doc::NodeId;
 use serde_json::{Value, json};
 
 use crate::Session;
@@ -94,7 +94,7 @@ fn deleting_the_opening_page_falls_back_to_a_page_that_exists() {
 /// The file written by a real save (the serializer, not a cloned document), opened again.
 fn saved_and_reopened(s: &Session) -> Session {
     let bytes = crate::cmd::file::file_bytes(s.ds().unwrap()).unwrap();
-    let (doc, _) = figcraft_format::load_bytes(&bytes).unwrap();
+    let (doc, _) = reissbrett_format::load_bytes(&bytes).unwrap();
     Session::with_document(doc)
 }
 
@@ -171,5 +171,5 @@ fn a_duplicated_opening_page_is_not_an_opening_page() {
 }
 
 fn opening(s: &Session, p: NodeId) -> bool {
-    matches!(s.doc().unwrap().get(p).map(|n| &n.kind), Ok(figcraft_doc::NodeKind::Page { opening: true, .. }))
+    matches!(s.doc().unwrap().get(p).map(|n| &n.kind), Ok(reissbrett_doc::NodeKind::Page { opening: true, .. }))
 }

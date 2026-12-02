@@ -115,7 +115,7 @@ fn hidden_layers_arent_blamed() {
 fn a_path_is_read_only_inside_the_automation_roots() {
     let mut s = session();
     let (f, _) = card(&mut s);
-    let base = std::env::temp_dir().join(format!("figcraft-compare-{}", std::process::id()));
+    let base = std::env::temp_dir().join(format!("reissbrett-compare-{}", std::process::id()));
     let (inside, outside) = (base.join("inside"), base.join("outside"));
     std::fs::create_dir_all(&inside).unwrap();
     std::fs::create_dir_all(&outside).unwrap();

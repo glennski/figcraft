@@ -5,7 +5,7 @@
   "source_commit": "e2f19109c34cc1679ef1ef7421e484629c5de996",
   "inputs": [
     {
-      "path": "assets/app-icon/figcraft-1024.png",
+      "path": "assets/app-icon/reissbrett-1024.png",
       "sha256": "940ebdba51fc4526fbc38a65b1115d773e7f05d3d69d3328ad20eda898be507f",
       "purpose": "the padded macOS-grid master; every frame is an area average of it, none is upscaled"
     }
@@ -26,16 +26,16 @@
     }
   },
   "outputs": {
-    "assets/app-icon/figcraft-nightly-1024.png": "68956232c19a4f180d716a8dc8cee1824f0d977589bfc053b1ef2b8676660be7",
-    "assets/app-icon/figcraft-nightly.png": "977df6615063df9f01cb0ed4391f4edded636957f4c135e00fed8ff5ab41f65d",
-    "assets/app-icon/figcraft-nightly-256.png": "67cead868478121de8b1abdfae833e50f4c0c1270cedc57f3cc9abe2c29057fe",
-    "assets/app-icon/figcraft-nightly-128.png": "9bfb687c06117bca9d162f1c8875e03fbe384a1f6d597940ed0cd7eb023ea1e5",
-    "assets/app-icon/figcraft-nightly-64.png": "17e143e578be8f6f82b35b9f0cc4661aaa00f248daf9b56ed69c7d13150ec5d9",
-    "assets/app-icon/figcraft-nightly-48.png": "4978883da9d48bb91b02cd4b3184e38d67a4fe7f5a91e1fc3852fb157e15acf1",
-    "assets/app-icon/figcraft-nightly-32.png": "b957449e5300acd5075bff6c483e1a7a0d1522cea5a894e3579398364340a518",
-    "assets/app-icon/figcraft-nightly-16.png": "405afa19546093783a57fdaa92697d06d1bdbd4ebc4c9688f16dfe9404985013",
-    "assets/app-icon/figcraft-nightly.ico": "c18cc3ea9420bffaf89f47faae5ad07d5f61f6da66ff9459d2e7bd304921a869",
-    "assets/app-icon/figcraft-nightly.icns": "eda54f940ec772443b7efe3a556fbedc9959bb3276f86d84a7db01deee8f08cc"
+    "assets/app-icon/reissbrett-nightly-1024.png": "68956232c19a4f180d716a8dc8cee1824f0d977589bfc053b1ef2b8676660be7",
+    "assets/app-icon/reissbrett-nightly.png": "977df6615063df9f01cb0ed4391f4edded636957f4c135e00fed8ff5ab41f65d",
+    "assets/app-icon/reissbrett-nightly-256.png": "67cead868478121de8b1abdfae833e50f4c0c1270cedc57f3cc9abe2c29057fe",
+    "assets/app-icon/reissbrett-nightly-128.png": "9bfb687c06117bca9d162f1c8875e03fbe384a1f6d597940ed0cd7eb023ea1e5",
+    "assets/app-icon/reissbrett-nightly-64.png": "17e143e578be8f6f82b35b9f0cc4661aaa00f248daf9b56ed69c7d13150ec5d9",
+    "assets/app-icon/reissbrett-nightly-48.png": "4978883da9d48bb91b02cd4b3184e38d67a4fe7f5a91e1fc3852fb157e15acf1",
+    "assets/app-icon/reissbrett-nightly-32.png": "b957449e5300acd5075bff6c483e1a7a0d1522cea5a894e3579398364340a518",
+    "assets/app-icon/reissbrett-nightly-16.png": "405afa19546093783a57fdaa92697d06d1bdbd4ebc4c9688f16dfe9404985013",
+    "assets/app-icon/reissbrett-nightly.ico": "c18cc3ea9420bffaf89f47faae5ad07d5f61f6da66ff9459d2e7bd304921a869",
+    "assets/app-icon/reissbrett-nightly.icns": "eda54f940ec772443b7efe3a556fbedc9959bb3276f86d84a7db01deee8f08cc"
   },
   "ico_frame_sizes": [
     16,

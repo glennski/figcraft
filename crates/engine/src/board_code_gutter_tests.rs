@@ -1,9 +1,9 @@
 //! A code block's line numbers (#2237): a gutter left of the code numbers its lines, level with
 //! them, a wrapped line taking one number, and follows every edit, resize and undo.
 
-use figcraft_color::Paint;
-use figcraft_doc::{CODE_GUTTER, NodeId, NodeKind};
-use figcraft_geom::Rect;
+use reissbrett_color::Paint;
+use reissbrett_doc::{CODE_GUTTER, NodeId, NodeKind};
+use reissbrett_geom::Rect;
 use serde_json::{Value, json};
 
 use crate::Session;
@@ -32,7 +32,7 @@ fn gutter(s: &Session, block: NodeId) -> (NodeId, String) {
 
 /// How many rows the code lays out in.
 fn rows(s: &Session, code: NodeId) -> usize {
-    figcraft_text::layout_node(&node(s, code)).map_or(0, |(l, _)| l.lines.len())
+    reissbrett_text::layout_node(&node(s, code)).map_or(0, |(l, _)| l.lines.len())
 }
 
 #[test]

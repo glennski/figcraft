@@ -1,5 +1,5 @@
 //! The browser client (step 4 of `docs/collab-protocol.md`): the web build joins a session a
-//! desktop app hosts, or a file on a `figcraft-server` (also over `wss://` behind a TLS reverse
+//! desktop app hosts, or a file on a `reissbrett-server` (also over `wss://` behind a TLS reverse
 //! proxy), and publishes files to a server, through the browser's WebSocket API (`web-sys`), with
 //! the same messages as the native guest. The connection logic is the [`Driver`]'s; this file
 //! feeds it the socket's events and wakes it with a timer. Hosting a session needs the desktop
@@ -20,8 +20,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use figcraft_collab::message::{ClientMsg, LibraryReq, Presence};
-use figcraft_engine::live::{
+use reissbrett_collab::message::{ClientMsg, LibraryReq, Presence};
+use reissbrett_engine::live::{
     Event, FilesReply, FilesReq, HostOptions, LiveLink, NO_SESSION, NetReply, NetRequest, PublishOptions, SessionId, SessionInfo,
 };
 use wasm_bindgen::JsCast as _;
@@ -162,7 +162,7 @@ fn reachable(server: &Endpoint) -> Result<(), String> {
     }
     let secure_page = web_sys::window().and_then(|w| w.location().protocol().ok()).is_some_and(|p| p == "https:");
     if secure_page && !server.secure && !server.loopback() {
-        return Err("this page was loaded over https, and browsers block unencrypted ws:// connections; use a wss:// address (a server behind TLS), open FigCraft from an http:// address (like http://localhost:8767), or use the desktop app".into());
+        return Err("this page was loaded over https, and browsers block unencrypted ws:// connections; use a wss:// address (a server behind TLS), open Reißbrett from an http:// address (like http://localhost:8767), or use the desktop app".into());
     }
     Ok(())
 }

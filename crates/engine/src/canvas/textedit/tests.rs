@@ -1,6 +1,6 @@
 use super::*;
 use crate::tools::{PointerEvent, PointerKind};
-use figcraft_doc::{ListStyle, TextAutoResize, TextCase, TextDecoration};
+use reissbrett_doc::{ListStyle, TextAutoResize, TextCase, TextDecoration};
 use serde_json::json;
 
 fn setup(text: &str) -> (Session, NodeId) {
@@ -42,7 +42,7 @@ fn whole_editing_session_is_one_undo_step() {
     let t = data(&s, id);
     assert_eq!(t.characters, "Hello");
     assert!(t.runs.is_empty());
-    assert_eq!(t.align_h, figcraft_doc::TextAlignH::Left);
+    assert_eq!(t.align_h, reissbrett_doc::TextAlignH::Left);
 }
 
 #[test]
@@ -156,7 +156,7 @@ fn ev(kind: PointerKind, x: f64, y: f64, shift: bool) -> PointerEvent {
 #[test]
 fn pointer_double_click_drag_and_shift_click() {
     let (mut s, id) = setup("Hello world");
-    let Some((l, _)) = figcraft_text::layout_node(s.doc().unwrap().node(id).unwrap()) else { return };
+    let Some((l, _)) = reissbrett_text::layout_node(s.doc().unwrap().node(id).unwrap()) else { return };
     if l.glyphs.is_empty() {
         return; // no fonts
     }
@@ -615,11 +615,11 @@ fn rich_text_pastes_its_runs_and_drops_a_link_to_a_style_this_file_lacks() {
 #[test]
 fn copied_characters_bring_the_image_their_fill_uses_into_another_file() {
     let (mut source, id) = setup("ab");
-    let data = figcraft_doc::ImageData::new(std::sync::Arc::new(vec![1, 2, 3]), 2, 2);
+    let data = reissbrett_doc::ImageData::new(std::sync::Arc::new(vec![1, 2, 3]), 2, 2);
     {
         let doc = source.doc_mut().unwrap();
         doc.images.insert("pic".into(), data.clone());
-        doc.get_mut(id).unwrap().fills = vec![figcraft_color::Paint::image("pic", figcraft_color::ImageScaleMode::Fill)];
+        doc.get_mut(id).unwrap().fills = vec![reissbrett_color::Paint::image("pic", reissbrett_color::ImageScaleMode::Fill)];
     }
     begin(&mut source, id, Some(0), false).unwrap();
     set_caret(&mut source, 2, true).unwrap();

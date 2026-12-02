@@ -5,8 +5,8 @@
 use std::sync::Arc;
 
 use super::*;
-use figcraft_color::{ImageScaleMode, Paint};
-use figcraft_doc::{Effect, EffectKind, ImageData, Shadow};
+use reissbrett_color::{ImageScaleMode, Paint};
+use reissbrett_doc::{Effect, EffectKind, ImageData, Shadow};
 
 fn inner_shadow(offset: (f64, f64), radius: f64, spread: f64) -> Effect {
     Effect {
@@ -47,7 +47,7 @@ fn scene(shadows: bool, glass: bool) -> (Document, NodeId) {
         let g = d.create(p, NodeKind::Rectangle, "Glass", 40.0, 60.0, 320.0, 120.0).unwrap();
         let n = d.get_mut(g).unwrap();
         n.fills = vec![Paint::solid(Color::from_hex("FFFFFF33").unwrap())];
-        n.effects = vec![Effect { kind: EffectKind::BackgroundBlur(figcraft_doc::Blur::uniform(12.0)), visible: true }];
+        n.effects = vec![Effect { kind: EffectKind::BackgroundBlur(reissbrett_doc::Blur::uniform(12.0)), visible: true }];
     }
     (d, p)
 }
@@ -159,7 +159,7 @@ fn inner_shadow_leaves_the_interior_alone() {
 fn huge_backdrop_blur_renders_in_one_piece() {
     let (mut d, p) = scene(true, true);
     let g = d.find_by_name("Glass", None)[0];
-    d.get_mut(g).unwrap().effects = vec![Effect { kind: EffectKind::BackgroundBlur(figcraft_doc::Blur::uniform(1e6)), visible: true }];
+    d.get_mut(g).unwrap().effects = vec![Effect { kind: EffectKind::BackgroundBlur(reissbrett_doc::Blur::uniform(1e6)), visible: true }];
     assert!(render_bands(&d, p, &view(1.0), &Options::default(), 4).is_none());
     assert!(render_view(&d, p, &view(1.0), &Options::default()).is_some());
 }
@@ -190,7 +190,7 @@ fn columns_match_one_piece_rendering() {
     }
     let (mut d, p) = scene(true, true);
     let g = d.find_by_name("Glass", None)[0];
-    d.get_mut(g).unwrap().effects = vec![Effect { kind: EffectKind::BackgroundBlur(figcraft_doc::Blur::uniform(1e6)), visible: true }];
+    d.get_mut(g).unwrap().effects = vec![Effect { kind: EffectKind::BackgroundBlur(reissbrett_doc::Blur::uniform(1e6)), visible: true }];
     assert!(render_columns(&d, p, &view(1.0), &Options::default(), 4).is_none(), "a blur past a whole column: in one piece");
 }
 
@@ -225,7 +225,7 @@ fn a_textured_layer_renders_the_same_in_bands() {
         let r = d.create(p, NodeKind::Rectangle, "T", 20.0, 20.0, 400.0, 200.0).unwrap();
         let n = d.get_mut(r).unwrap();
         n.fills = vec![Paint::solid(Color::from_hex("E03030").unwrap())];
-        let texture = figcraft_doc::Texture { size: 0.5, radius: 12.0, clip_to_shape, ..Default::default() };
+        let texture = reissbrett_doc::Texture { size: 0.5, radius: 12.0, clip_to_shape, ..Default::default() };
         n.effects = vec![Effect { kind: EffectKind::Texture(texture), visible: true }];
         let v = View { origin: (0.0, 0.0), scale: 1.7, width: 760, height: 400 };
         let one = render_view_single(&d, p, &v, &Options::default()).unwrap();

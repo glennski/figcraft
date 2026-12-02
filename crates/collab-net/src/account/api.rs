@@ -31,7 +31,7 @@ impl Reply {
         let detail = said("message").or_else(|| said("error_description")).or_else(|| said("error"));
         match (self.status, detail) {
             (300..=399, _) => "the server sent the request to another address: connect to that address instead (https://… if it was http://…)".into(),
-            (404, _) => "that address isn't a FigCraft server with accounts".into(),
+            (404, _) => "that address isn't a Reißbrett server with accounts".into(),
             (429, d) => format!("too many attempts: wait a little and try again{}", d.map(|d| format!(" ({d})")).unwrap_or_default()),
             (s, Some(d)) => format!("the server refused ({s}): {d}"),
             (s, None) => format!("the server answered {s}"),
@@ -54,7 +54,7 @@ impl Http {
             .max_redirects(0)
             .max_redirects_will_error(false)
             .http_status_as_error(false)
-            .user_agent(concat!("FigCraft/", env!("CARGO_PKG_VERSION"), " (desktop)"))
+            .user_agent(concat!("Reissbrett/", env!("CARGO_PKG_VERSION"), " (desktop)"))
             .build()
             .new_agent();
         Http { agent }

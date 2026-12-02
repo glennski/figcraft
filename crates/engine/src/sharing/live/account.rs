@@ -1,5 +1,5 @@
 //! The files of the account the page is signed in to (`docs/server-accounts.md`, "Desktop and web
-//! clients"): the browser build served by a `figcraft-server` with accounts lists them, makes new
+//! clients"): the browser build served by a `reissbrett-server` with accounts lists them, makes new
 //! ones, renames and removes them, and opens one as a live session that saves into the account as
 //! you edit.
 //!
@@ -101,7 +101,7 @@ impl Session {
         self.live
             .account
             .clone()
-            .ok_or_else(|| bad(cmd, "this page isn't signed in to a server account (open FigCraft from a figcraft-server that has accounts)"))
+            .ok_or_else(|| bad(cmd, "this page isn't signed in to a server account (open Reißbrett from a reissbrett-server that has accounts)"))
     }
 
     /// Ask the server `req` about the account's files for command `cmd`.

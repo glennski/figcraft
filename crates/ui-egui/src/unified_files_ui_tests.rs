@@ -8,19 +8,19 @@ use std::sync::{Arc, Mutex};
 
 use egui::accesskit::{Live, Node, Role};
 use egui::{Shape, pos2};
-use figcraft_engine::Session;
-use figcraft_engine::account::{AccountInfo, AccountReq};
-use figcraft_engine::figcraft_collab::message::ClientMsg;
-use figcraft_engine::live::{
+use reissbrett_engine::Session;
+use reissbrett_engine::account::{AccountInfo, AccountReq};
+use reissbrett_engine::live::{
     AccountFile, Event as LiveEvent, FilesReply, FilesReq, HostOptions, LiveLink, NetReply, NetRequest, Presence, Resume, SessionInfo,
 };
-use figcraft_engine::replica::{self, Data, MemoryReplicas, Meta, Part, ReplicaStore, Scope, Who};
+use reissbrett_engine::reissbrett_collab::message::ClientMsg;
+use reissbrett_engine::replica::{self, Data, MemoryReplicas, Meta, Part, ReplicaStore, Scope, Who};
 use serde_json::json;
 
 use crate::layers_drag_tests::Ui;
 use crate::live_tests::{Harness, has_text, text_center, texts};
 
-const ORIGIN: &str = "https://figcraft.test";
+const ORIGIN: &str = "https://reissbrett.test";
 
 fn ada() -> AccountInfo {
     AccountInfo { server: ORIGIN.into(), id: "acct-ada".into(), name: "Ada".into(), email: "ada@example.com".into(), files: None, plain_http: false }
@@ -70,7 +70,7 @@ impl LiveLink for Link {
         let mut w = self.0.lock().unwrap();
         w.asked.push(req.clone());
         if w.offline {
-            return Err("couldn't reach figcraft.test: connection refused".into());
+            return Err("couldn't reach reissbrett.test: connection refused".into());
         }
         Ok(match req {
             FilesReq::List => FilesReply::Files(w.files.clone()),
@@ -97,7 +97,7 @@ impl LiveLink for Link {
 
 /// A copy of file `id` as the app keeps it: unsent changes or not.
 fn copy(store: &MemoryReplicas, id: &str, name: &str, unsent: bool) {
-    let mut doc = figcraft_engine::doc::Document::new(name);
+    let mut doc = reissbrett_engine::doc::Document::new(name);
     doc.repair();
     let data = Data { who: Some(Who { session: 1, client: 2, seq: 3, secret: 4 }), base: Some(doc), local: None };
     store.put(&scope(), id, Part::Data, &replica::encode(&data).unwrap()).unwrap();
@@ -169,7 +169,7 @@ fn a_row_with_a_copy_opens_from_it_and_one_without_opens_from_the_server() {
     h.frames(4);
     assert!(!h.app.ui.home, "its tab is there at once: the home screen gives way");
     let w = wire.lock().unwrap();
-    assert_eq!(w.joined, ["figcraft://join?server=wss://figcraft.test/&file=f2&account=1"]);
+    assert_eq!(w.joined, ["figcraft://join?server=wss://reissbrett.test/&file=f2&account=1"]);
     assert!(w.resumed[0].is_some(), "as the client the app was");
     drop(w);
     h.app.ui.home = true;

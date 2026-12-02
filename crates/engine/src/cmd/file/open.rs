@@ -145,7 +145,7 @@ fn open_data(s: &mut Session, data: &str, p: &Value, variables: Option<&Value>) 
     let data = data.split_once(',').map_or(data, |(_, b)| b);
     let bytes = base64::engine::general_purpose::STANDARD.decode(data.trim()).map_err(|e| bad("file.open", e.to_string()))?;
     let (loaded, rest, retryable) =
-        load_with(&bytes, &name, variables, &figcraft_format::rest::no_images, boolean(p, "higherFigLimits").unwrap_or(false))?;
+        load_with(&bytes, &name, variables, &reissbrett_format::rest::no_images, boolean(p, "higherFigLimits").unwrap_or(false))?;
     let warnings = rest || matches!(ext(&name).as_str(), "svg" | "penpot");
     let summary = import_summary(&loaded.doc);
     s.docs.push(DocState::new(loaded.doc, None).with_versions(loaded.versions).with_branches(loaded.branches));
@@ -180,13 +180,13 @@ pub(super) fn import(s: &mut Session, p: &Value) -> Result<Value> {
             let doc = s.doc_mut()?;
             let (x, y) = (x.unwrap_or(center.0), y.unwrap_or(center.1));
             let imported =
-                figcraft_svg::import_svg_with_notes(doc, &bytes, page, x, y, &file_stem(&name)).map_err(|e| EngineError::Other(e.to_string()))?;
+                reissbrett_svg::import_svg_with_notes(doc, &bytes, page, x, y, &file_stem(&name)).map_err(|e| EngineError::Other(e.to_string()))?;
             let id = imported.frame;
             // Centred on the point (a paste lands in the middle of the view).
             if boolean(p, "center").unwrap_or(false)
                 && let Some(n) = doc.node_mut(id)
             {
-                n.transform = figcraft_geom::Affine::translate(((x - n.width / 2.0).round(), (y - n.height / 2.0).round()));
+                n.transform = reissbrett_geom::Affine::translate(((x - n.width / 2.0).round(), (y - n.height / 2.0).round()));
             }
             s.set_selection(vec![id]);
             let mut out = json!({"id": id});
@@ -197,9 +197,9 @@ pub(super) fn import(s: &mut Session, p: &Value) -> Result<Value> {
         }
         "figcraft" | "json" | "fig" | "jam" | "sketch" | "penpot" => {
             let resolver = path.as_deref().map(rest_images);
-            let images: figcraft_format::rest::ImageResolver = match &resolver {
+            let images: reissbrett_format::rest::ImageResolver = match &resolver {
                 Some(r) => r,
-                None => &figcraft_format::rest::no_images,
+                None => &reissbrett_format::rest::no_images,
             };
             let sibling = if variables.is_none() { path.as_deref().and_then(sibling_variables) } else { None };
             let higher = boolean(p, "higherFigLimits").unwrap_or(false);

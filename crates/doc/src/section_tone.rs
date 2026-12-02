@@ -3,7 +3,7 @@
 //! the same, so the light theme, exports, thumbnails and the file are unchanged.
 
 use crate::{Node, NodeKind};
-use figcraft_color::{Color, PaintKind};
+use reissbrett_color::{Color, PaintKind};
 
 const fn rgb(r: u8, g: u8, b: u8) -> Color {
     Color::from_rgb8_const(r, g, b)

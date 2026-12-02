@@ -3,9 +3,9 @@
 
 use std::sync::Arc;
 
-use figcraft_color::{Color, Paint};
-use figcraft_doc::{Blur, Document, Effect, EffectKind, NodeId, NodeKind};
-use figcraft_geom::Affine;
+use reissbrett_color::{Color, Paint};
+use reissbrett_doc::{Blur, Document, Effect, EffectKind, NodeId, NodeKind};
+use reissbrett_geom::Affine;
 
 use crate::retained_tests::assert_same;
 use crate::{Options, Retained, View, Work, render_view};
@@ -22,7 +22,7 @@ fn moving_a_child_of_a_rotated_frame() {
     let mut d = Document::new("rot");
     let page = d.first_page().unwrap();
     let f = d.create(page, NodeKind::Frame, "F", 100.0, 100.0, 300.0, 200.0).unwrap();
-    d.get_mut(f).unwrap().transform = figcraft_geom::set_rotation_about_center(d.node(f).unwrap().transform, 300.0, 200.0, 25.0);
+    d.get_mut(f).unwrap().transform = reissbrett_geom::set_rotation_about_center(d.node(f).unwrap().transform, 300.0, 200.0, 25.0);
     let c = d.create(f, NodeKind::Rectangle, "C", 40.0, 40.0, 80.0, 60.0).unwrap();
     d.get_mut(c).unwrap().fills = vec![Paint::solid(Color::from_hex("E03030").unwrap())];
     let doc = Arc::new(d);
@@ -108,12 +108,12 @@ fn a_patched_render_says_where_it_differs_from_the_one_before() {
 
 /// A closed zigzag of `2 * teeth + 2` points, 240 × 120 units at (20, 20): a ridge.
 fn ridge(d: &mut Document, page: NodeId, teeth: usize) -> NodeId {
-    let mut pts = vec![figcraft_geom::Point::new(0.0, 120.0)];
+    let mut pts = vec![reissbrett_geom::Point::new(0.0, 120.0)];
     for i in 0..=teeth * 2 {
-        pts.push(figcraft_geom::Point::new(240.0 * i as f64 / (teeth * 2) as f64, if i % 2 == 0 { 60.0 } else { 10.0 }));
+        pts.push(reissbrett_geom::Point::new(240.0 * i as f64 / (teeth * 2) as f64, if i % 2 == 0 { 60.0 } else { 10.0 }));
     }
-    pts.push(figcraft_geom::Point::new(240.0, 120.0));
-    let network = figcraft_doc::VectorNetwork::from_points(&pts, true);
+    pts.push(reissbrett_geom::Point::new(240.0, 120.0));
+    let network = reissbrett_doc::VectorNetwork::from_points(&pts, true);
     let id = d.create(page, NodeKind::Vector { network: network.into() }, "Ridge", 20.0, 20.0, 240.0, 120.0).unwrap();
     d.get_mut(id).unwrap().fills = vec![Paint::solid(Color::from_hex("7FAE9C").unwrap())];
     id
@@ -132,7 +132,7 @@ fn move_point(d: &mut Document, id: NodeId, point: usize, by: (f64, f64)) {
 /// drag a full render.)
 #[test]
 fn a_moved_point_redraws_the_vector_around_it_only() {
-    type Style = fn(&mut figcraft_doc::Node);
+    type Style = fn(&mut reissbrett_doc::Node);
     let styles: [(&str, Style); 4] = [
         ("filled", |_| {}),
         ("stroked, mitred", |n| {
@@ -181,7 +181,7 @@ fn a_moved_point_redraws_the_vector_around_it_only() {
 /// box, dashes that run on from the moved point, an open path's closing line.
 #[test]
 fn a_moved_point_redraws_a_vector_whole_when_its_look_depends_on_all_of_it() {
-    type Style = fn(&mut figcraft_doc::Node);
+    type Style = fn(&mut reissbrett_doc::Node);
     let styles: [(&str, Style); 3] = [
         ("dashed", |n| {
             n.strokes = vec![Paint::solid(Color::from_hex("203040").unwrap())];
@@ -273,7 +273,7 @@ fn an_edit_inside_a_layer_whose_shadow_is_cast_from_its_pixels_redraws_the_shado
     n.fills = vec![Paint::solid(Color::from_hex("F4F6F5").unwrap())];
     n.clip = false;
     n.effects.push(Effect {
-        kind: EffectKind::DropShadow(figcraft_doc::Shadow {
+        kind: EffectKind::DropShadow(reissbrett_doc::Shadow {
             color: Color::BLACK,
             offset: (100.0, 0.0),
             radius: 0.0,

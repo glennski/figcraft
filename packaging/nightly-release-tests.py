@@ -20,7 +20,7 @@ def inline_scripts(path):
         r"^        run: \|\n((?:          .*\n|\n)+)", path.read_text(), re.MULTILINE)]
 
 NIGHTLY_PLATFORMS = ("windows-x86_64", "linux-x86_64", "macos-aarch64")
-# The pinned shared registry enables Windows, Linux and macOS for FigCraft.
+# The pinned shared registry enables Windows, Linux and macOS for Reissbrett.
 SIGNER_SECRETS = {
     "AZURE_CERT_PROFILE", "AZURE_CLIENT_ID", "AZURE_CLIENT_SECRET", "AZURE_SIGNING_ACCOUNT",
     "AZURE_SIGNING_ENDPOINT", "AZURE_TENANT_ID", "LINUX_SIGNING_KEY", "APPLE_CERTIFICATE",
@@ -55,7 +55,7 @@ def assert_nightly_serialization(source):
         if row is None or row[1] in values:
             raise ValueError("malformed or duplicate nightly concurrency entry")
         values[row[1]] = row[2].rstrip()
-    if values != {"group": "figcraft-nightly-release", "cancel-in-progress": "false"}:
+    if values != {"group": "reissbrett-nightly-release", "cancel-in-progress": "false"}:
         raise ValueError("nightly serialization must use its stable group and no cancellation")
 
 
@@ -227,8 +227,8 @@ class TrustedSourcePreparation(unittest.TestCase):
             ("cancel-in-progress: false", "cancel-in-progress: ${{ github.event_name == 'push' }}"),
             ("cancel-in-progress: false\n", ""),
             ("cancel-in-progress: false", "cancel-in-progress: false\n  cancel-in-progress: false"),
-            ("group: figcraft-nightly-release", "group: ${{ github.run_id }}"),
-            ("group: figcraft-nightly-release", "group: release-${{ github.ref }}"),
+            ("group: reissbrett-nightly-release", "group: ${{ github.run_id }}"),
+            ("group: reissbrett-nightly-release", "group: release-${{ github.ref }}"),
             ("concurrency:\n", "concurrency: ${{ github.run_id }}\n"),
             ("concurrency:\n", "  concurrency:\n"),
         ):
@@ -777,11 +777,11 @@ class NightlySignerBranchTrustClosure(unittest.TestCase):
         (_, guard), = job_conditions(sign.split("\njobs:\n", 1)[1])
         self.assertIn("github.ref == 'refs/heads/" + SIGNER_BRANCH + "'", guard)
         self.assertNotIn("refs/heads/release", sign, "the signer no longer runs on the stable branch")
-        self.assertEqual(re.findall(r"(?m)^      app-name: (\S+)$", sign), ["figcraft"], "the shared signer needs the reviewed registry app")
+        self.assertEqual(re.findall(r"(?m)^      app-name: (\S+)$", sign), ["reissbrett"], "the shared signer needs the reviewed registry app")
         self.assertTrue(DISPATCHER.exists(), "automated scheduled cadence requires the completion dispatcher")
         dispatcher = DISPATCHER.read_text()
         nightly_name = re.findall(r"(?m)^name: (.+)$", (ROOT / ".github/workflows/nightly.yml").read_text())
-        self.assertEqual(nightly_name, ["FigCraft unsigned nightly"])
+        self.assertEqual(nightly_name, ["Reissbrett unsigned nightly"])
         self.assertIn(f"    workflows: [{nightly_name[0]}]\n", dispatcher)
         self.assertIn("    types: [completed]\n", dispatcher)
         self.assertIn("    branches: [main]\n", dispatcher)

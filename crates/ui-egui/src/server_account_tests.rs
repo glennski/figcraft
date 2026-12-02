@@ -7,10 +7,10 @@ use std::sync::{Arc, Mutex};
 
 use egui::accesskit::{Live, Node, Role};
 use egui::{Event, Key, Pos2};
-use figcraft_engine::Session;
-use figcraft_engine::account::{AccountInfo, AccountReq};
-use figcraft_engine::figcraft_collab::message::ClientMsg;
-use figcraft_engine::live::{Event as LiveEvent, HostOptions, LiveLink, NetReply, NetRequest, Presence, SessionInfo};
+use reissbrett_engine::Session;
+use reissbrett_engine::account::{AccountInfo, AccountReq};
+use reissbrett_engine::live::{Event as LiveEvent, HostOptions, LiveLink, NetReply, NetRequest, Presence, SessionInfo};
+use reissbrett_engine::reissbrett_collab::message::ClientMsg;
 use serde_json::json;
 
 use crate::layers_drag_tests::Ui;
@@ -51,7 +51,7 @@ impl LiveLink for Link {
 }
 
 fn ada(plain_http: bool) -> AccountInfo {
-    let server = if plain_http { "http://nas.local:47900" } else { "https://figcraft.example.com" };
+    let server = if plain_http { "http://nas.local:47900" } else { "https://reissbrett.example.com" };
     AccountInfo { server: server.into(), id: "acct-ada".into(), name: "Ada".into(), email: "ada@example.com".into(), files: Some(2), plain_http }
 }
 
@@ -119,16 +119,16 @@ fn connecting_with_the_browser_runs_the_command_in_the_background_and_shows_who_
     // No address yet: nothing to connect to.
     click_text(&mut h, "Connect with browser");
     assert!(wire.lock().unwrap().out.is_empty());
-    type_into(&mut h, "Server address", "figcraft.example.com");
-    assert_eq!(h.app.ui.account.url, "figcraft.example.com");
+    type_into(&mut h, "Server address", "reissbrett.example.com");
+    assert_eq!(h.app.ui.account.url, "reissbrett.example.com");
     click_text(&mut h, "Connect with browser");
     assert!(h.app.session.waiting_for("account.connect"));
     let shapes = h.frames(2);
     assert!(has_text(&shapes, "Waiting for you to confirm in the browser…") && has_text(&shapes, "Cancel"));
     let req = answer(&mut h, &wire, Ok(Some(ada(false))));
-    assert!(matches!(req, NetRequest::Account(AccountReq::Browser { ref server }) if server == "figcraft.example.com"), "{req:?}");
+    assert!(matches!(req, NetRequest::Account(AccountReq::Browser { ref server }) if server == "reissbrett.example.com"), "{req:?}");
     let shapes = h.frames(2);
-    assert!(has_text(&shapes, "Signed in as Ada (ada@example.com) on https://figcraft.example.com"));
+    assert!(has_text(&shapes, "Signed in as Ada (ada@example.com) on https://reissbrett.example.com"));
     assert!(has_text(&shapes, "Disconnect") && !has_text(&shapes, "Connect with browser"), "a signed-in app offers to disconnect, not to connect");
     assert!(!has_text(
         &shapes,
@@ -139,7 +139,7 @@ fn connecting_with_the_browser_runs_the_command_in_the_background_and_shows_who_
 #[test]
 fn cancelling_the_wait_signs_out_so_the_link_gives_up_its_listener() {
     let (mut h, wire) = harness();
-    type_into(&mut h, "Server address", "figcraft.example.com");
+    type_into(&mut h, "Server address", "reissbrett.example.com");
     click_text(&mut h, "Connect with browser");
     click_text(&mut h, "Cancel");
     assert!(!h.app.session.waiting_for("account.connect"), "the wait is over");
@@ -152,7 +152,7 @@ fn cancelling_the_wait_signs_out_so_the_link_gives_up_its_listener() {
 #[test]
 fn a_failed_sign_in_says_why_in_the_state_line_and_the_form_stays() {
     let (mut h, wire) = harness();
-    type_into(&mut h, "Server address", "figcraft.example.com");
+    type_into(&mut h, "Server address", "reissbrett.example.com");
     click_text(&mut h, "Connect with browser");
     answer(&mut h, &wire, Err("the browser sign-in wasn't completed in time".into()));
     let shapes = h.frames(2);
@@ -163,7 +163,7 @@ fn a_failed_sign_in_says_why_in_the_state_line_and_the_form_stays() {
 #[test]
 fn the_password_sign_in_sends_the_typed_address_and_login_and_forgets_the_password() {
     let (mut h, wire) = harness();
-    type_into(&mut h, "Server address", "https://figcraft.example.com");
+    type_into(&mut h, "Server address", "https://reissbrett.example.com");
     click_text(&mut h, "Use email and password instead");
     type_into(&mut h, "Email", "ada@example.com");
     type_into(&mut h, "Password", "hunter2hunter2");
@@ -174,7 +174,7 @@ fn the_password_sign_in_sends_the_typed_address_and_login_and_forgets_the_passwo
     assert!(has_text(&shapes, "Signing in…"), "a password sign-in doesn't claim to wait for a browser");
     let req = answer(&mut h, &wire, Ok(Some(ada(false))));
     let NetRequest::Account(AccountReq::Password { server, email, password }) = req else { panic!("not a password sign-in") };
-    assert_eq!((server.as_str(), email.as_str(), password.expose()), ("https://figcraft.example.com", "ada@example.com", "hunter2hunter2"));
+    assert_eq!((server.as_str(), email.as_str(), password.expose()), ("https://reissbrett.example.com", "ada@example.com", "hunter2hunter2"));
     assert!(h.app.ui.account.password.is_empty(), "the typed password is gone from the form once sent");
     assert!(!format!("{:?}", h.app.ui.account).contains("hunter2"));
     assert!(!format!("{:?}", h.app.session.journal).contains("hunter2"));
@@ -208,9 +208,9 @@ fn disconnect_runs_the_command_and_the_form_comes_back() {
 fn a_script_that_connects_without_a_password_opens_preferences_at_the_account_with_its_address() {
     let (mut h, wire) = harness();
     h.app.ui.preferences = false;
-    h.app.run("account.connect", json!({"url": "figcraft.example.com"}));
+    h.app.run("account.connect", json!({"url": "reissbrett.example.com"}));
     assert!(h.app.ui.preferences, "the window shows where to start");
-    assert_eq!(h.app.ui.account.url, "figcraft.example.com");
+    assert_eq!(h.app.ui.account.url, "reissbrett.example.com");
     assert!(wire.lock().unwrap().out.is_empty() && wire.lock().unwrap().waited.is_empty(), "no browser, nothing sent");
     assert!(h.app.session.ui_requests.is_empty());
 }
@@ -233,12 +233,12 @@ fn the_section_is_named_for_screen_readers_and_its_state_line_is_a_live_region()
     let (s, _) = wire();
     let mut u = Ui::new(s);
     u.app.ui.preferences = true;
-    u.app.ui.account.requested("figcraft.example.com");
+    u.app.ui.account.requested("reissbrett.example.com");
     u.frame(vec![]);
     let nodes = tree(&mut u);
     // Names start with the visible label; the address field says what it holds.
     let url = find(&nodes, Role::TextInput, "Server address");
-    assert_eq!(url.value(), Some("figcraft.example.com"));
+    assert_eq!(url.value(), Some("reissbrett.example.com"));
     find(&nodes, Role::Button, "Connect with browser");
     let more = find(&nodes, Role::Button, "Use email and password instead");
     assert_eq!(more.is_expanded(), Some(false), "the fold says whether it is open");
@@ -259,7 +259,7 @@ fn the_section_is_named_for_screen_readers_and_its_state_line_is_a_live_region()
     // Signed in: the same line, new words, still a live region.
     u.app.session.live.server_account.info = Some(ada(false));
     let nodes = tree(&mut u);
-    let state = find(&nodes, Role::Status, "Signed in as Ada (ada@example.com) on https://figcraft.example.com");
+    let state = find(&nodes, Role::Status, "Signed in as Ada (ada@example.com) on https://reissbrett.example.com");
     assert_eq!(state.live(), Some(Live::Polite));
     find(&nodes, Role::Button, "Disconnect");
 }

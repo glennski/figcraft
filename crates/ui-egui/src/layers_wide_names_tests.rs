@@ -4,8 +4,8 @@
 //! fit leave the list as wide as the panel; a name past the width cap (#1650) still elides.
 
 use egui::{Event, MouseWheelUnit, Pos2, Shape, TouchPhase, Vec2, vec2};
-use figcraft_doc::NodeId;
-use figcraft_engine::Session;
+use reissbrett_doc::NodeId;
+use reissbrett_engine::Session;
 use serde_json::json;
 
 use crate::layers_drag_tests::Ui;

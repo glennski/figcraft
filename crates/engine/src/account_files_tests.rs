@@ -5,15 +5,15 @@
 
 use std::sync::{Arc, Mutex};
 
-use figcraft_collab::message::ServerMsg;
-use figcraft_doc::Document;
+use reissbrett_collab::message::ServerMsg;
+use reissbrett_doc::Document;
 use serde_json::json;
 
 use crate::live::{AccountFile, Event, FilesReply, FilesReq, NetReply, NetRequest, Role};
 use crate::live_tests::{Script, info, push, relay, serve, session};
 use crate::{EngineError, Session};
 
-const SERVER: &str = "wss://figcraft.test/";
+const SERVER: &str = "wss://reissbrett.test/";
 
 fn file(id: &str, name: &str) -> AccountFile {
     AccountFile { id: id.into(), name: name.into(), bytes: 2048, updated: 1_800_000_000 }
@@ -73,7 +73,7 @@ fn the_list_is_asked_for_in_the_background_and_kept() {
     assert_eq!(cmd, "account.files.list");
     let r = result.unwrap();
     assert_eq!(r["files"][0]["name"], "Mood board");
-    assert_eq!((r["host"].as_str(), r["email"].as_str()), (Some("figcraft.test"), Some("ada@example.com")));
+    assert_eq!((r["host"].as_str(), r["email"].as_str()), (Some("reissbrett.test"), Some("ada@example.com")));
     assert_eq!(s.execute("account.status", &json!({})).unwrap()["files"], 2);
     // A server that can't be reached is the command's error, and the status says why.
     assert_eq!(s.start_background("account.files.list", json!({})).unwrap(), None);
@@ -97,7 +97,7 @@ fn a_new_file_is_made_on_the_server_and_opened_as_a_session_of_the_account() {
     assert_eq!(r["id"], "f9");
     let session = r["opened"]["session"].as_u64().unwrap();
     // The link joins a file of the account: no secret in it, and a ticket is asked for when it connects.
-    assert_eq!(script.lock().unwrap().joined, ["figcraft://join?server=wss://figcraft.test/&file=f9&account=1"]);
+    assert_eq!(script.lock().unwrap().joined, ["figcraft://join?server=wss://reissbrett.test/&file=f9&account=1"]);
     assert_eq!(s.live.get(session).unwrap().account.as_deref(), Some("f9"));
     assert_eq!(s.account().unwrap().files.as_ref().unwrap()[0].id, "f9", "the new file leads the list");
     // Open already: its session is the answer, nothing new starts.

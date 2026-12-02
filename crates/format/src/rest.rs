@@ -50,10 +50,10 @@ mod variables;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use figcraft_doc::color::{Paint, PaintKind};
-use figcraft_doc::geom::{Affine, BezPath, Rect, Shape};
-use figcraft_doc::proto::Flow;
-use figcraft_doc::{
+use reissbrett_doc::color::{Paint, PaintKind};
+use reissbrett_doc::geom::{Affine, BezPath, Rect, Shape};
+use reissbrett_doc::proto::Flow;
+use reissbrett_doc::{
     BoolOp, Document, ImageData, LayoutMode, Node, NodeId, NodeKind, PropDef, Style, StyleKind, VariableType, VectorNetwork, WindingRule,
 };
 use serde_json::Value;
@@ -117,7 +117,7 @@ pub fn is_variables_json(v: &Value) -> bool {
 /// The collections and variables of a local variables response (or its `meta`), checked like a
 /// file's, with the warnings about what was skipped (and when it holds no variables at all, or
 /// fewer than its collections list); None when `v` isn't one.
-pub fn read_variables(v: &Value) -> Option<(figcraft_doc::Variables, Vec<String>)> {
+pub fn read_variables(v: &Value) -> Option<(reissbrett_doc::Variables, Vec<String>)> {
     variables::source(v)?;
     let mut cx = Ctx::new(Document::new("Variables"), &no_images);
     cx.variables(v);
@@ -316,9 +316,9 @@ fn restore_stroke(n: &mut Node, original: &Value) -> bool {
     #[derive(serde::Deserialize)]
     struct Original {
         kind: NodeKind,
-        fills: Vec<figcraft_doc::color::Paint>,
-        strokes: Vec<figcraft_doc::color::Paint>,
-        stroke: figcraft_doc::StrokeProps,
+        fills: Vec<reissbrett_doc::color::Paint>,
+        strokes: Vec<reissbrett_doc::color::Paint>,
+        stroke: reissbrett_doc::StrokeProps,
     }
     let Ok(mut o) = serde_json::from_value::<Original>(original.clone()) else { return false };
     match &mut o.kind {
@@ -697,7 +697,7 @@ impl<'a> Ctx<'a> {
                 // Children of groups and booleans are placed in the enclosing frame's space; the
                 // absolute bounds settle which space the file used.
                 let err = |xf: Affine| {
-                    let r = figcraft_doc::geom::transform_rect_bbox(xf, box_rect);
+                    let r = reissbrett_doc::geom::transform_rect_bbox(xf, box_rect);
                     (r.x0 - b.x0).abs() + (r.y0 - b.y0).abs() + (r.x1 - b.x1).abs() + (r.y1 - b.y1).abs()
                 };
                 let (a, c) = (space.frame * rel, space.world * rel);
@@ -723,9 +723,9 @@ impl<'a> Ctx<'a> {
         }
         n.is_mask = flag(j, "isMask").unwrap_or(false);
         n.mask_type = match text(j, "maskType") {
-            Some("VECTOR") => figcraft_doc::MaskType::Vector,
-            Some("LUMINANCE") => figcraft_doc::MaskType::Luminance,
-            _ => figcraft_doc::MaskType::Alpha,
+            Some("VECTOR") => reissbrett_doc::MaskType::Vector,
+            Some("LUMINANCE") => reissbrett_doc::MaskType::Luminance,
+            _ => reissbrett_doc::MaskType::Alpha,
         };
         // The JSON lists every paint; a missing list means none (text keeps its default black).
         match props::paints(self, j, "fills") {
@@ -788,7 +788,7 @@ impl<'a> Ctx<'a> {
         }
     }
 
-    /// The `board` field (a FigCraft extension): what the object is on a board. A sticky or shape
+    /// The `board` field (a Reißbrett extension): what the object is on a board. A sticky or shape
     /// is set at once, a connector (a vector) or a connector's label (a frame) once every layer is
     /// in and what it names can be found; anything else, or junk, is ignored with a warning.
     fn board_item(&mut self, n: &mut Node, b: &'a Value) {
@@ -806,10 +806,10 @@ impl<'a> Ctx<'a> {
         let item = match text(b, "type") {
             Some("sticky") if frame => {
                 let author = text(b, "author").unwrap_or("").trim();
-                Some(figcraft_doc::BoardItem::Sticky { author: author.chars().filter(|c| !c.is_control()).take(64).collect() })
+                Some(reissbrett_doc::BoardItem::Sticky { author: author.chars().filter(|c| !c.is_control()).take(64).collect() })
             }
             Some("shape") if frame => {
-                text(b, "shape").and_then(figcraft_doc::BoardShape::from_id).map(|shape| figcraft_doc::BoardItem::Shape { shape })
+                text(b, "shape").and_then(reissbrett_doc::BoardShape::from_id).map(|shape| reissbrett_doc::BoardItem::Shape { shape })
             }
             _ => None,
         };
@@ -830,37 +830,37 @@ impl<'a> Ctx<'a> {
         let (labels, connectors): (Vec<_>, Vec<_>) =
             std::mem::take(&mut self.pending_boards).into_iter().partition(|(_, b)| text(b, "type") == Some("label"));
         for (id, b) in connectors {
-            let end = |e: &Value| -> Option<figcraft_doc::End> {
+            let end = |e: &Value| -> Option<reissbrett_doc::End> {
                 let Some(rest_id) = text(e, "node") else {
                     let (x, y) = (num(e, "x")?, num(e, "y")?);
                     let c = |v: f64| v.clamp(-MAX_COORD, MAX_COORD);
-                    return (x.is_finite() && y.is_finite()).then(|| figcraft_doc::End::Point { x: c(x), y: c(y) });
+                    return (x.is_finite() && y.is_finite()).then(|| reissbrett_doc::End::Point { x: c(x), y: c(y) });
                 };
                 let node = *self.ids.get(rest_id).filter(|node| **node != id)?;
-                let side = text(e, "side").and_then(figcraft_doc::Side::from_id).unwrap_or_default();
+                let side = text(e, "side").and_then(reissbrett_doc::Side::from_id).unwrap_or_default();
                 let at = list(e, "at").iter().map(Value::as_f64).collect::<Option<Vec<f64>>>().and_then(|v| match v.as_slice() {
                     [x, y] if x.is_finite() && y.is_finite() => Some([x.clamp(0.0, 1.0), y.clamp(0.0, 1.0)]),
                     _ => None,
                 });
-                Some(figcraft_doc::End::Node { node, side, at })
+                Some(reissbrett_doc::End::Node { node, side, at })
             };
             let ends = b.get("from").and_then(end).zip(b.get("to").and_then(end));
-            let routing = text(b, "routing").and_then(figcraft_doc::Routing::from_id).unwrap_or_default();
-            let item =
-                ends.map(|(from, to)| figcraft_doc::BoardItem::Connector(figcraft_doc::Connector { from, to, routing, path: None, branch: false }));
+            let routing = text(b, "routing").and_then(reissbrett_doc::Routing::from_id).unwrap_or_default();
+            let item = ends
+                .map(|(from, to)| reissbrett_doc::BoardItem::Connector(reissbrett_doc::Connector { from, to, routing, path: None, branch: false }));
             self.set_board(id, item);
         }
         for (id, b) in labels {
             let connector = text(b, "connector").and_then(|c| self.ids.get(c)).copied().filter(|c| {
                 let (c, label) = (self.doc.node(*c), self.doc.node(id));
-                c.is_some_and(|c| matches!(c.board, Some(figcraft_doc::BoardItem::Connector(_))) && c.parent == label.and_then(|l| l.parent))
+                c.is_some_and(|c| matches!(c.board, Some(reissbrett_doc::BoardItem::Connector(_))) && c.parent == label.and_then(|l| l.parent))
             });
-            self.set_board(id, connector.map(|connector| figcraft_doc::BoardItem::Label { connector }));
+            self.set_board(id, connector.map(|connector| reissbrett_doc::BoardItem::Label { connector }));
         }
     }
 
     /// Make layer `id` board item `item`; `None` (it didn't resolve) leaves it a plain layer, with a warning.
-    fn set_board(&mut self, id: NodeId, item: Option<figcraft_doc::BoardItem>) {
+    fn set_board(&mut self, id: NodeId, item: Option<reissbrett_doc::BoardItem>) {
         match (item, self.doc.node_mut(id)) {
             (Some(item), Some(n)) => n.board = Some(item),
             (_, n) => {
@@ -941,7 +941,7 @@ impl<'a> Ctx<'a> {
                 self.warn("very long vector paths were skipped");
                 continue;
             }
-            match figcraft_doc::geom::svg_path(d) {
+            match reissbrett_doc::geom::svg_path(d) {
                 Ok(bp) if sane(&bp) && out.elements().len() + bp.elements().len() <= MAX_PATH_ELEMENTS => {
                     winding.get_or_insert(if text(p, "windingRule") == Some("EVENODD") { WindingRule::EvenOdd } else { WindingRule::NonZero });
                     out.extend(bp);

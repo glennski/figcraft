@@ -2,7 +2,7 @@
 //! then the file in a tab of its own; or why it failed, with Try again (#1381).
 
 use egui::{Event, Key};
-use figcraft_engine::live::{Event as LiveEvent, Status};
+use reissbrett_engine::live::{Event as LiveEvent, Status};
 use serde_json::json;
 
 use crate::live_tests::{Harness, has_text, text_center};

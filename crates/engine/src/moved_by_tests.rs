@@ -3,8 +3,8 @@
 //! from that document; `None` for anything else (a layer in an auto layout flow, a copy made with
 //! Alt), and gone with the gesture.
 
-use figcraft_doc::NodeId;
-use figcraft_geom::Point;
+use reissbrett_doc::NodeId;
+use reissbrett_geom::Point;
 use serde_json::json;
 
 use crate::Session;

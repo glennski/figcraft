@@ -2,7 +2,7 @@
 //! from as well as its values: its colour, effect and grid styles, the variables bound to what is
 //! copied and a frame's layout grids. A link the file pasted into doesn't have is left out.
 
-use figcraft_doc::{LayoutGrid, NodeId};
+use reissbrett_doc::{LayoutGrid, NodeId};
 use serde_json::{Value, json};
 
 use crate::Session;

@@ -72,11 +72,11 @@ impl Session {
         let (doc, page) = (self.doc()?, self.page()?);
         let focused = self.ds()?.focused();
         let mut hits = match (deep, focused) {
-            (true, _) => figcraft_doc::geometry::marquee_deep(doc, page, r),
-            (false, Some(f)) => figcraft_doc::geometry::marquee(doc, page, r, Some(f)),
+            (true, _) => reissbrett_doc::geometry::marquee_deep(doc, page, r),
+            (false, Some(f)) => reissbrett_doc::geometry::marquee(doc, page, r, Some(f)),
             (false, None) => {
                 let (root, start_inside) = self.marquee_root(within)?;
-                figcraft_doc::geometry::marquee_select(doc, root, r, start_inside)
+                reissbrett_doc::geometry::marquee_select(doc, root, r, start_inside)
             }
         };
         if let Some(f) = focused {

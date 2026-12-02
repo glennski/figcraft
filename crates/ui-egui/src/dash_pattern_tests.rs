@@ -3,8 +3,8 @@
 //! imported `[4, 2, 1, 2]` stays whole.
 
 use egui::{Event, Id, Key, Modifiers};
-use figcraft_doc::{NodeId, StrokeCap};
-use figcraft_engine::Session;
+use reissbrett_doc::{NodeId, StrokeCap};
+use reissbrett_engine::Session;
 use serde_json::json;
 
 use crate::export_preview_tests::{click, labelled};

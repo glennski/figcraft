@@ -21,7 +21,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use figcraft_geom::Rect;
+use reissbrett_geom::Rect;
 
 use crate::activity::{ActorKey, Region};
 

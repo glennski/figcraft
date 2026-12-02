@@ -6,7 +6,7 @@
 use std::sync::{Arc, Mutex};
 
 use egui::{Event, Key, Modifiers, Pos2, pos2, vec2};
-use figcraft_engine::Session;
+use reissbrett_engine::Session;
 use serde_json::{Value, json};
 
 use crate::comments::{cluster, insert_mention, mention_matches, mention_query, start_draft};
@@ -295,7 +295,7 @@ fn the_presenter_shows_the_frames_comments() {
 
 /// A presenter on a 400 x 300 frame (at page 50, 40) with a second frame, the comment mode on.
 /// Returns the harness, the frame, the other frame and the presented frame's top-left on screen.
-fn present_comment_mode() -> (Ui, figcraft_doc::NodeId, figcraft_doc::NodeId, Pos2) {
+fn present_comment_mode() -> (Ui, reissbrett_doc::NodeId, reissbrett_doc::NodeId, Pos2) {
     let mut s = Session::new();
     let f = id(&s.execute("node.create", &json!({"type": "frame", "x": 50, "y": 40, "width": 400, "height": 300})).unwrap());
     let other = id(&s.execute("node.create", &json!({"type": "frame", "x": 700, "y": 0, "width": 400, "height": 300})).unwrap());
@@ -411,7 +411,7 @@ fn a_comment_posted_in_the_overlap_anchors_to_the_presented_frame() {
 fn a_draft_that_fails_to_post_keeps_its_text() {
     let (mut h, _) = crate::live_tests::Harness::new();
     // A view-only link: the session refuses every edit, a comment too.
-    crate::live_server_tests::joined(&mut h, figcraft_engine::live::Access::View);
+    crate::live_server_tests::joined(&mut h, reissbrett_engine::live::Access::View);
     h.frames(2);
     start_draft(&mut h.app, 150.0, 150.0);
     h.frame(vec![]);

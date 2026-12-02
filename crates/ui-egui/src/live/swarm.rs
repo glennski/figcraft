@@ -1,5 +1,5 @@
 //! The agent cursor swarm on the canvas: a few arrow cursors glide to where an AI agent or another
-//! person is changing the file and work there ([`figcraft_engine::swarm`] decides where each is;
+//! person is changing the file and work there ([`reissbrett_engine::swarm`] decides where each is;
 //! this module maps it to the screen and draws it). Display only: nothing here changes the file,
 //! the undo history or what others see.
 //!
@@ -14,9 +14,9 @@ use std::time::Duration;
 
 use egui::epaint::Mesh;
 use egui::{Align2, Color32, CornerRadius, Painter, Pos2, Rect, Sense, Shape, Stroke, Ui, pos2, vec2};
-use figcraft_doc::NodeId;
-use figcraft_engine::activity::{ActorKey, Region};
-use figcraft_engine::swarm::{Phase, Swarm, View};
+use reissbrett_doc::NodeId;
+use reissbrett_engine::activity::{ActorKey, Region};
+use reissbrett_engine::swarm::{Phase, Swarm, View};
 use serde_json::{Value, json};
 
 use crate::FigApp;
@@ -219,13 +219,13 @@ pub(crate) fn inspect(app: &FigApp) -> Value {
 
 #[cfg(test)]
 mod tests {
-    use figcraft_engine::Session;
+    use reissbrett_engine::Session;
     use serde_json::json;
 
     use super::{Placed, frame};
     use crate::FigApp;
     use crate::present_tests::Ui;
-    use figcraft_engine::swarm::Phase;
+    use reissbrett_engine::swarm::Phase;
 
     /// An agent makes a rectangle near the middle of the view.
     fn agent_edit(u: &mut Ui) {
@@ -243,7 +243,7 @@ mod tests {
         last
     }
 
-    fn near(a: figcraft_geom::Point, b: (f64, f64)) -> bool {
+    fn near(a: reissbrett_geom::Point, b: (f64, f64)) -> bool {
         (a.x - b.0).abs() < 0.05 && (a.y - b.1).abs() < 0.05
     }
 

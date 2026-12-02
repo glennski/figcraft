@@ -88,7 +88,7 @@ fn split_host(authority: &str) -> Result<(String, Option<u16>), String> {
     };
     let plain_name = host.starts_with('[') || host.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'.');
     if host.is_empty() || host.len() > 253 || !plain_name || host.starts_with(['.', '-']) {
-        return Err("enter the server's address, such as figcraft.example.com".into());
+        return Err("enter the server's address, such as reissbrett.example.com".into());
     }
     Ok((host.to_ascii_lowercase(), port))
 }

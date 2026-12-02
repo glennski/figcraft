@@ -1,7 +1,7 @@
 //! The canvas paint handles with a region of a vector selected in edit mode (#1875): they read
 //! and write the paint the colour picker shows, the region's own, not the layer's.
 
-use figcraft_color::{Color, Gradient, GradientKind, Paint, PaintKind};
+use reissbrett_color::{Color, Gradient, GradientKind, Paint, PaintKind};
 use serde_json::json;
 
 use super::{gradient_target, set_gradient};
@@ -10,7 +10,7 @@ use crate::layers_drag_tests::Ui;
 
 #[test]
 fn the_gradient_handles_edit_a_selected_regions_own_paint() {
-    let mut s = figcraft_engine::Session::new();
+    let mut s = reissbrett_engine::Session::new();
     let id = crate::region_fill_rows_tests::two_region_vector(&mut s);
     s.execute("vector.edit.begin", &json!({"id": id.0})).unwrap();
     s.execute("vector.edit.select", &json!({"regions": [1]})).unwrap();
@@ -27,7 +27,7 @@ fn the_gradient_handles_edit_a_selected_regions_own_paint() {
     set_gradient(&mut u.app, id, true, 0, moved);
     let doc = u.app.session.doc().unwrap();
     let n = doc.node(id).unwrap();
-    let figcraft_doc::NodeKind::Vector { network } = &n.kind else { panic!("not a vector") };
+    let reissbrett_doc::NodeKind::Vector { network } = &n.kind else { panic!("not a vector") };
     let region = network.regions[1].fills.clone().unwrap();
     assert!(matches!(&region[0].kind, PaintKind::Gradient(x) if x.from == (0.1, 0.2)), "{region:?}");
     assert_eq!(region[0].opacity, 0.5, "the region's paint keeps its own opacity");

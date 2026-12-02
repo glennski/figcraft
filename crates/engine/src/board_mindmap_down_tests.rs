@@ -2,7 +2,7 @@
 //! row under its parent joined by right-angled lines, siblings keep their order through every turn,
 //! and new nodes land at their place in the row.
 
-use figcraft_doc::{NodeId, Routing};
+use reissbrett_doc::{NodeId, Routing};
 use serde_json::json;
 
 use crate::Session;

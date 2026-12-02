@@ -2,7 +2,7 @@ use super::{Align2, CornerRadius, Icon, Id, Rect, Sense, Tokens, Ui, icons, pos2
 
 // ---- Font picker ----
 
-const RECENT_KEY: &str = "figcraft_recent_fonts";
+const RECENT_KEY: &str = "reissbrett_recent_fonts";
 
 const ROW: f32 = 26.0;
 
@@ -69,7 +69,7 @@ fn downloadable(ui: &Ui, q: &str, installed: usize) -> Vec<String> {
     {
         return found;
     }
-    let found = figcraft_engine::fonts::downloadable(q);
+    let found = reissbrett_engine::fonts::downloadable(q);
     ui.data_mut(|d| d.insert_temp(id, (key, found.clone())));
     found
 }
@@ -122,7 +122,7 @@ pub(crate) fn font_picker(
                 }
                 ui.data_mut(|d| d.insert_temp(q_id, q.clone()));
                 let ql = q.trim().to_lowercase();
-                let all = figcraft_text::family_names();
+                let all = reissbrett_text::family_names();
                 let matches: Vec<String> = all.iter().filter(|f| ql.is_empty() || f.to_lowercase().contains(&ql)).cloned().collect();
                 let store = if ql.is_empty() { Vec::new() } else { downloadable(ui, &ql, all.len()) };
                 let mut rows: Vec<PickRow> = Vec::new();
@@ -231,7 +231,7 @@ pub(crate) fn font_picker(
                             let in_store = i >= h.store_from;
                             if in_store {
                                 // Not installed: no preview, and where it downloads from.
-                                let source = figcraft_engine::fonts::source(f).unwrap_or_default();
+                                let source = reissbrett_engine::fonts::source(f).unwrap_or_default();
                                 let dim = if hovered { t.accent_on } else { t.text_tertiary };
                                 ui.painter().text(pos2(rect.max.x - 8.0, rect.center().y), Align2::RIGHT_CENTER, source, regular(10.5), dim);
                             }

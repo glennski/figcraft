@@ -5,7 +5,7 @@
 //! never saved, and goes nowhere but its server.
 
 use egui::{Id, Ui};
-use figcraft_engine::live::with_key;
+use reissbrett_engine::live::with_key;
 use serde_json::{Value, json};
 
 use crate::FigApp;
@@ -146,7 +146,7 @@ fn row(ui: &mut Ui, t: &Tokens, f: &Value) -> Option<(String, String)> {
 pub fn inspect(app: &FigApp) -> Value {
     app.ui.online.server_files.as_ref().map_or(Value::Null, |w| {
         json!({
-            "server": figcraft_engine::online::server_host(&w.server),
+            "server": reissbrett_engine::online::server_host(&w.server),
             "hasKey": !w.key.trim().is_empty(),
             "files": w.files.as_ref().map(|f| f.iter().map(|f| json!({"file": f["file"], "name": f["name"]})).collect::<Vec<_>>()),
             "asking": app.session.waiting_for(LIST),

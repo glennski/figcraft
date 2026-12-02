@@ -2,13 +2,13 @@
 //! for them, so the UI adds a face per script it needs: the UI language's, the scripts in the open file's names
 //! and comments, the language picker's and typed text. Desktop finds them among the installed
 //! fonts (the system font scan), only once one is needed, so English users load none; the web
-//! build has only the CJK faces built in from craft-fonts (`FIGCRAFT_EMBED_CJK`), else none (no
+//! build has only the CJK faces built in from craft-fonts (`REISSBRETT_EMBED_CJK`), else none (no
 //! Bengali or Thai face is built in, so the web leaves them out).
 
 use std::sync::Arc;
 
 use egui::FontData;
-use figcraft_text::Face;
+use reissbrett_text::Face;
 
 pub const KANA: u8 = 1;
 pub const HANGUL: u8 = 2;
@@ -128,25 +128,25 @@ fn shows(code: &str, web: bool) -> bool {
         return true;
     }
     if code.split('-').next() == Some("ka") {
-        return figcraft_text::face_with_char('ა', &["Noto Sans Georgian"]).is_some();
+        return reissbrett_text::face_with_char('ა', &["Noto Sans Georgian"]).is_some();
     }
     if code.split('-').next() == Some("ar") {
         // Web cannot borrow the desktop's Arabic faces. Its current font budget excludes
         // Arabic; keep the catalog out until an embedded Arabic fallback is supplied.
-        return figcraft_text::face_with_char('ع', &["Noto Sans Arabic"]).is_some();
+        return reissbrett_text::face_with_char('ع', &["Noto Sans Arabic"]).is_some();
     }
     if code.split(['-', '_']).next().is_some_and(|b| b.eq_ignore_ascii_case("he") || b.eq_ignore_ascii_case("iw")) {
         // Desktop draws Hebrew with a system face (or bundled craft-fonts); the web leaves it out
-        // unless Noto Sans Hebrew is embedded (FIGCRAFT_EMBED_SCRIPTS=Hebr).
-        return figcraft_text::face_with_char('א', &["Noto Sans Hebrew"]).is_some();
+        // unless Noto Sans Hebrew is embedded (REISSBRETT_EMBED_SCRIPTS=Hebr).
+        return reissbrett_text::face_with_char('א', &["Noto Sans Hebrew"]).is_some();
     }
     if code.split('-').next() == Some("ta") {
         // Desktop draws Tamil with a system face (#2018); the web has none until craft-fonts
         // carries Noto Sans Tamil.
-        return figcraft_text::face_with_char('த', &["Noto Sans Tamil"]).is_some();
+        return reissbrett_text::face_with_char('த', &["Noto Sans Tamil"]).is_some();
     }
     let need = language(code);
-    need == 0 || samples(need, 0, traditional(code)).iter().all(|(c, families)| figcraft_text::face_with_char(*c, families).is_some())
+    need == 0 || samples(need, 0, traditional(code)).iter().all(|(c, families)| reissbrett_text::face_with_char(*c, families).is_some())
 }
 
 /// A character standing for each script in `need`, with the families to look for it in, the UI
@@ -191,7 +191,7 @@ pub fn faces(need: u8, lang: &str, have: &dyn Fn(char) -> bool) -> Vec<Arc<Face>
         if have(c) || out.iter().any(|f| f.has_char(c)) {
             continue;
         }
-        if let Some(face) = figcraft_text::face_with_char(c, &families) {
+        if let Some(face) = reissbrett_text::face_with_char(c, &families) {
             out.push(face);
         }
     }
@@ -243,7 +243,7 @@ mod tests {
     #[test]
     fn the_web_offers_georgian_only_with_its_face() {
         assert!(shows("ka", false), "desktop always lists Georgian");
-        let face = figcraft_text::face_with_char('ა', &["Noto Sans Georgian"]).is_some();
+        let face = reissbrett_text::face_with_char('ა', &["Noto Sans Georgian"]).is_some();
         assert_eq!(shows("ka", true), face);
         assert_eq!(shows("ka-GE", true), face);
         assert!(shows("en", true) && shows("tr", true));
@@ -252,7 +252,7 @@ mod tests {
     #[test]
     fn the_web_offers_arabic_only_with_its_face() {
         assert!(shows("ar", false));
-        let face = figcraft_text::face_with_char('ع', &["Noto Sans Arabic"]).is_some();
+        let face = reissbrett_text::face_with_char('ع', &["Noto Sans Arabic"]).is_some();
         assert_eq!(shows("ar", true), face);
         assert_eq!(shows("ar-SA", true), face);
     }
@@ -260,7 +260,7 @@ mod tests {
     #[test]
     fn the_web_offers_hebrew_only_with_its_face() {
         assert!(shows("he", false), "desktop always lists Hebrew");
-        let face = figcraft_text::face_with_char('א', &["Noto Sans Hebrew"]).is_some();
+        let face = reissbrett_text::face_with_char('א', &["Noto Sans Hebrew"]).is_some();
         assert_eq!(shows("he", true), face);
         assert_eq!(shows("he-IL", true), face);
         assert_eq!(shows("iw-IL", true), face);
@@ -269,7 +269,7 @@ mod tests {
     #[test]
     fn the_web_offers_tamil_only_with_its_face() {
         assert!(shows("ta", false), "desktop always lists Tamil");
-        let face = figcraft_text::face_with_char('த', &["Noto Sans Tamil"]).is_some();
+        let face = reissbrett_text::face_with_char('த', &["Noto Sans Tamil"]).is_some();
         assert_eq!(shows("ta", true), face);
         assert_eq!(shows("ta-IN", true), face);
     }

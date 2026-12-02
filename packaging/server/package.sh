@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Build and package the collaboration server for this machine (see docs/server.md):
 #
-#   $DIST/figcraft-server-<version>-<os>-<arch>.tar.gz
+#   $DIST/reissbrett-server-<version>-<os>-<arch>.tar.gz
 #
-# One directory with the figcraft-server binary, the licences, docs/server.md and the deployment
+# One directory with the reissbrett-server binary, the licences, docs/server.md and the deployment
 # files (install.sh, systemd units, Caddyfile, nginx). A headless binary: no desktop files, no fonts.
 #
 # Usage: packaging/server/package.sh [--skip-build]
@@ -27,24 +27,24 @@ case "$ARCH" in
   amd64) ARCH=x86_64 ;;
   *) ;; # already a release name (x86_64, aarch64)
 esac
-NAME="figcraft-server-$VERSION-$OS-$ARCH"
-echo "==> figcraft-server $VERSION for $OS $ARCH"
+NAME="reissbrett-server-$VERSION-$OS-$ARCH"
+echo "==> reissbrett-server $VERSION for $OS $ARCH"
 
 if [[ "$SKIP_BUILD" = 0 ]]; then
-  (cd "$ROOT" && cargo build --release --locked -p figcraft-server)
+  (cd "$ROOT" && cargo build --release --locked -p reissbrett-server)
 fi
 WORK="$CARGO_TARGET_DIR/server-package"
 STAGE="$WORK/$NAME"
 rm -rf "$WORK"
 mkdir -p "$STAGE"
-cp "$CARGO_TARGET_DIR/release/figcraft-server" "$STAGE/"
-strip "$STAGE/figcraft-server" 2>/dev/null || true
+cp "$CARGO_TARGET_DIR/release/reissbrett-server" "$STAGE/"
+strip "$STAGE/reissbrett-server" 2>/dev/null || true
 for f in LICENSE-MIT LICENSE-APACHE NOTICE docs/server.md; do cp "$ROOT/$f" "$STAGE/"; done
-cp "$HERE/figcraft-server.service" "$HERE/figcraft-backup.service" "$HERE/figcraft-backup.timer" "$HERE/Caddyfile" "$HERE/nginx.conf" "$STAGE/"
+cp "$HERE/reissbrett-server.service" "$HERE/reissbrett-backup.service" "$HERE/reissbrett-backup.timer" "$HERE/Caddyfile" "$HERE/nginx.conf" "$STAGE/"
 install -m 755 "$HERE/install.sh" "$STAGE/"
 
 # Smoke test: the binary runs and reports the version being shipped.
-"$STAGE/figcraft-server" --version | grep -F "$VERSION"
+"$STAGE/reissbrett-server" --version | grep -F "$VERSION"
 
 tar -C "$WORK" -czf "$DIST/$NAME.tar.gz" "$NAME"
 echo "==> $DIST/$NAME.tar.gz"

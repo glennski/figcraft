@@ -22,7 +22,7 @@
 use craft_ui::runtime::overlay::{self, OpenFilter};
 use egui::accesskit::{self, Role, Toggled};
 use egui::{Context, CornerRadius, Event, FocusDirection, Id, Key, LayerId, Modifiers, Order, Pos2, Rect, Response, Stroke, StrokeKind, Ui};
-use figcraft_engine::keymap;
+use reissbrett_engine::keymap;
 
 use crate::FigApp;
 use crate::i18n::tr;
@@ -256,7 +256,7 @@ pub fn scroll_focus(nav: &mut Nav, ui: &Ui) {
 struct Shared {
     canvas: Option<Id>,
     /// The root `Ui::scope_id` of the frame. A resizable panel's real `__resize` widget is
-    /// `root_scope.with(<panel salt>).with("__resize")`; FigCraft's panels are fixed, so its own
+    /// `root_scope.with(<panel salt>).with("__resize")`; Reißbrett's panels are fixed, so its own
     /// `panel_edge` and `pages_edge` IDs are the ones to exclude today.
     root_scope: Option<Id>,
     keyboard: bool,
@@ -271,7 +271,7 @@ struct Shared {
 
 /// Run `f` on the running window's temporary `Shared` accessibility state.
 fn shared<R>(ctx: &Context, f: impl FnOnce(&mut Shared) -> R) -> R {
-    let id = Id::unique(("figcraft_a11y", ctx.viewport_id()));
+    let id = Id::unique(("reissbrett_a11y", ctx.viewport_id()));
     ctx.data_mut(|d| f(d.get_temp_mut_or_default::<Shared>(id)))
 }
 
@@ -714,7 +714,7 @@ fn step_within(app: &mut FigApp, ctx: &Context, region: Region, step: i32) {
 /// them, are left out).
 fn focusables(ctx: &Context, nav: &Nav, region: Region) -> Vec<(Id, Rect)> {
     let canvas = nav.last.canvas;
-    // Both the real resize widgets (should a panel ever become resizable) and FigCraft's own
+    // Both the real resize widgets (should a panel ever become resizable) and Reißbrett's own
     // custom panel and pages-list edges, which must never enter the F6/Tab order.
     let mut edges = vec![Id::unique(("panel_edge", "left")), Id::unique(("panel_edge", "right")), Id::unique("pages_edge")];
     if let Some(root) = shared(ctx, |s| s.root_scope) {

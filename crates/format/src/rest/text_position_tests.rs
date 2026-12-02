@@ -2,7 +2,7 @@
 //! where the characters of the base style and of each override sit (#2338). Fixtures are
 //! synthetic, written by hand from the published schema.
 
-use figcraft_doc::{NodeKind, TextData, TextPosition};
+use reissbrett_doc::{NodeKind, TextData, TextPosition};
 use serde_json::{Value, json};
 
 use super::{import, no_images};

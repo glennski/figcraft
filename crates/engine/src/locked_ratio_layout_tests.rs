@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 
 use crate::Session;
 use crate::params::id_of;
-use figcraft_doc::NodeId;
+use reissbrett_doc::NodeId;
 
 fn id(v: &Value) -> NodeId {
     id_of(&v["id"]).unwrap()
@@ -26,7 +26,7 @@ fn pasted_photo(locked: bool, cropped_image: bool) -> (f64, f64) {
     let photo = id(&s.execute("shape.rectangle", &json!({"x": 0, "y": 0, "width": 804, "height": 969.15, "parent": source})).unwrap());
     s.execute("node.set", &json!({"id": photo, "props": {"sizingH": "fill", "sizingV": "fixed", "constrainProportions": locked}})).unwrap();
     if cropped_image {
-        s.doc_mut().unwrap().get_mut(photo).unwrap().fills = vec![figcraft_color::Paint::image("photo", figcraft_color::ImageScaleMode::Crop)];
+        s.doc_mut().unwrap().get_mut(photo).unwrap().fills = vec![reissbrett_color::Paint::image("photo", reissbrett_color::ImageScaleMode::Crop)];
     }
     assert_eq!(size(&s, photo), (804.0, 969.15), "the photo fills the 804 left beside the column");
     let (_, column) = artboard(&mut s, 2000.0, 516.0);
@@ -74,7 +74,7 @@ fn a_main_component_with_a_cropped_image_pastes_as_an_instance_that_keeps_its_pr
     let photo = id(&s.execute("frame.create", &json!({"x": 0, "y": 0, "width": 804, "height": 969.15, "parent": source})).unwrap());
     let main = id(&s.execute("component.create", &json!({"ids": [photo]})).unwrap());
     s.execute("node.set", &json!({"id": main, "props": {"sizingH": "fill", "sizingV": "fixed", "constrainProportions": false}})).unwrap();
-    s.doc_mut().unwrap().get_mut(main).unwrap().fills = vec![figcraft_color::Paint::image("photo", figcraft_color::ImageScaleMode::Crop)];
+    s.doc_mut().unwrap().get_mut(main).unwrap().fills = vec![reissbrett_color::Paint::image("photo", reissbrett_color::ImageScaleMode::Crop)];
     let (_, column) = artboard(&mut s, 2000.0, 516.0);
     s.set_selection(vec![main]);
     s.execute("edit.copy", &json!({})).unwrap();
@@ -82,7 +82,7 @@ fn a_main_component_with_a_cropped_image_pastes_as_an_instance_that_keeps_its_pr
     let pasted = s.execute("edit.paste", &json!({})).unwrap()["ids"].as_array().unwrap().iter().filter_map(id_of).collect::<Vec<_>>();
     let doc = s.doc().unwrap();
     let instance = doc.node(pasted[0]).unwrap();
-    assert!(matches!(instance.kind, figcraft_doc::NodeKind::Instance { .. }), "a main copied in its file pastes as an instance");
+    assert!(matches!(instance.kind, reissbrett_doc::NodeKind::Instance { .. }), "a main copied in its file pastes as an instance");
     assert!(instance.constrain_proportions, "the instance's ratio is locked like any other pasted cropped image");
 }
 

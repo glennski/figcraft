@@ -1,7 +1,7 @@
 //! A dragged glass pane drawn where it started but reading what lies under it where it is now
 //! (`render_area_moved`, the canvas's drag sprite) looks as the pane rendered there does.
 
-use figcraft_geom::{Affine, Rect};
+use reissbrett_geom::{Affine, Rect};
 
 use crate::glass_bench_tests::scene;
 use crate::{render_area_moved, render_area_over};

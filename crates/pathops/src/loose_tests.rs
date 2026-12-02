@@ -1,7 +1,7 @@
 //! Inside and outside strokes of networks with lines that are not the fill's outline.
 
-use figcraft_doc::{Region, Segment, StrokeAlign, StrokeProps, VectorNetwork, Vertex};
-use figcraft_geom::kurbo::{BezPath, Point, Shape as _};
+use reissbrett_doc::{Region, Segment, StrokeAlign, StrokeProps, VectorNetwork, Vertex};
+use reissbrett_geom::kurbo::{BezPath, Point, Shape as _};
 
 /// A filled square of 100 with a bent line across it through its centre (bottom left corner to
 /// the centre to the top right corner), `spoke`: a third line from the centre to the bottom right
@@ -162,7 +162,7 @@ fn lines_that_are_not_the_outline_keep_the_join_between_them() {
     // From the middle out through the right edge and up: the corner at (105, 50) lies outside
     // the fill, between a line that starts in it and one that doesn't.
     let net = square_with(&[(50.0, 50.0), (105.0, 50.0), (105.0, -50.0)], &[(4, 5), (5, 6)]);
-    let props = StrokeProps { weight: 4.0, align: StrokeAlign::Inside, join: figcraft_doc::StrokeJoin::Round, ..Default::default() };
+    let props = StrokeProps { weight: 4.0, align: StrokeAlign::Inside, join: reissbrett_doc::StrokeJoin::Round, ..Default::default() };
     let area = crate::stroke_outline_of(&net.stroke_path(), &props, true, Some(&net));
     assert!(painted(&area, 106.0, 51.0), "the round join");
     assert!(!painted(&area, 107.5, 52.5), "and no more than it");
@@ -185,9 +185,9 @@ fn a_line_ending_on_the_outline_leaves_another_lines_stroke_whole() {
 #[test]
 fn the_rows_give_the_fills_own_winding_numbers() {
     // A ring and a curved blob beside it, asked at a grid of points.
-    let mut fill = figcraft_geom::kurbo::Circle::new((40.0, 40.0), 35.0).to_path(0.1);
-    fill.extend(figcraft_geom::kurbo::Circle::new((40.0, 40.0), 12.0).to_path(0.1).reverse_subpaths());
-    fill.extend(figcraft_geom::kurbo::Ellipse::new((130.0, 20.0), (30.0, 55.0), 0.4).to_path(0.1));
+    let mut fill = reissbrett_geom::kurbo::Circle::new((40.0, 40.0), 35.0).to_path(0.1);
+    fill.extend(reissbrett_geom::kurbo::Circle::new((40.0, 40.0), 12.0).to_path(0.1).reverse_subpaths());
+    fill.extend(reissbrett_geom::kurbo::Ellipse::new((130.0, 20.0), (30.0, 55.0), 0.4).to_path(0.1));
     let rows = crate::loose::Rows::new(&fill, 3000).unwrap();
     for i in 0..60 {
         for j in 0..50 {
@@ -250,12 +250,13 @@ fn a_wide_line_ending_on_the_outline_does_not_show_past_it() {
     net.segments[3] = Segment::line(3, 4);
     net.segments.push(Segment::line(4, 0));
     net.regions[0].loops = vec![vec![0, 1, 2, 3, 5]];
-    let wide = figcraft_doc::WidthProfile { points: [0.0, 1.0].iter().map(|t| figcraft_doc::WidthPoint { t: *t, scale: 10.0, bias: 0.0 }).collect() };
+    let wide =
+        reissbrett_doc::WidthProfile { points: [0.0, 1.0].iter().map(|t| reissbrett_doc::WidthPoint { t: *t, scale: 10.0, bias: 0.0 }).collect() };
     let props = StrokeProps {
         weight: 4.0,
         align: StrokeAlign::Inside,
-        cap_start: figcraft_doc::StrokeCap::Square,
-        cap_end: figcraft_doc::StrokeCap::Square,
+        cap_start: reissbrett_doc::StrokeCap::Square,
+        cap_end: reissbrett_doc::StrokeCap::Square,
         width_profile: Some(wide),
         ..Default::default()
     };

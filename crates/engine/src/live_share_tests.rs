@@ -7,8 +7,8 @@
 use std::net::Ipv4Addr;
 use std::sync::{Arc, Mutex};
 
-use figcraft_collab::code::{self, Local};
-use figcraft_collab::message::ClientMsg;
+use reissbrett_collab::code::{self, Local};
+use reissbrett_collab::message::ClientMsg;
 use serde_json::{Value, json};
 
 use crate::live::{
@@ -176,7 +176,7 @@ fn on_the_server_unshared(s: &mut Session, script: &Arc<Mutex<Script>>) {
 fn the_built_in_server_is_the_default_and_can_be_changed_or_turned_off() {
     let (mut s, _) = session();
     assert_eq!(s.prefs.publish_server, DEFAULT_SERVER);
-    // A build may ship without one (`FIGCRAFT_DEFAULT_SERVER=`); any it ships is TLS.
+    // A build may ship without one (`REISSBRETT_DEFAULT_SERVER=`); any it ships is TLS.
     assert!(
         DEFAULT_SERVER.is_empty() || (DEFAULT_SERVER.starts_with("wss://") && DEFAULT_SERVER.ends_with('/')),
         "TLS, and an address the preference itself accepts"
@@ -503,7 +503,7 @@ fn joining_takes_a_code_of_either_kind_or_a_link() {
 /// lists and the way out.
 #[test]
 fn a_file_past_the_review_limits_is_not_shared() {
-    use figcraft_doc::{DesignReview, MAX_RADII};
+    use reissbrett_doc::{DesignReview, MAX_RADII};
 
     let mut s = Session::new();
     s.doc_mut().unwrap().design_review = DesignReview { radii: (0..MAX_RADII + 1).map(|i| i as f64).collect(), ..Default::default() };

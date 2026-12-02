@@ -2,8 +2,8 @@
 //! built-in corpus of `.fig` documents survives an export and import with its structure intact,
 //! and (ignored, local only) a folder of real `.fig` files is measured the same way.
 
-use figcraft_doc::Document;
-use figcraft_doc::geom::Rect;
+use reissbrett_doc::Document;
+use reissbrett_doc::geom::Rect;
 
 use super::fidelity::{MAX_CHANNEL_SSD, PixelDiffError, StructuralReport, bbox_linf, compare_documents, compare_rgba, diff_count, ssd};
 use super::{export, import, map};
@@ -132,8 +132,8 @@ fn a_document_compared_with_itself_is_exact_and_a_moved_layer_is_not() {
     assert!(report.bbox_mean_linf > 0.0 && !report.is_exact(1e-6));
     assert_eq!(report.worst[0].linf, 3.0);
     let mut renamed = doc.clone();
-    let text = renamed.nodes().find(|n| matches!(n.kind, figcraft_doc::NodeKind::Text(_))).unwrap().id;
-    if let figcraft_doc::NodeKind::Text(t) = &mut renamed.get_mut(text).unwrap().kind {
+    let text = renamed.nodes().find(|n| matches!(n.kind, reissbrett_doc::NodeKind::Text(_))).unwrap().id;
+    if let reissbrett_doc::NodeKind::Text(t) = &mut renamed.get_mut(text).unwrap().kind {
         t.characters.push('!');
     }
     assert!(compare_documents(&doc, &renamed).text_match_rate() < 1.0);
@@ -232,15 +232,15 @@ fn warning_kind(w: &str) -> &str {
     w.rsplit_once(" (×").map_or(w, |(base, _)| base)
 }
 
-/// Measure every `.fig` file in `FIGCRAFT_FIG_CORPUS` (a local folder; the files stay out of the
+/// Measure every `.fig` file in `REISSBRETT_FIG_CORPUS` (a local folder; the files stay out of the
 /// repository): import it, export and import it again, and print each file's structural report as
 /// JSON lines and the whole run as a Markdown scorecard. Run with
-/// `FIGCRAFT_FIG_CORPUS=<dir> cargo test -p figcraft-format real_fig_corpus -- --ignored --nocapture`.
+/// `REISSBRETT_FIG_CORPUS=<dir> cargo test -p reissbrett-format real_fig_corpus -- --ignored --nocapture`.
 #[test]
-#[ignore = "reads a local folder of .fig files named by FIGCRAFT_FIG_CORPUS"]
+#[ignore = "reads a local folder of .fig files named by REISSBRETT_FIG_CORPUS"]
 fn real_fig_corpus() {
-    let Some(dir) = std::env::var_os("FIGCRAFT_FIG_CORPUS") else {
-        println!("FIGCRAFT_FIG_CORPUS is not set; nothing to measure");
+    let Some(dir) = std::env::var_os("REISSBRETT_FIG_CORPUS") else {
+        println!("REISSBRETT_FIG_CORPUS is not set; nothing to measure");
         return;
     };
     let mut paths: Vec<_> = std::fs::read_dir(&dir)

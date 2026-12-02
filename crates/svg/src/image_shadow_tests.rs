@@ -2,15 +2,15 @@
 //! picture with transparent pixels hides its drop shadows behind its alpha (not an image of its
 //! box) and is an embedded render when it has inner shadows; an opaque one keeps its outline.
 
-use figcraft_color::{Color, ImageScaleMode, Paint};
-use figcraft_doc::{Document, Effect, EffectKind, ImageData, NodeId, NodeKind, Shadow};
+use reissbrett_color::{Color, ImageScaleMode, Paint};
+use reissbrett_doc::{Document, Effect, EffectKind, ImageData, NodeId, NodeKind, Shadow};
 
 use super::{SvgOptions, export_svg};
 
 /// A 100 × 100 rectangle filled with a 100 × 100 red PNG: a circle on transparent pixels
 /// (`circle`) or red all over, with `effect`.
 fn scene(circle: bool, effect: EffectKind) -> (Document, NodeId) {
-    let mut pm = figcraft_render::Pixmap::new(100, 100).unwrap();
+    let mut pm = reissbrett_render::Pixmap::new(100, 100).unwrap();
     for (i, px) in pm.data_mut().chunks_exact_mut(4).enumerate() {
         let (x, y) = ((i % 100) as f64 + 0.5 - 50.0, (i / 100) as f64 + 0.5 - 50.0);
         if !circle || x.hypot(y) <= 25.0 {
@@ -21,7 +21,7 @@ fn scene(circle: bool, effect: EffectKind) -> (Document, NodeId) {
     let p = d.first_page().unwrap();
     // Image ids key the renderer's shared caches: fixtures running in parallel need ids of their own.
     let id = if circle { "svg-image-shadow-circle" } else { "svg-image-shadow-opaque" };
-    let bytes = figcraft_render::encode_png(&pm).unwrap();
+    let bytes = reissbrett_render::encode_png(&pm).unwrap();
     d.images.insert(id.into(), ImageData::new(std::sync::Arc::new(bytes), 100, 100));
     let n = d.create(p, NodeKind::Rectangle, "R", 10.0, 10.0, 100.0, 100.0).unwrap();
     let node = d.get_mut(n).unwrap();

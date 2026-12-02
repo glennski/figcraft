@@ -1,8 +1,8 @@
-//! The Publish to server dialog a hosting page asks for (`figcraft:publish` in the browser build):
+//! The Publish to server dialog a hosting page asks for (`reissbrett:publish` in the browser build):
 //! addressed to the page's server, named as asked, and still published only when the user presses
 //! Publish.
 
-use figcraft_engine::live::Status;
+use reissbrett_engine::live::Status;
 
 use crate::live::open_publish_to;
 use crate::live_tests::{Harness, text_center};

@@ -3,8 +3,8 @@
 
 use std::collections::BTreeSet;
 
-use figcraft_doc::NodeId;
-use figcraft_geom::Rect;
+use reissbrett_doc::NodeId;
+use reissbrett_geom::Rect;
 
 use crate::activity::{ActorKey, Region};
 use crate::swarm::{IDLE_HOLD, MARKER_HOLD, MAX_SPEED, PER_ACTOR, Phase, Swarm, TOTAL, View};

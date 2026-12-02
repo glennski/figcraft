@@ -140,7 +140,7 @@ impl image::GenericImageView for WideThumbnailSamples<'_> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileKind {
     /// `.figcraft`
-    FigCraft,
+    Reissbrett,
     /// `.fig`
     Fig,
     /// `.sketch`
@@ -156,7 +156,7 @@ impl FileKind {
     pub fn of(path: &Path) -> FileKind {
         let ext = path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
         match ext.as_str() {
-            "figcraft" => FileKind::FigCraft,
+            "figcraft" => FileKind::Reissbrett,
             // A FigJam `.jam` is the same archive.
             "fig" | "jam" => FileKind::Fig,
             "sketch" => FileKind::Sketch,
@@ -172,7 +172,7 @@ impl FileKind {
 /// `None` for anything else, and for a file that is missing, unreadable or damaged.
 pub fn file_thumbnail(path: &Path, fit: u32) -> Option<Thumbnail> {
     match FileKind::of(path) {
-        FileKind::FigCraft | FileKind::Fig => {
+        FileKind::Reissbrett | FileKind::Fig => {
             let file = std::fs::File::open(path).ok()?;
             let png = thumbnail_png(std::io::BufReader::new(file))?;
             decode_thumbnail(&png, fit)
@@ -203,14 +203,14 @@ pub struct Preview {
     pub page: Option<[f32; 4]>,
     pub picture: Option<Thumbnail>,
     /// A design file or a board (`.fig` and `.sketch` files and images: design).
-    pub kind: figcraft_doc::FileKind,
+    pub kind: reissbrett_doc::FileKind,
 }
 
 /// The [`Preview`] of the file at `path`, its picture at most `fit` pixels on its longer side.
 /// Empty for a file that is missing, unreadable, damaged or of another kind.
 pub fn file_preview(path: &Path, fit: u32) -> Preview {
     match FileKind::of(path) {
-        FileKind::FigCraft | FileKind::Fig => {
+        FileKind::Reissbrett | FileKind::Fig => {
             let Ok(file) = std::fs::File::open(path) else { return Preview::default() };
             archive_preview(std::io::BufReader::new(file), fit)
         }
@@ -227,20 +227,20 @@ pub fn archive_preview<R: Read + Seek>(archive: R, fit: u32) -> Preview {
     let native = craft_figcraft_format::read_preview_archive_from(&mut z);
     let picture = native.thumbnail_png.and_then(|png| decode_thumbnail(&png, fit));
     let (page, kind) = if native.has_document {
-        native.document.as_ref().map(figcraft_page).unwrap_or_default()
+        native.document.as_ref().map(reissbrett_page).unwrap_or_default()
     } else {
         let meta = z.read("meta.json", MAX_META_BYTES).ok().flatten();
-        (meta.as_deref().and_then(fig_page), figcraft_doc::FileKind::Design)
+        (meta.as_deref().and_then(fig_page), reissbrett_doc::FileKind::Design)
     };
     Preview { page, picture, kind }
 }
 
 /// The first page's background in a `.figcraft` `document.json`, and the file's kind.
-fn figcraft_page(head: &craft_figcraft_format::PreviewDocument) -> (Option<[f32; 4]>, figcraft_doc::FileKind) {
+fn reissbrett_page(head: &craft_figcraft_format::PreviewDocument) -> (Option<[f32; 4]>, reissbrett_doc::FileKind) {
     let page = head.pages.first().and_then(|first| head.nodes.get(&first.to_string())).and_then(|n| n.background.as_ref()).and_then(rgba);
     let kind = match head.kind {
-        craft_figcraft_format::PreviewKind::Design => figcraft_doc::FileKind::Design,
-        craft_figcraft_format::PreviewKind::Board => figcraft_doc::FileKind::Board,
+        craft_figcraft_format::PreviewKind::Design => reissbrett_doc::FileKind::Design,
+        craft_figcraft_format::PreviewKind::Board => reissbrett_doc::FileKind::Board,
     };
     (page, kind)
 }

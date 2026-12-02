@@ -1,5 +1,5 @@
 use super::{Arc, FigApp, Future, PathBuf, Pin, Session, Value, Wake, i18n, json};
-use figcraft_engine::cmd::file::FileSnapshot;
+use reissbrett_engine::cmd::file::FileSnapshot;
 
 pub const MAX_CLIPBOARD_PNG_BYTES: usize = 256 * 1024 * 1024;
 
@@ -90,13 +90,13 @@ pub trait Services {
     fn emergency_save(&mut self, _session: &Session) {}
     /// Keep the preferences now (the installed plugins or their settings changed), as the app
     /// does when it quits.
-    fn save_prefs(&mut self, _prefs: &figcraft_engine::Prefs) {}
+    fn save_prefs(&mut self, _prefs: &reissbrett_engine::Prefs) {}
     /// The OS or browser language as a tag ("es-ES"), for the "system" language preference.
     fn system_language(&self) -> Option<String> {
         None
     }
     /// The controller buttons held now on any controller: bit i is standard gamepad layout index i
-    /// (0 the bottom face button … 16 home; `figcraft_doc::proto::GAMEPAD_BUTTONS`). The prototype
+    /// (0 the bottom face button … 16 home; `reissbrett_doc::proto::GAMEPAD_BUTTONS`). The prototype
     /// player asks every frame while its prototype has gamepad triggers.
     fn gamepad_held(&mut self) -> u32 {
         0
@@ -167,13 +167,13 @@ pub fn unreadable(name: &str) -> String {
 /// Why a document handed to a page hosting the browser build counts as not saved when the page
 /// never answered: it waited `secs` seconds.
 pub fn save_unconfirmed(secs: usize) -> String {
-    i18n::trn("the page hosting FigCraft didn't confirm it within {n} seconds", secs, &[])
+    i18n::trn("the page hosting Reißbrett didn't confirm it within {n} seconds", secs, &[])
 }
 
 /// Why a document handed to a page hosting the browser build counts as not saved when the page
 /// sent another file to open before answering.
 pub fn save_forgotten_on_open() -> String {
-    i18n::tr("the page hosting FigCraft opened another file before confirming it").to_string()
+    i18n::tr("the page hosting Reißbrett opened another file before confirming it").to_string()
 }
 
 /// What the page says once the browser build stopped on an internal error (in the browser a panic
@@ -188,7 +188,7 @@ pub fn browser_stopped(unsaved: usize, kept: usize) -> String {
     } else {
         i18n::tr("Reload the page to get back the unsaved files the browser had room for.")
     };
-    format!("{} {next}", i18n::tr("FigCraft stopped because of an internal error."))
+    format!("{} {next}", i18n::tr("Reißbrett stopped because of an internal error."))
 }
 
 /// The largest file read in the browser: wasm has at most 4 GiB of memory, and a file's contents

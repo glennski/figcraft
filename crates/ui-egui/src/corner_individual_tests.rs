@@ -4,8 +4,8 @@
 
 use egui::accesskit::Role;
 use egui::{Event, Id, Key, Modifiers, Pos2, Rect, pos2};
-use figcraft_doc::NodeId;
-use figcraft_engine::Session;
+use reissbrett_doc::NodeId;
+use reissbrett_engine::Session;
 use serde_json::json;
 
 use crate::layers_drag_tests::Ui;
@@ -61,7 +61,7 @@ fn field(u: &Ui, k: usize) -> Rect {
 
 #[test]
 fn corner_style_menu_changes_the_outline_without_losing_individual_radii() {
-    use figcraft_doc::geom::CornerStyle;
+    use reissbrett_doc::geom::CornerStyle;
     let (mut u, r) = scene();
     let toggle = named_button(&mut u, "Individual corners");
     click(&mut u, toggle);

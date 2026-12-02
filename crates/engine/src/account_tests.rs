@@ -6,7 +6,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use figcraft_collab::message::ClientMsg;
+use reissbrett_collab::message::ClientMsg;
 use serde_json::{Value, json};
 
 use crate::account::{AccountInfo, AccountReq};
@@ -33,7 +33,7 @@ struct Link(Arc<Mutex<Wire>>);
 
 fn ada() -> AccountInfo {
     AccountInfo {
-        server: "https://figcraft.example.com".into(),
+        server: "https://reissbrett.example.com".into(),
         id: "acct-ada".into(),
         name: "Ada".into(),
         email: "ada@example.com".into(),
@@ -98,13 +98,13 @@ fn asked(wire: &Arc<Mutex<Wire>>) -> Vec<String> {
     wire.lock().unwrap().asked.clone()
 }
 
-const URL: &str = "figcraft.example.com";
+const URL: &str = "reissbrett.example.com";
 
 #[test]
 fn a_password_sign_in_asks_the_link_and_answers_with_who_it_is_and_nothing_secret() {
     let (mut s, wire) = session(false);
     let r = s.execute("account.connect", &json!({"url": URL, "email": " ada@example.com ", "password": PASSWORD})).unwrap();
-    assert_eq!(asked(&wire), ["password figcraft.example.com ada@example.com"], "the email is trimmed, the address left for the link to normalise");
+    assert_eq!(asked(&wire), ["password reissbrett.example.com ada@example.com"], "the email is trimmed, the address left for the link to normalise");
     assert_eq!(
         (r["connected"].clone(), r["name"].clone(), r["email"].clone(), r["files"].clone()),
         (json!(true), json!("Ada"), json!("ada@example.com"), json!(3))
@@ -245,7 +245,7 @@ fn without_a_network_link_signing_in_says_what_is_needed() {
 
 #[test]
 fn a_session_confined_by_automation_roots_never_reaches_a_server_account() {
-    let dir = std::env::temp_dir().join(format!("figcraft-account-roots-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("reissbrett-account-roots-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let dir_text = vec![dir.to_string_lossy().into_owned()];
     let roots = Arc::new(Roots::new(&dir_text, &dir_text).unwrap());

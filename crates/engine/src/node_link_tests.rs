@@ -1,7 +1,7 @@
 //! A layer's link (what Copy link to selection copies, `figcraft://node/<id>`) names that layer
 //! wherever a command takes a layer id, so an agent can be handed the link as it was copied (#2295).
 
-use figcraft_doc::NodeId;
+use reissbrett_doc::NodeId;
 use serde_json::{Value, json};
 
 use crate::Session;

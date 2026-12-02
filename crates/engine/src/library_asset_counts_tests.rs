@@ -8,8 +8,8 @@ use serde_json::{Value, json};
 use crate::Session;
 use crate::components::tests::{ex, idv};
 use crate::library_server::{asset_action_reports, asset_actions};
-use figcraft_collab::message::MAX_ASSET_USAGE;
-use figcraft_doc::{AssetCount, Document, NodeId, NodeKind, PublishedLibrary};
+use reissbrett_collab::message::MAX_ASSET_USAGE;
+use reissbrett_doc::{AssetCount, Document, NodeId, NodeKind, PublishedLibrary};
 
 /// A file with a published library holding a paint style, a colour variable and a Card, and a
 /// second file that uses it: the second session, the library's id and its keys.
@@ -24,7 +24,7 @@ fn user() -> (Session, String, Value) {
     ex(&mut a, "component.create", json!({"ids": [card.0]}));
     ex(&mut a, "library.publish", json!({}));
     let lib: PublishedLibrary = a.doc().unwrap().published.as_deref().unwrap().clone();
-    let path = std::env::temp_dir().join(format!("figcraft-asset-counts-{}-{:?}.figcraft", std::process::id(), std::thread::current().id()));
+    let path = std::env::temp_dir().join(format!("reissbrett-asset-counts-{}-{:?}.figcraft", std::process::id(), std::thread::current().id()));
     ex(&mut a, "file.save", json!({"path": path.to_string_lossy()}));
     let mut b = Session::new();
     let id = ex(&mut b, "library.add", json!({"path": path.to_string_lossy()}))["id"].as_str().unwrap().to_string();

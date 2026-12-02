@@ -1,7 +1,7 @@
 //! Connections through an installed command-line agent: Claude Code, Codex or OpenCode.
 //!
-//! The person signs in to those programs with their own plan; FigCraft never sees that login. A
-//! turn runs the program once, non-interactively, with FigCraft's tools attached over MCP
+//! The person signs in to those programs with their own plan; Reißbrett never sees that login. A
+//! turn runs the program once, non-interactively, with Reißbrett's tools attached over MCP
 //! ([`crate::mcp_http`]) and its own built-in tools left out, and reads its JSON event stream. The
 //! program keeps the conversation; the next turn resumes it by the session id it reported.
 
@@ -112,7 +112,7 @@ pub struct Turn<'a> {
     /// The conversation to continue, from the last turn.
     pub session: Option<&'a str>,
     pub prompt: &'a str,
-    /// FigCraft's rules for the agent, added to the program's own.
+    /// Reißbrett's rules for the agent, added to the program's own.
     pub system: &'a str,
     pub mcp_url: &'a str,
     pub mcp_token: &'a str,
@@ -123,7 +123,7 @@ pub struct Turn<'a> {
 }
 
 /// The token's environment variable for Codex, which reads a bearer token from one.
-const TOKEN_ENV: &str = "FIGCRAFT_MCP_TOKEN";
+const TOKEN_ENV: &str = "REISSBRETT_MCP_TOKEN";
 
 /// The command for one turn. `files` are the attached images written to disk, for the programs
 /// that take images as files (Codex, OpenCode); Claude Code reads them from its input instead
@@ -134,15 +134,15 @@ pub fn command(turn: &Turn<'_>, files: &[PathBuf]) -> Command {
     cmd.current_dir(turn.workdir).stdin(if piped { Stdio::piped() } else { Stdio::null() }).stdout(Stdio::piped()).stderr(Stdio::piped());
     match turn.kind {
         ApiKind::ClaudeCode => {
-            let config = json!({"mcpServers": {"figcraft": {
+            let config = json!({"mcpServers": {"reissbrett": {
                 "type": "http",
                 "url": turn.mcp_url,
                 "headers": {"Authorization": format!("Bearer {}", turn.mcp_token)},
             }}});
             cmd.args(["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages"]);
-            // Only FigCraft's tools: no shell, no file edits, no other MCP servers.
+            // Only Reißbrett's tools: no shell, no file edits, no other MCP servers.
             cmd.args(["--strict-mcp-config", "--mcp-config"]).arg(config.to_string());
-            cmd.args(["--tools", "", "--allowedTools", "mcp__figcraft", "--disable-slash-commands"]);
+            cmd.args(["--tools", "", "--allowedTools", "mcp__reissbrett", "--disable-slash-commands"]);
             cmd.arg("--append-system-prompt").arg(turn.system);
             if !turn.model.trim().is_empty() {
                 cmd.arg("--model").arg(turn.model.trim());
@@ -181,21 +181,21 @@ pub fn command(turn: &Turn<'_>, files: &[PathBuf]) -> Command {
         ApiKind::OpenCode => {
             let config = json!({
                 "$schema": "https://opencode.ai/config.json",
-                "mcp": {"figcraft": {
+                "mcp": {"reissbrett": {
                     "type": "remote",
                     "url": turn.mcp_url,
                     "enabled": true,
                     "headers": {"Authorization": format!("Bearer {}", turn.mcp_token)},
                 }},
-                "agent": {"figcraft": {
-                    "description": "Designs in the open FigCraft window",
+                "agent": {"reissbrett": {
+                    "description": "Designs in the open Reißbrett window",
                     "mode": "primary",
                     "prompt": turn.system,
-                    "tools": {"*": false, "figcraft_*": true},
+                    "tools": {"*": false, "reissbrett_*": true},
                 }},
             });
             cmd.env("OPENCODE_CONFIG_CONTENT", config.to_string());
-            cmd.args(["run", "--format", "json", "--agent", "figcraft"]);
+            cmd.args(["run", "--format", "json", "--agent", "reissbrett"]);
             if !turn.model.trim().is_empty() {
                 cmd.arg("--model").arg(turn.model.trim());
             }
@@ -589,7 +589,7 @@ mod tests {
     }
 
     #[test]
-    fn claude_code_gets_only_figcraft_tools() {
+    fn claude_code_gets_only_reissbrett_tools() {
         let dir = std::env::temp_dir();
         let turn = Turn {
             kind: ApiKind::ClaudeCode,
@@ -607,7 +607,7 @@ mod tests {
         let args: Vec<String> = cmd.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
         let at = |flag: &str| args.iter().position(|a| a == flag).map(|i| args[i + 1].clone());
         assert_eq!(at("--tools").as_deref(), Some(""), "no built-in tools");
-        assert_eq!(at("--allowedTools").as_deref(), Some("mcp__figcraft"));
+        assert_eq!(at("--allowedTools").as_deref(), Some("mcp__reissbrett"));
         assert!(args.contains(&"--strict-mcp-config".to_string()), "no other MCP servers");
         assert_eq!(at("--resume").as_deref(), Some("s-1"));
         assert_eq!(at("--").as_deref(), Some("--dangerous-looking prompt"), "the prompt is never read as a flag");

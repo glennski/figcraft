@@ -8,7 +8,7 @@
 //! An invite (or share) link names a session's endpoint, its file and a token:
 //! `figcraft://join?host=<host:port>&file=<id>&token=<secret>` for a plain `ws://` endpoint at `/`
 //! (what the desktop app hosts), `figcraft://join?server=<ws(s)://host[:port][/path]>&file=…&token=…`
-//! for any endpoint (a `figcraft-server` behind a TLS reverse proxy, under a path), or the same
+//! for any endpoint (a `reissbrett-server` behind a TLS reverse proxy, under a path), or the same
 //! session as a WebSocket URL `ws(s)://host[:port][/path]?file=<id>&token=<secret>`.
 //!
 //! The token never travels in the WebSocket request (a proxy's logs would keep it): the client
@@ -32,7 +32,7 @@ use base64::Engine as _;
 pub struct Endpoint {
     /// `host:port` (an IP address, `[v6]:port`, or a host name).
     pub host: String,
-    /// The path it answers on: `/`, or a reverse proxy's prefix (`/figcraft/`).
+    /// The path it answers on: `/`, or a reverse proxy's prefix (`/reissbrett/`).
     pub path: String,
     /// `wss://`: TLS (a reverse proxy in front of the server, or an app's own certificate).
     pub secure: bool,
@@ -301,7 +301,7 @@ impl Invite {
         };
         let get = |k: &str| query.iter().find(|(key, _)| key == k).map(|(_, v)| v.clone());
         if let Some(code) = get("code") {
-            let code = figcraft_collab::code::normalize(&code).ok().filter(|c| c.len() == figcraft_collab::code::ONLINE_LEN);
+            let code = reissbrett_collab::code::normalize(&code).ok().filter(|c| c.len() == reissbrett_collab::code::ONLINE_LEN);
             let code = code.ok_or("the link's join code isn't one")?;
             return Ok((Invite { server, file: String::new(), token: String::new() }, Some(Lookup::Code(code))));
         }

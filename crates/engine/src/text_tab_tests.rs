@@ -3,7 +3,7 @@
 //! all of its text selected; hidden and locked text is passed over, and at either end the key
 //! does nothing.
 
-use figcraft_doc::NodeId;
+use reissbrett_doc::NodeId;
 use serde_json::{Value, json};
 
 use crate::Session;

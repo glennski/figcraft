@@ -1,7 +1,7 @@
 //! Browser boundary for desktop-only Penpot conversion.
 
 use crate::FormatError;
-use figcraft_doc::Document;
+use reissbrett_doc::Document;
 
 /// Penpot imports require the desktop converter.
 pub fn import(_bytes: &[u8]) -> Result<(Document, Vec<String>), FormatError> {

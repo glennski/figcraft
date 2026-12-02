@@ -6,15 +6,15 @@
 use std::sync::{Arc, Mutex};
 
 use egui::{Shape, pos2};
-use figcraft_engine::figcraft_collab::message::ClientMsg;
-use figcraft_engine::live::{
+use reissbrett_engine::live::{
     AccountFile, Event as LiveEvent, FilesReply, FilesReq, HostOptions, LiveLink, NetReply, NetRequest, Presence, SessionInfo,
 };
+use reissbrett_engine::reissbrett_collab::message::ClientMsg;
 use serde_json::json;
 
 use crate::live_tests::{Harness, has_text, text_center, texts};
 
-const SERVER: &str = "wss://figcraft.test/";
+const SERVER: &str = "wss://reissbrett.test/";
 
 /// What the scripted server keeps and was asked, and the answers the link hands out next.
 #[derive(Default)]
@@ -142,7 +142,7 @@ fn a_row_opens_its_file_as_a_session_of_the_account() {
     let (mut h, script) = harness(vec![file("f1", "Mood board")]);
     let shapes = h.frames(1);
     let shapes = click(&mut h, &shapes, "Mood board");
-    assert_eq!(script.lock().unwrap().joined, ["figcraft://join?server=wss://figcraft.test/&file=f1&account=1"]);
+    assert_eq!(script.lock().unwrap().joined, ["figcraft://join?server=wss://reissbrett.test/&file=f1&account=1"]);
     assert!(has_text(&shapes, "Joining…") && h.app.ui.home, "still on the home screen while it joins");
     assert_eq!(h.app.session.live.iter().filter(|l| l.account.as_deref() == Some("f1")).count(), 1);
 }
@@ -153,7 +153,7 @@ fn new_file_makes_one_on_the_server_and_opens_it() {
     let shapes = h.frames(1);
     let shapes = click(&mut h, &shapes, "New file");
     assert_eq!(script.lock().unwrap().asked.last(), Some(&FilesReq::Create { name: "Untitled".into() }));
-    assert_eq!(script.lock().unwrap().joined, ["figcraft://join?server=wss://figcraft.test/&file=n2&account=1"]);
+    assert_eq!(script.lock().unwrap().joined, ["figcraft://join?server=wss://reissbrett.test/&file=n2&account=1"]);
     assert!(has_text(&shapes, "Joining…"), "{:?}", names(&shapes));
 }
 

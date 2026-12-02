@@ -1,6 +1,6 @@
 use egui::accesskit::{Node, Role};
 use egui::{Key, Pos2, pos2};
-use figcraft_doc::proto::PrototypeSettings;
+use reissbrett_doc::proto::PrototypeSettings;
 use serde_json::{Value, json};
 
 use crate::present_tests::{Ui, id, setup};
@@ -161,7 +161,7 @@ fn a_tab_whose_file_closed_leaves_the_file_in_front_alone() {
 #[test]
 fn a_saved_file_opened_again_gets_its_tab_back() {
     let (mut u, a, ..) = setup();
-    let dir = std::env::temp_dir().join(format!("figcraft-present-tab-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("reissbrett-present-tab-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("Proto.figcraft").to_string_lossy().to_string();
     u.run("file.saveAs", json!({"path": path}));

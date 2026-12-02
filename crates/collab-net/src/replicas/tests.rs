@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use figcraft_engine::replica::{Part, ReplicaStore, Scope};
+use reissbrett_engine::replica::{Part, ReplicaStore, Scope};
 
 use super::FileReplicas;
 
@@ -9,7 +9,7 @@ struct Dir(PathBuf);
 impl Dir {
     fn new(tag: &str) -> Dir {
         let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_nanos());
-        let dir = std::env::temp_dir().join("figcraft-replica-tests").join(format!("{tag}-{}-{nanos}", std::process::id()));
+        let dir = std::env::temp_dir().join("reissbrett-replica-tests").join(format!("{tag}-{}-{nanos}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         Dir(dir)
     }

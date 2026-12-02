@@ -1,9 +1,9 @@
 [package]
-name = "figcraft-format"
+name = "reissbrett-format"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "FigCraft native file format (.figcraft: zip of document.json + images), image import helpers, REST API file JSON import and .fig import"
+description = "Reissbrett native file format (.figcraft: zip of document.json + images), image import helpers, REST API file JSON import and .fig import"
 
 [lints]
 workspace = true
@@ -13,9 +13,9 @@ workspace = true
 test-support = ["craft-video/h264-encode"]
 
 [dependencies]
-figcraft-doc = { workspace = true }
-figcraft-pathops = { workspace = true }
-figcraft-layout = { workspace = true }
+reissbrett-doc = { workspace = true }
+reissbrett-pathops = { workspace = true }
+reissbrett-layout = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 flate2 = { workspace = true }

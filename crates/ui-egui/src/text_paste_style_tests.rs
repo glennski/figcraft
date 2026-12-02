@@ -1,11 +1,11 @@
-//! Pasting into a text edit: characters FigCraft copied keep their formatting, while
+//! Pasting into a text edit: characters Reißbrett copied keep their formatting, while
 //! Shift/Alt+Cmd/Ctrl+V and text from other apps take the style at the caret.
 use std::cell::RefCell;
 use std::rc::Rc;
 
 use egui::{Event, Key, Modifiers};
-use figcraft_doc::{NodeId, TextData};
-use figcraft_engine::{Session, textedit};
+use reissbrett_doc::{NodeId, TextData};
+use reissbrett_engine::{Session, textedit};
 use serde_json::json;
 
 use crate::layers_drag_tests::Ui;
@@ -74,18 +74,18 @@ fn text_copied_elsewhere_pastes_in_the_style_at_the_caret() {
     u.frame(vec![Event::Paste("From a browser".into())]);
     let t = text(&u, target);
     assert_eq!(t.characters, "TargetFrom a browser");
-    assert!(t.runs.is_empty(), "nothing FigCraft copied: plain text");
+    assert!(t.runs.is_empty(), "nothing Reißbrett copied: plain text");
 }
 
 fn painted(s: &mut Session, id: NodeId, hex: &str) {
-    let paint = figcraft_color::Paint::solid(figcraft_color::Color::from_hex(hex).unwrap());
+    let paint = reissbrett_color::Paint::solid(reissbrett_color::Color::from_hex(hex).unwrap());
     s.ds_mut().unwrap().doc_mut().get_mut(id).unwrap().fills = vec![paint];
 }
 
-fn color_at(u: &Ui, id: NodeId, i: usize) -> Option<figcraft_color::Color> {
+fn color_at(u: &Ui, id: NodeId, i: usize) -> Option<reissbrett_color::Color> {
     let n = u.app.session.doc().unwrap().node(id).unwrap();
     let fills = n.kind.text().unwrap().style_at(i).fills.clone().unwrap_or_else(|| n.fills.clone());
-    fills.first().and_then(figcraft_color::Paint::solid_color)
+    fills.first().and_then(reissbrett_color::Paint::solid_color)
 }
 
 fn red_source_and_black_target() -> (Ui, NodeId, NodeId) {
@@ -109,8 +109,8 @@ fn copied_characters_keep_the_colour_of_their_layer() {
     textedit::begin(&mut u.app.session, target, Some(6), false).unwrap();
     u.frame(vec![Event::Paste("Red".into())]);
     assert_eq!(text(&u, target).characters, "TargetRed");
-    assert_eq!(color_at(&u, target, 6), figcraft_color::Color::from_hex("#FF0000"), "the copied characters stay red");
-    assert_eq!(color_at(&u, target, 0), figcraft_color::Color::from_hex("#000000"), "the target's own text stays black");
+    assert_eq!(color_at(&u, target, 6), reissbrett_color::Color::from_hex("#FF0000"), "the copied characters stay red");
+    assert_eq!(color_at(&u, target, 0), reissbrett_color::Color::from_hex("#000000"), "the target's own text stays black");
     assert_eq!(text(&u, target).style_at(6).font_size, 24.0);
 }
 
@@ -124,7 +124,7 @@ fn a_copied_text_layer_pastes_into_an_edit_with_its_look() {
     let t = text(&u, target);
     assert_eq!(t.characters, "TargetRed");
     assert_eq!(t.style_at(6).font_size, 24.0);
-    assert_eq!(color_at(&u, target, 6), figcraft_color::Color::from_hex("#FF0000"));
+    assert_eq!(color_at(&u, target, 6), reissbrett_color::Color::from_hex("#FF0000"));
     assert_eq!(t.style_at(0).font_size, 12.0);
 }
 

@@ -5,7 +5,7 @@
 //! laid out for it. Everything written reads back; what the format can't say is written as its
 //! value with a warning; damaged files never panic.
 
-use figcraft_doc::{Collection, ColorOperand, Mode, Style, StyleKind, Variable, VariableType, VariableValue};
+use reissbrett_doc::{Collection, ColorOperand, Mode, Style, StyleKind, Variable, VariableType, VariableValue};
 use serde_json::json;
 
 use super::*;
@@ -1016,7 +1016,7 @@ fn junk_style_definitions_and_orders_never_panic() {
     }
 }
 
-/// Local only (`FIGCRAFT_FIG_SAMPLES`): each sample's variables, modes, bindings, styles and style
+/// Local only (`REISSBRETT_FIG_SAMPLES`): each sample's variables, modes, bindings, styles and style
 /// links come back the same after an export and another import.
 #[test]
 fn local_samples_keep_their_variables_and_styles() {
@@ -1249,7 +1249,7 @@ fn a_scaled_instance_keeps_reset_lists_above_a_changed_style_link() {
 /// The checkbox toggles the imported variable before choosing its status branch.
 #[test]
 fn checkbox_variable_and_conditional_actions_round_trip() {
-    use figcraft_doc::proto::{ConditionalBlock, Expr, ExprOp};
+    use reissbrett_doc::proto::{ConditionalBlock, Expr, ExprOp};
 
     let mut doc = Document::new("Checkbox");
     let page = doc.first_page().unwrap();
@@ -1319,7 +1319,7 @@ fn checkbox_variable_and_conditional_actions_round_trip() {
 /// An unrepresentable condition leaves other actions in the interaction intact.
 #[test]
 fn overdeep_conditional_is_omitted_without_losing_the_export() {
-    use figcraft_doc::proto::{ConditionalBlock, Expr, ExprOp, MAX_EXPR_DEPTH};
+    use reissbrett_doc::proto::{ConditionalBlock, Expr, ExprOp, MAX_EXPR_DEPTH};
 
     let mut doc = Document::new("Depth");
     let frame = doc.create(doc.first_page().unwrap(), NodeKind::Frame, "Trigger", 0.0, 0.0, 100.0, 100.0).unwrap();
@@ -1351,7 +1351,7 @@ fn overdeep_conditional_is_omitted_without_losing_the_export() {
 /// The longest conditions with a variable-reference leaf survive at each tested nesting level.
 #[test]
 fn conditional_expression_depth_boundary_round_trips() {
-    use figcraft_doc::proto::{ConditionalBlock, Expr, ExprOp};
+    use reissbrett_doc::proto::{ConditionalBlock, Expr, ExprOp};
 
     let conditional = |condition, action| Action::Conditional { blocks: vec![ConditionalBlock { condition, actions: vec![action] }] };
     let nested_action = |depth, operators, variable: String| {
@@ -1393,7 +1393,7 @@ fn conditional_expression_depth_boundary_round_trips() {
 
 #[test]
 fn instance_override_conditions_respect_the_kiwi_depth_limit() {
-    use figcraft_doc::proto::{ConditionalBlock, Expr, ExprOp};
+    use reissbrett_doc::proto::{ConditionalBlock, Expr, ExprOp};
 
     let (mut doc, [same, resized, _]) = sized();
     doc.variables.collections.push(Collection {

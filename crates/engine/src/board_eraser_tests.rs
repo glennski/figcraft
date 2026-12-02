@@ -1,8 +1,8 @@
 //! The Eraser's two modes (#2641): the stroke eraser takes whole strokes, the point eraser cuts
 //! only the part of a stroke under it, in one undo step; `tool.eraser {mode, size}`.
 
-use figcraft_doc::{BoardItem, NodeKind};
-use figcraft_geom::Rect;
+use reissbrett_doc::{BoardItem, NodeKind};
+use reissbrett_geom::Rect;
 use serde_json::json;
 
 use crate::Session;
@@ -85,7 +85,7 @@ fn the_point_eraser_only_takes_ink() {
     };
     let (small, large) = (gap(&mut s, "small", 500.0), gap(&mut s, "large", 700.0));
     assert!(large < small, "a large eraser cuts a wider gap: {large} left vs {small}");
-    assert!(s.doc().unwrap().contains(figcraft_doc::NodeId(shape["id"].as_u64().unwrap())), "the shape stays");
+    assert!(s.doc().unwrap().contains(reissbrett_doc::NodeId(shape["id"].as_u64().unwrap())), "the shape stays");
     // A short stroke under the eraser goes whole.
     s.execute("tool.set", &json!({"tool": "marker"})).unwrap();
     for (k, x) in [(PointerKind::Down, 1000.0), (PointerKind::Move, 1002.0), (PointerKind::Up, 1004.0)] {

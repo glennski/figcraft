@@ -6,7 +6,7 @@ create_dmg() {
   # makehybrid -hfs synthesizes FinderInfo on resources (even plain .txt files), invalidating
   # strict bundle verification. create preserves the signed app's metadata. It attaches a
   # temporary device internally: retry transient "Resource busy" failures on release runners.
-  retry hdiutil create -ov -fs HFS+ -volname FigCraft -srcfolder "$stage" \
+  retry hdiutil create -ov -fs HFS+ -volname Reissbrett -srcfolder "$stage" \
     -format UDZO -imagekey zlib-level=9 "$image"
 }
 
@@ -16,7 +16,7 @@ verify_dmg_app() (
   set -euo pipefail
   image="$1"
   notarized="${2:-0}"
-  check_work="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/figcraft-dmg-check.XXXXXX")"
+  check_work="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/reissbrett-dmg-check.XXXXXX")"
   mounted=0
   # Invoked by the EXIT trap, including failures under errexit. ShellCheck 0.9 calls the
   # nested callback unreachable (SC2317); 0.11 calls it unused (SC2329).
@@ -42,7 +42,7 @@ verify_dmg_app() (
     local app="$1"
     # Require the app directory itself, not a link to a signed app outside the image.
     if [[ -L "$app" || ! -d "$app" ]]; then
-      echo "error: DMG has no FigCraft.app: $app" >&2
+      echo "error: DMG has no Reissbrett.app: $app" >&2
       return 1
     fi
     codesign --verify --deep --strict --verbose=2 "$app"
@@ -52,7 +52,7 @@ verify_dmg_app() (
     fi
   }
 
-  check_app "$check_work/mounted/FigCraft.app"
-  ditto "$check_work/mounted/FigCraft.app" "$check_work/copied/FigCraft.app"
-  check_app "$check_work/copied/FigCraft.app"
+  check_app "$check_work/mounted/Reissbrett.app"
+  ditto "$check_work/mounted/Reissbrett.app" "$check_work/copied/Reissbrett.app"
+  check_app "$check_work/copied/Reissbrett.app"
 )

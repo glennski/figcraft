@@ -1,6 +1,6 @@
 //! Auto-pan: a drag that holds the pointer near the canvas's edge, or past it, pans the view
 //! toward it, steadily while the pointer stays still (#2015). The rule lives in
-//! [`figcraft_engine::ViewState::autopan_velocity`]; this applies it once a frame.
+//! [`reissbrett_engine::ViewState::autopan_velocity`]; this applies it once a frame.
 
 use egui::{Context, Pos2};
 
@@ -18,7 +18,7 @@ pub(crate) fn pan(app: &mut FigApp, ctx: &Context, pos: Pos2) -> bool {
     let min = app.canvas.rect.min;
     let (px, py) = (f64::from(pos.x - min.x), f64::from(pos.y - min.y));
     let Ok(ds) = app.session.ds_mut() else { return false };
-    let (vx, vy) = figcraft_engine::ViewState::autopan_velocity(px, py, ds.view.vw, ds.view.vh);
+    let (vx, vy) = reissbrett_engine::ViewState::autopan_velocity(px, py, ds.view.vw, ds.view.vh);
     if vx == 0.0 && vy == 0.0 {
         return false;
     }
@@ -32,7 +32,7 @@ pub(crate) fn pan(app: &mut FigApp, ctx: &Context, pos: Pos2) -> bool {
 }
 
 /// The drag under way pans at the edge: a primary drag of the Move or a drawing tool that
-/// [`figcraft_engine::tools::ToolState::autopans`] allows, with no text being edited. Not while a
+/// [`reissbrett_engine::tools::ToolState::autopans`] allows, with no text being edited. Not while a
 /// manual pan (Space, or the middle button) is under way: that pan can carry the pointer off the
 /// canvas, where the view must follow the pointer, not the edge speed.
 pub(super) fn wanted(app: &FigApp, ctx: &Context) -> bool {
@@ -48,7 +48,7 @@ pub(super) fn wanted(app: &FigApp, ctx: &Context) -> bool {
 #[cfg(test)]
 mod tests {
     use egui::{Context, Pos2, RawInput, pos2};
-    use figcraft_engine::Session;
+    use reissbrett_engine::Session;
 
     use crate::layers_drag_tests::Ui;
 
@@ -69,7 +69,7 @@ mod tests {
     #[test]
     fn a_manual_pan_during_a_drag_does_not_autopan() {
         let mut u = Ui::new(Session::new());
-        let id = figcraft_engine::params::id_of(
+        let id = reissbrett_engine::params::id_of(
             &u.app.session.execute("shape.rectangle", &serde_json::json!({"x": 0, "y": 0, "width": 100, "height": 50})).unwrap()["id"],
         );
         assert!(id.is_some());

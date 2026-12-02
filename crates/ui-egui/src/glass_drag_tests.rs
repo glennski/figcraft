@@ -5,7 +5,7 @@
 use std::time::Duration;
 
 use egui::{Event, vec2};
-use figcraft_engine::Session;
+use reissbrett_engine::Session;
 use serde_json::json;
 
 use crate::canvas_drag_tests::{drag_frames, settle};
@@ -14,7 +14,7 @@ use crate::layers_drag_tests::Ui;
 #[test]
 fn a_dragged_glass_pane_is_rendered_again_where_it_is_without_a_canvas_render() {
     let mut s = Session::new();
-    let id = |v: serde_json::Value| figcraft_engine::params::id_of(&v["id"]).unwrap();
+    let id = |v: serde_json::Value| reissbrett_engine::params::id_of(&v["id"]).unwrap();
     for (i, fill) in ["#e03030", "#2040e0", "#20c060", "#f0c830"].iter().enumerate() {
         s.execute("shape.rectangle", &json!({"x": 60 * i, "y": 0, "width": 60, "height": 400, "props": {"fill": fill}})).unwrap();
     }

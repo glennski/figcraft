@@ -4,10 +4,10 @@
 //! layer guid within one file, or the library key). Payloads are synthetic, built in code.
 
 use base64::Engine as _;
-use figcraft_format::fig::kiwi::Kv;
+use reissbrett_format::fig::kiwi::Kv;
 use serde_json::json;
 
-use figcraft_doc::NodeKind;
+use reissbrett_doc::NodeKind;
 
 use super::{NodeId, Session, params};
 use crate::cmd::edit::{CLIP_CLOSE, CLIP_OPEN};
@@ -70,7 +70,7 @@ fn payload_instance(id: u64, key: Option<&'static str>, with_main: bool) -> Vec<
 }
 
 fn html(nodes: Vec<Kv<'static>>, file: &str) -> String {
-    let bytes = figcraft_format::fig::pack_canvas(&schema(), &o(vec![("nodeChanges", Kv::Array(nodes))])).expect("packs");
+    let bytes = reissbrett_format::fig::pack_canvas(&schema(), &o(vec![("nodeChanges", Kv::Array(nodes))])).expect("packs");
     let meta = B64.encode(json!({"fileKey": file}).to_string());
     format!(
         r#"<meta charset="utf-8"><span data-metadata="<!--(figmeta){meta}(/figmeta)-->"></span><span data-buffer="<!--{CLIP_OPEN}{}{CLIP_CLOSE}-->"></span>"#,
@@ -331,7 +331,7 @@ fn a_nested_instance_inside_a_pasted_main_links_too() {
 fn a_duplicated_main_does_not_take_later_pastes() {
     let mut s = Session::new();
     let main = ids(&paste(&mut s, html(payload_main(20, Some("btn")), "F1")))[0];
-    // An instance, detached, then made a component: a copy of the main that FigCraft made.
+    // An instance, detached, then made a component: a copy of the main that Reißbrett made.
     let inst = ids(&s.execute("edit.duplicate", &json!({"ids": [main]})).unwrap())[0];
     s.execute("component.detach", &json!({"ids": [inst]})).unwrap();
     s.execute("component.create", &json!({"ids": [inst]})).unwrap();
@@ -366,7 +366,7 @@ fn fig_file(main_name: &str) -> String {
     v.push(node(20, Some((1, "!")), "SYMBOL", main_name, vec![("size", xy(40.0, 20.0)), ("key", Kv::Str("lib".into()))]));
     v.push(node(21, Some((20, "!")), "RECTANGLE", "Face", vec![("size", xy(40.0, 20.0))]));
     v.push(instance_of(30, 20, 1, "\""));
-    let bytes = figcraft_format::fig::pack_canvas(&schema(), &o(vec![("nodeChanges", Kv::Array(v))])).expect("packs");
+    let bytes = reissbrett_format::fig::pack_canvas(&schema(), &o(vec![("nodeChanges", Kv::Array(v))])).expect("packs");
     B64.encode(bytes)
 }
 
@@ -412,13 +412,13 @@ fn a_main_from_an_opened_file_is_not_matched_to_a_pasted_one() {
 
 /// The export schema, with the library `key` field the payloads of a library's components carry.
 fn schema() -> String {
-    let schema = figcraft_format::fig::EXPORT_SCHEMA.replacen("message NodeChange ", "message NodeChange string key=9999, ", 1);
-    assert_ne!(schema, figcraft_format::fig::EXPORT_SCHEMA, "the key field was injected");
+    let schema = reissbrett_format::fig::EXPORT_SCHEMA.replacen("message NodeChange ", "message NodeChange string key=9999, ", 1);
+    assert_ne!(schema, reissbrett_format::fig::EXPORT_SCHEMA, "the key field was injected");
     schema
 }
 
 fn data(nodes: Vec<Kv<'static>>) -> String {
-    B64.encode(figcraft_format::fig::pack_canvas(&schema(), &o(vec![("nodeChanges", Kv::Array(nodes))])).expect("packs"))
+    B64.encode(reissbrett_format::fig::pack_canvas(&schema(), &o(vec![("nodeChanges", Kv::Array(nodes))])).expect("packs"))
 }
 
 fn paste_data(s: &mut Session, data: String, file: Option<&str>) -> serde_json::Value {

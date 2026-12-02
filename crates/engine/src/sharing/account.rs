@@ -1,4 +1,4 @@
-//! A server account (`docs/server-accounts.md`): the app connects to a `figcraft-server` with an
+//! A server account (`docs/server-accounts.md`): the app connects to a `reissbrett-server` with an
 //! email and password, or in the system browser, and keeps only a refresh token on this computer.
 //!
 //! The engine holds no credentials. The network link does the sign-in ([`AccountReq`] through
@@ -152,7 +152,7 @@ fn connect(s: &mut Session, p: &Value) -> Result<Value> {
     let url = req_string(CMD, p, "url")?;
     let url = url.trim();
     if url.is_empty() {
-        return Err(bad(CMD, "`url` is the server's address (https://figcraft.example.com)"));
+        return Err(bad(CMD, "`url` is the server's address (https://reissbrett.example.com)"));
     }
     let (email, password) = (string(p, "email").map(|e| e.trim().to_string()), string(p, "password"));
     let req = match (email, password) {
@@ -239,7 +239,7 @@ pub fn specs() -> Vec<CommandSpec> {
         spec!(
             "account.connect",
             "Connect server account",
-            "{url (the server: host, host:port or http(s)://…), email?, password? (both: sign in with them; neither: the app opens the browser to confirm, which only the Connect button in Preferences starts, so any other caller gets requested: \"ui\": the app shows Preferences at the account when a person asked, the control channel and MCP open nothing)} → {connected, server, name, email, files, plainHttp (the password and files travel unencrypted), connecting, problem, requested?}: connects the app to a figcraft-server account (docs/server-accounts.md). Only a refresh token is kept on this computer (the settings folder, readable by you alone); the password is never kept and no result, log or summary carries a token or a password",
+            "{url (the server: host, host:port or http(s)://…), email?, password? (both: sign in with them; neither: the app opens the browser to confirm, which only the Connect button in Preferences starts, so any other caller gets requested: \"ui\": the app shows Preferences at the account when a person asked, the control channel and MCP open nothing)} → {connected, server, name, email, files, plainHttp (the password and files travel unencrypted), connecting, problem, requested?}: connects the app to a reissbrett-server account (docs/server-accounts.md). Only a refresh token is kept on this computer (the settings folder, readable by you alone); the password is never kept and no result, log or summary carries a token or a password",
             false,
             connect
         ),
@@ -253,7 +253,7 @@ pub fn specs() -> Vec<CommandSpec> {
         spec!(
             "account.status",
             "Server account status",
-            "{refresh? (true: ask the server too, which also renews an expired sign-in; default false: what this computer knows, no network)} → {connected, signedIn (the same), server, name, email, files (null until the server was asked), plainHttp, connecting, problem}: no token or password. The browser build served by a figcraft-server with accounts is signed in by its page instead: there the answer is {signedIn: true, connected: true, server (its WebSocket address), host, name, email, files (how many were listed, or null: not asked yet), problem (why the server couldn't be asked last time, or null)}, and `signedIn: false` when it isn't signed in to any",
+            "{refresh? (true: ask the server too, which also renews an expired sign-in; default false: what this computer knows, no network)} → {connected, signedIn (the same), server, name, email, files (null until the server was asked), plainHttp, connecting, problem}: no token or password. The browser build served by a reissbrett-server with accounts is signed in by its page instead: there the answer is {signedIn: true, connected: true, server (its WebSocket address), host, name, email, files (how many were listed, or null: not asked yet), problem (why the server couldn't be asked last time, or null)}, and `signedIn: false` when it isn't signed in to any",
             false,
             status
         ),

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build FigCraft for macOS on this Mac, for a local test. A thin wrapper around package.sh and
+# Build Reissbrett for macOS on this Mac, for a local test. A thin wrapper around package.sh and
 # verify.sh: it checks the toolchain first, tells you what is missing and how to get it (it
 # installs nothing itself), builds, verifies and prints where the .dmg is.
 #
@@ -12,7 +12,7 @@
 #   --universal      both Apple architectures, as the release ships
 #   --web            also check for trunk and build the browser client (packaging/web/package.sh)
 #   --server-image   also build the Linux server image for this Mac's architecture with
-#                    docker buildx, tagged figcraft-server:local
+#                    docker buildx, tagged reissbrett-server:local
 #   --check-only     check the toolchain and stop
 #
 # Signing (env), exactly as package.sh reads them:
@@ -122,7 +122,7 @@ paths="$(
 )"
 VERSION="${paths%%|*}"
 DIST="${paths#*|}"
-DMG="$DIST/figcraft-$VERSION-macos-$ARCH.dmg"
+DMG="$DIST/reissbrett-$VERSION-macos-$ARCH.dmg"
 
 if [[ "$WEB" = 1 ]]; then
   "$REPO/packaging/web/package.sh"
@@ -130,18 +130,18 @@ fi
 
 if [[ "$SERVER_IMAGE" = 1 ]]; then
   # No --platform: buildx builds for this Mac's architecture, so the image runs here natively.
-  echo "==> figcraft-server image for $HOST_ARCH"
-  docker buildx build --load -f "$REPO/packaging/server/Dockerfile" -t figcraft-server:local "$REPO"
+  echo "==> reissbrett-server image for $HOST_ARCH"
+  docker buildx build --load -f "$REPO/packaging/server/Dockerfile" -t reissbrett-server:local "$REPO"
 fi
 
 # ---- result ------------------------------------------------------------------------------------
 echo
 echo "==> Done."
 echo "    DMG:  $DMG"
-echo "    Open: open \"$DMG\"   then drag FigCraft to Applications."
+echo "    Open: open \"$DMG\"   then drag Reissbrett to Applications."
 if [[ -z "${MACOS_SIGN_IDENTITY:-}" ]]; then
-  echo "    Ad-hoc signed: if macOS blocks it, right-click FigCraft, Open (or: xattr -dr com.apple.quarantine /Applications/FigCraft.app)."
+  echo "    Ad-hoc signed: if macOS blocks it, right-click Reissbrett, Open (or: xattr -dr com.apple.quarantine /Applications/Reissbrett.app)."
 fi
 if [[ "$SERVER_IMAGE" = 1 ]]; then
-  echo "    Server: docker run --rm -p 47900:47900 -v figcraft-data:/data figcraft-server:local"
+  echo "    Server: docker run --rm -p 47900:47900 -v reissbrett-data:/data reissbrett-server:local"
 fi

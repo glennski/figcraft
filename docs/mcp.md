@@ -1,6 +1,6 @@
-# FigCraft MCP server
+# Reißbrett MCP server
 
-FigCraft ships a [Model Context Protocol](https://modelcontextprotocol.io) server so AI agents can
+Reißbrett ships a [Model Context Protocol](https://modelcontextprotocol.io) server so AI agents can
 design with it: create and edit layers, run any menu command, inspect the result as JSON and look at
 it as a PNG. It speaks newline-delimited JSON-RPC 2.0 over stdio (MCP protocol `2025-06-18`;
 `2025-03-26` and `2024-11-05` clients are accepted too).
@@ -10,33 +10,33 @@ enforced while reading: an oversized or unterminated frame stops at the first ex
 JSON-RPC error `-32600` (`message too large`, null id), and closes the stdio session without reading
 the rest or dispatching later requests. Lines within the limit keep the same JSON-RPC behavior.
 
-The server lives in `crates/mcp` (`figcraft-mcp`) and is started by the CLI:
+The server lives in `crates/mcp` (`reissbrett-mcp`) and is started by the CLI:
 
 | Command | Backend |
 |---|---|
-| `figcraft-cli mcp` | **The open app, through the ArtCraft Launcher**: while the launcher's *Settings › AI agents › Let AI agents use Craft apps* names FigCraft, each call goes to the open FigCraft window (it is started when closed), otherwise headless. Without the switch: headless. |
-| `figcraft-cli mcp --headless` | **Headless**: an in-process engine session with one untitled document. No window; renders with the CPU renderer. |
-| `figcraft-cli mcp --attach <port>` | **Attached**: drives a running FigCraft app through its control channel (`figcraft --control <port>`). The user sees every change live. |
+| `reissbrett-cli mcp` | **The open app, through the ArtCraft Launcher**: while the launcher's *Settings › AI agents › Let AI agents use Craft apps* names Reißbrett, each call goes to the open Reißbrett window (it is started when closed), otherwise headless. Without the switch: headless. |
+| `reissbrett-cli mcp --headless` | **Headless**: an in-process engine session with one untitled document. No window; renders with the CPU renderer. |
+| `reissbrett-cli mcp --attach <port>` | **Attached**: drives a running Reißbrett app through its control channel (`reissbrett --control <port>`). The user sees every change live. |
 
 **Through the ArtCraft Launcher.** The launcher's switch is the one place a person lets agents use
-the Craft apps; FigCraft has no agents switch of its own, and only the launcher writes MCP client
-configurations (its one `ArtCraft` entry reaches every app). While the switch names FigCraft (with
+the Craft apps; Reißbrett has no agents switch of its own, and only the launcher writes MCP client
+configurations (its one `ArtCraft` entry reaches every app). While the switch names Reißbrett (with
 the suite's `AI-MCP` flag on), the app listens on a free loopback port with a per-launch token and
-publishes `agent-connection.json` in its settings folder; `figcraft-cli mcp` reads that file before
+publishes `agent-connection.json` in its settings folder; `reissbrett-cli mcp` reads that file before
 every call, so the client's configuration holds no port and no token, and the app may start, quit or
 restart while the client stays connected. Turning the switch off stops the listener and removes the
 file, with no restart. A Nightly never listens. What agents ask the window to read or write is confined
-to the agent folder (`Documents/ArtCraft/Agents/FigCraft`, made when missing), unless the app was
+to the agent folder (`Documents/ArtCraft/Agents/Reißbrett`, made when missing), unless the app was
 started with automation roots of its own, which apply instead. A call that finds no window starts
-FigCraft and waits for it. A session without a window uses the automation roots given to the command, or else the agent
-folders (`Documents/ArtCraft/Agents/FigCraft`). Without the switch, plain `mcp` runs headless and
+Reißbrett and waits for it. A session without a window uses the automation roots given to the command, or else the agent
+folders (`Documents/ArtCraft/Agents/Reißbrett`). Without the switch, plain `mcp` runs headless and
 needs both roots, as before.
 
 `--attach` also takes `host:port`. The control channel only listens on 127.0.0.1, and every
 connection shows the app's per-launch token first: `--attach` reads it from the token file the app
-wrote for that port (or `FIGCRAFT_CONTROL_TOKEN`; see [control-protocol.md](control-protocol.md)). The app takes up
+wrote for that port (or `REISSBRETT_CONTROL_TOKEN`; see [control-protocol.md](control-protocol.md)). The app takes up
 to 60 s over each request; `--timeout SECONDS` (1–600) raises that for a client that sends big
-batches: `figcraft-cli mcp --attach 7979 --timeout 300`. Headless has no such limit.
+batches: `reissbrett-cli mcp --attach 7979 --timeout 300`. Headless has no such limit.
 
 While an attached agent works, the app shows where, as it shows a person in a live session: its
 avatar, in a colour of its own and named as its comments are signed ("Claude (agent)", see
@@ -80,16 +80,16 @@ of the window itself (`screenshot` with `window`) needs it on screen: it is then
 
 ### Confining file access
 
-The roots below belong to the **headless** side: the session `figcraft-cli mcp` runs itself, with
+The roots below belong to the **headless** side: the session `reissbrett-cli mcp` runs itself, with
 no window. A server attached with `--attach` runs the commands inside the app instead, so the app
 confines them — from the flags it was started with, not from anything passed to the CLI.
 
 ```sh
-figcraft-cli mcp --automation-read-root /work/project --automation-write-root /work/project/out
+reissbrett-cli mcp --automation-read-root /work/project --automation-write-root /work/project/out
 ```
 
 ```json
-{"mcpServers": {"figcraft": {"command": "/path/to/figcraft-cli",
+{"mcpServers": {"reissbrett": {"command": "/path/to/reissbrett-cli",
   "args": ["mcp", "--automation-read-root", "/work/project", "--automation-write-root", "/work/project/out"]}}}
 ```
 
@@ -136,7 +136,7 @@ Each may be given more than once, as `--flag DIR` or `--flag=DIR`:
   refused too. A local volume's `\\?\Volume{…}\` path is let through. A link whose text is a native NT name
   (`\Device\…`, `\??\…`, `\GLOBAL??\…`) is refused as a device path, and so is a name that ends in a period or a space, in a
   path or as a link's target, since Windows trims it where it looks a name up.
-- **The network:** confined calls cannot reach a FigCraft or plugin server, except for headless
+- **The network:** confined calls cannot reach a Reißbrett or plugin server, except for headless
   MCP's `collab.join`, `collab.publish` and `collab.share` to a server explicitly allowed with
   `--automation-allow-server` (below). Hosting a file (`collab.host`, `collab.share {via: "local"}`), team
   libraries on a server (`library.check` refuses, and `library.updates` / `library.list` report the
@@ -147,17 +147,17 @@ Each may be given more than once, as `--flag DIR` or `--flag=DIR`:
   reading and writing inside it reaches that file server, and saving there sends the document to
   it. Give only roots you would let the agent's files go to.
 - **Joining and publishing on one approved server (headless only):** add one or more
-  `--automation-allow-server wss://figcraft.example.com/` flags. Each URL must be a `ws://` or
+  `--automation-allow-server wss://reissbrett.example.com/` flags. Each URL must be a `ws://` or
   `wss://` server address with no query or key. A join link, or the server address of
   `collab.publish {server}` and `collab.share {via: "online", server?}`, is accepted only when its
   parsed scheme, host and port match an allowed server and its path is within that server's path
   prefix. These are the only newly permitted network operations. A server that takes files only
-  with its key gets it in the publish address (`wss://figcraft.example.com/?key=…`) or in `key`,
+  with its key gets it in the publish address (`wss://reissbrett.example.com/?key=…`) or in `key`,
   never in the allowlist. Hosting on this computer or the local network, team libraries and plugin
   directories remain blocked. Without this flag the network remains blocked, as before.
 
   A confined session publishes the document it has open, which it can only have opened from inside
-  its read roots: `open_file`, then `collab.publish {server: "wss://figcraft.example.com/?key=…"}`,
+  its read roots: `open_file`, then `collab.publish {server: "wss://reissbrett.example.com/?key=…"}`,
   and `collab.peers` has the new file's edit and view links once the upload is done.
 
   It also lets an agent join a file that was published once from the desktop app. Give headless MCP
@@ -171,8 +171,8 @@ Each may be given more than once, as `--flag DIR` or `--flag=DIR`:
   For example:
 
   ```sh
-  figcraft-cli mcp --automation-read-root /work/designs --automation-write-root /work/designs \
-    --automation-allow-server wss://figcraft.example.com/
+  reissbrett-cli mcp --automation-read-root /work/designs --automation-write-root /work/designs \
+    --automation-allow-server wss://reissbrett.example.com/
   ```
 
   The edit link is a file-specific secret; give it only to the agent and clients you trust. Use an
@@ -180,7 +180,7 @@ Each may be given more than once, as `--flag DIR` or `--flag=DIR`:
 - Not confined: the app's own folders, which no tool names (preferences, Data Recovery copies,
   plugins installed from a plugin directory, the system fonts).
 - `--attach` with either flag is a usage error: the app runs the commands, so only the app can
-  confine them. Start it with the same flags, `figcraft --control 7979 --automation-read-root DIR
+  confine them. Start it with the same flags, `reissbrett --control 7979 --automation-read-root DIR
   --automation-write-root DIR` (see [Control protocol](control-protocol.md#confining-file-access)),
   then attach as usual. The attached `screenshot` gets its PNGs from the app as data, so no
   temporary file is written anywhere.
@@ -190,28 +190,28 @@ Each may be given more than once, as `--flag DIR` or `--flag=DIR`:
 
 ### Fonts
 
-The headless server lays text out with the same fonts as the app: the fonts built into FigCraft
+The headless server lays text out with the same fonts as the app: the fonts built into Reißbrett
 plus the installed system fonts, indexed once, the first time text is laid out (a session that
 never touches text never pays for it). So text sizes, auto layout and exports match what users see
 in the app. For renders that come out the same on every machine (CI), start it with
-`figcraft-cli mcp --no-system-fonts` or set `FIGCRAFT_NO_SYSTEM_FONTS=1`: text then uses only the
+`reissbrett-cli mcp --no-system-fonts` or set `REISSBRETT_NO_SYSTEM_FONTS=1`: text then uses only the
 built-in fonts. Attached, the app's own fonts apply. The browser build has no system fonts.
 
 ## Configure a client
 
-Build the CLI first (`cargo build --release -p figcraft-cli`) and use the absolute path to
-`target/release/figcraft-cli`.
+Build the CLI first (`cargo build --release -p reissbrett-cli`) and use the absolute path to
+`target/release/reissbrett-cli`.
 
-The Linux AppImage bundles the CLI: `FigCraft.AppImage cli <args>` runs `figcraft-cli <args>`, so
-`/path/to/FigCraft.AppImage cli mcp` works wherever `/path/to/figcraft-cli mcp` appears below.
+The Linux AppImage bundles the CLI: `Reissbrett.AppImage cli <args>` runs `reissbrett-cli <args>`, so
+`/path/to/Reissbrett.AppImage cli mcp` works wherever `/path/to/reissbrett-cli mcp` appears below.
 
 ### Claude Code
 
 ```sh
 # headless (or, with the ArtCraft Launcher's agents switch on, the open app)
-claude mcp add figcraft -- /path/to/figcraft-cli mcp --automation-read-root DIR --automation-write-root DIR
-# drive the running app (start it with: figcraft --control 7979)
-claude mcp add figcraft-app -- /path/to/figcraft-cli mcp --attach 7979
+claude mcp add reissbrett -- /path/to/reissbrett-cli mcp --automation-read-root DIR --automation-write-root DIR
+# drive the running app (start it with: reissbrett --control 7979)
+claude mcp add reissbrett-app -- /path/to/reissbrett-cli mcp --attach 7979
 ```
 
 Or in a project's `.mcp.json`:
@@ -219,7 +219,7 @@ Or in a project's `.mcp.json`:
 ```json
 {
   "mcpServers": {
-    "figcraft": { "command": "/path/to/figcraft-cli", "args": ["mcp", "--automation-read-root", "/work/project", "--automation-write-root", "/work/project/out"] }
+    "reissbrett": { "command": "/path/to/reissbrett-cli", "args": ["mcp", "--automation-read-root", "/work/project", "--automation-write-root", "/work/project/out"] }
   }
 }
 ```
@@ -231,22 +231,22 @@ Or in a project's `.mcp.json`:
 ```json
 {
   "mcpServers": {
-    "figcraft": { "command": "/path/to/figcraft-cli", "args": ["mcp", "--automation-read-root", "/work/project", "--automation-write-root", "/work/project/out"] },
-    "figcraft-app": { "command": "/path/to/figcraft-cli", "args": ["mcp", "--attach", "7979"] }
+    "reissbrett": { "command": "/path/to/reissbrett-cli", "args": ["mcp", "--automation-read-root", "/work/project", "--automation-write-root", "/work/project/out"] },
+    "reissbrett-app": { "command": "/path/to/reissbrett-cli", "args": ["mcp", "--attach", "7979"] }
   }
 }
 ```
 
-On Windows, write the paths with doubled backslashes (`"C:\\Users\\me\\FigCraft\\figcraft-cli.exe"`)
+On Windows, write the paths with doubled backslashes (`"C:\\Users\\me\\Reißbrett\\reissbrett-cli.exe"`)
 or forward slashes. A configuration from before 0.19 that passes only `["mcp"]` now stops at start
 (Claude Desktop says it failed to connect, and its log for the server reads `headless mcp requires
 both --automation-read-root and --automation-write-root`): add both roots, as above, or turn on the
-ArtCraft Launcher's agents switch for FigCraft.
+ArtCraft Launcher's agents switch for Reißbrett.
 
 ### MCP over HTTP on the server
 
-A [`figcraft-server`](server.md) with accounts (`accounts = true` or `web_dir`) answers MCP at
-`https://YOUR-SERVER/mcp`, so an AI client reaches the files of a FigCraft account without
+A [`reissbrett-server`](server.md) with accounts (`accounts = true` or `web_dir`) answers MCP at
+`https://YOUR-SERVER/mcp`, so an AI client reaches the files of a Reißbrett account without
 installing anything. It is MCP's Streamable HTTP transport with JSON answers: each `POST` carries
 one JSON-RPC message or a batch; notifications are answered `202`; `GET` is `405` (the server
 never starts a stream). `initialize` answers with an `Mcp-Session-Id`, which the client sends
@@ -257,11 +257,11 @@ an account keeps at most four (a fifth takes the oldest one's place).
 URL `https://YOUR-SERVER/mcp`; in Claude Code:
 
 ```sh
-claude mcp add --transport http figcraft https://YOUR-SERVER/mcp
+claude mcp add --transport http reissbrett https://YOUR-SERVER/mcp
 ```
 
 The first request is answered `401` with a `WWW-Authenticate` header that points at the server's
-OAuth metadata, and the client opens your browser: you sign in to the FigCraft server as you
+OAuth metadata, and the client opens your browser: you sign in to the Reißbrett server as you
 always do (the password is never given to the client), see which app asks for what, and press
 *Allow*. The client gets a token that works for an hour and renews itself; it is good for `mcp`
 and, when it asked for it, `files`. *Connected apps* in your account (`/account/connections`)
@@ -278,7 +278,7 @@ Files are saved as they change; there is no *Save*.
 **What it can't.** There is no file system: `open_file` takes an id, not a path; `save_file` and
 `sync_mappings` don't exist; and every command that reads or writes a path (`file.open`,
 `file.save`, `export` with `path`, …) is refused, as are plugin directories, libraries from other
-servers and any network but the server itself. `figcraft-cli mcp` is a different thing and still
+servers and any network but the server itself. `reissbrett-cli mcp` is a different thing and still
 needs both automation roots. A token reaches only its own account: another account's file id
 is answered like a file that doesn't exist. Requests a browser makes from another site (an
 `Origin` that isn't the server's) are refused, a token may make 240 requests a minute, and a request
@@ -382,7 +382,7 @@ may be 1 MiB.
   else on the selection. New layers become the selection.
 - Colours are `"#RRGGBB"` or `"#RRGGBBAA"`. Inside fills and strokes, `color` may also be a hex
   string and gradients can be written `{"type": "linearGradient", "stops": ["#7048E8", "#1098AD"]}`;
-  the engine reads them as its paint JSON, so `run_command`, `figcraft-cli run` and the control
+  the engine reads them as its paint JSON, so `run_command`, `reissbrett-cli run` and the control
   channel take them too. Effects passed through the MCP tools may use hex `color` strings as well.
 - **Blend modes**: `blend` on a layer (`node.set`) or a paint (`fill.set` / `stroke.set`) is a
   menu label or CSS keyword (`"Normal"`, `"pass through"`, `"multiply"`, `"plusDarker"`, ...;
@@ -557,11 +557,11 @@ a later step can use `{"$step": 0, "field": "ids/0"}` to target the first match.
 | `export_assets {ids?, dir?, dryRun?}` | Write the selection's images and vectors into `dir` as files named by their content: see [Asset handoff](#asset-handoff). |
 | `compare_design {image, id?, density?, tolerance?}` | Compare a capture of the built page with a frame, on this computer: see [Visual verification](#visual-verification). |
 | `component_mappings {ids?, unmapped?, root?}` | Which code component each design component is: `import`, `name`, `source` (and `sourceFound` under `root`, default the server's folder), a ready `snippet`, `properties` with variants, and `values` that need translating. |
-| `sync_mappings {direction, path?}` | Apply a code repository's `figcraft.connect.json` to the open design (`import`) or write the design's mappings to it (`export`); `path` defaults to that file in the server's folder. |
+| `sync_mappings {direction, path?}` | Apply a code repository's `reissbrett.connect.json` to the open design (`import`) or write the design's mappings to it (`export`); `path` defaults to that file in the server's folder. |
 | `select {ids}` | Replace the selection (`[]` deselects). |
 | `export {ids, format, scale \| size, path?, bleed?, cropMarks?, bleedMarks?, cmyk?, contentsOnly?, includeBoundingBox?, svgOutlineText?, svgIdAttribute?, svgSimplifyStroke?, vdCompat?, colorProfile?, quality?}` | png, jpg, svg, webp, pdf, xml (an Android Vector Drawable: `svgIdAttribute` writes `android:name`, `vdCompat` is `bestEffort` (default: approximated with a warning), `exact` (left out with a warning) or `ignore` (no warnings: overlapping layer opacity dropped, even-odd fills kept as `fillType="evenOdd"`, diamond gradients left out), and the result lists `warnings` for what was changed or left out), or `fig`: the whole file as `.fig`, experimental (see Exporting `.fig` files below); `size` is `2x`, `512w` or `512h`; `quality` is the JPG quality, 1 to 100 (default 90). The image covers what the layers paint (shadows towards their offset, strokes, unclipped children, a mask group's mask; hidden layers take no room; a slice is its area with everything under it, or only the frame or group it sits in while `contentsOnly` is on); `contentsOnly: false` also draws every other layer showing in that area, `includeBoundingBox` exports the layers' own boxes; SVG: `svgOutlineText: false` keeps `<text>`, `svgIdAttribute` writes unique ids from layer names, `svgSimplifyStroke: false` writes every stroke as an outline; png, jpg and webp: `colorProfile` is `sameAsFile` (default: the document's profile), `srgb` or `displayP3`, the pixels converted (out-of-gamut colors clip) and the file tagged for it (PNG: `sRGB` chunk, or ICC and `cICP` for Display P3; JPG: ICC profile; WebP: ICC profile for Display P3, none for sRGB) (SVG, XML and RGB PDF output are always sRGB; PDF with `cmyk` is DeviceCMYK). The same options go in export settings (`export.add` / `export.update`). PDF: frames one page each (sized in points), anything else together on one page; print options: `bleed` (points or a length like `"3mm"`, `"0.125in"`), crop and bleed marks, CMYK colour (see Exports below), also taken by `file.export`, `file.exportLayers`, `file.exportFramesPdf` and stored per export setting by `export.add` / `export.update`; `run_command` `file.exportFramesPdf {page?, path?}` writes every top-level frame of a page. Without `path`, images come back as MCP image content, SVG as text, XML as text followed by `{format, bytes, warnings}`. Layers' own export settings: `run_command` with `export.add` / `export.update {index, size?, suffix?, format?}` / `export.remove` and `file.exportLayers {ids?, dir?, assets?}` (every layer once per setting, named `<layer><suffix>.<format>`, a slash in a layer name making a folder; `assets: true` exports the Inspect tab's assets instead: icons as SVG, images as PNG; `layout: "flutter" | "ios" | "android"` exports the layers as PNGs in that app project's folders instead: `2.0x/` and `3.0x/` folders, an `.imageset` with `@2x`, `@3x` and `Contents.json`, or `drawable-mdpi` … `drawable-xxxhdpi`, names in lower snake case). |
 | `screenshot {ids?, scale?, maxSize?, window?}` | PNG of the page (with background) or of layers, scaled to fit `maxSize` (default 1600). `window: true` captures the app window in front when attached, a window id (see Windows below) that window. |
-| `open_file {path, variables?, reload?}` / `save_file {path?}` | Open `.figcraft`, `.json` (FigCraft JSON or REST API file JSON with its variables, see below), `.fig` or FigJam `.jam` (best effort, see below), `.sketch` (Sketch 48 and newer, best effort), `.svg` (see Importing SVG below) or an image; save as `.figcraft`. `open_file` returns `opened` (for a file opened anew, a `summary` of `name`, `pages`, `layers` and `images`, and `warnings` or `repairs`; a file that was already open gives its `index`, with `stale: true` when the file changed on disk since that tab read or saved it; `reload: true` reads it again into the tab, refused while the tab has unsaved changes) and the document's `document` outline. |
+| `open_file {path, variables?, reload?}` / `save_file {path?}` | Open `.figcraft`, `.json` (Reißbrett JSON or REST API file JSON with its variables, see below), `.fig` or FigJam `.jam` (best effort, see below), `.sketch` (Sketch 48 and newer, best effort), `.svg` (see Importing SVG below) or an image; save as `.figcraft`. `open_file` returns `opened` (for a file opened anew, a `summary` of `name`, `pages`, `layers` and `images`, and `warnings` or `repairs`; a file that was already open gives its `index`, with `stale: true` when the file changed on disk since that tab read or saved it; `reload: true` reads it again into the tab, refused while the tab has unsaved changes) and the document's `document` outline. |
 | `undo` / `redo` | Step through history. |
 | `pointer {kind, x, y, to?, steps?, tool?, shift, alt, cmd, pressure?, pressureTo?}` | Mouse gestures in page coordinates with the current tool: `click`, `double`, `drag`, `down`, `move`, `up`, `hover`. A dragged layer drops into the frame or auto layout slot under the pointer, except one inside a group, a boolean group or an instance (outside its slots), which only moves. `pressure` (0–1) is pen pressure; a drag goes from `pressure` to `pressureTo` (see Brushes and pen pressure). |
 | `key {key, shift, alt, cmd}` | A shortcut or key as if typed on the canvas (every default shortcut, tool keys, Escape, Delete, arrows, number keys for opacity, arrows that pan the view when nothing is selected; while editing text, the text shortcuts and then text editing keys). Keys are names like `A`, `0`, `Enter`, `ArrowLeft`, `=`, `/`, or egui's (`Plus`, `Questionmark`); `cmd` is Cmd on macOS and Ctrl elsewhere. |
@@ -631,7 +631,7 @@ under `fonts`. Their licences are for the project to check.
 `compare_design` (the command `inspect.compare {id?, path | data}`) checks a built page against the
 frame it was built from (a frame, a component or an instance; any other layer, given or selected, is
 refused, since its result would look like a real answer), one at a time, on this computer, with a
-capture the agent's own browser tools made. FigCraft doesn't drive a browser, and no image leaves the
+capture the agent's own browser tools made. Reißbrett doesn't drive a browser, and no image leaves the
 computer through it.
 
 1. Read the frame's size from `design_context` (or `get_node`): its width and height are the
@@ -948,7 +948,7 @@ frame around flows that way (a list of rows: Down moves an item into the row bel
 
 ### Keyboard shortcuts
 
-The default shortcuts live in one table (`figcraft_engine::keymap`), grouped like the public shortcut
+The default shortcuts live in one table (`reissbrett_engine::keymap`), grouped like the public shortcut
 reference (Essential, Tools, View, Zoom, Text, Shape, Selection, Edit, Transform, Arrange,
 Components, Prototype) with the macOS keys and, where they differ, the Windows/Linux keys (for
 example Use as mask is ⌃⌘M on macOS and Ctrl+Alt+M elsewhere; Bring to front ⌥⌘] and
@@ -1272,7 +1272,7 @@ flow with its description.
 ### Local libraries
 
 A `.figcraft` file can be published as a library and used from other files (library files here;
-libraries kept on a `figcraft-server` for a team: [Team libraries](#team-libraries); the browser
+libraries kept on a `reissbrett-server` for a team: [Team libraries](#team-libraries); the browser
 build has no file system, so there the commands that read library files return an error).
 
 - **Publish** (in the library file): `library.publish {description?, include?, exclude?}` publishes
@@ -1337,7 +1337,7 @@ name and sets them this way);
 
 ### Team libraries
 
-A file kept on a `figcraft-server` ([`server.md`](server.md#team-libraries)) can hold a library that
+A file kept on a `reissbrett-server` ([`server.md`](server.md#team-libraries)) can hold a library that
 other files use through one of its share links. Each call waits for the server (a few seconds at
 most when it can't be reached).
 
@@ -1473,7 +1473,7 @@ updates the group's result on every pointer move, one undo step per gesture; a d
 stays in its group. Clicks and `select.layersAt` hit a boolean group where its result is (a click in
 a subtracted hole reaches what's behind it); while the group or one of its operands is selected, its
 operands are hit instead, so each can be picked. `bool.flatten` bakes the result. Only the operands from the edited one up are
-recombined during a drag (`figcraft_render::boolean`; timed by `cargo xtask bench`).
+recombined during a drag (`reissbrett_render::boolean`; timed by `cargo xtask bench`).
 
 ### Shape builder
 
@@ -1570,7 +1570,7 @@ import uses: the layer tree, geometry, paints with image bytes, strokes, effects
 runs, vector networks, auto layout, constraints, components, sets, instances with their overrides
 and property values, variable collections with their modes, variables and bindings, shared styles
 with their layer links, and prototype interactions. `warnings` lists what was left out (comments,
-Developer Mode data, some bindings and settings and the like). Round trips through FigCraft's own
+Developer Mode data, some bindings and settings and the like). Round trips through Reißbrett's own
 importer are tested, and the example documents and small test files were opened in other software
 (`docs/file-format-parity.md` says what was checked); other apps may not open every file. Without
 `path` the file comes back as base64 `data`. Check one by opening it again:
@@ -1611,7 +1611,7 @@ per-side stroke weights, visibility, text, font properties, single solid fills a
 link to them, so switching a mode with `variable.setMode` restyles the layers (`mode: null` sets a
 frame back to Auto, inheriting its parent's mode).
 
-The same JSON carries variables between FigCraft files: `variable.export {collections?, format?,
+The same JSON carries variables between Reißbrett files: `variable.export {collections?, format?,
 path?}` writes this file's collections (default: all but library copies) as a local variables
 response (`format: "json"`, the default; colour calculations as the colour they show in each mode,
 other collections in their default modes) or as CSS custom properties (`format: "css"`: the default
@@ -1626,9 +1626,9 @@ identifiers kept apart, aliases are resolved to their value in that mode) or as 
 (`format: "dtcg"`, format 2025.10: a group per collection, a token per variable nested by the `/`
 parts of its name, colours as `colorSpace`/`components` objects, numbers as px dimensions or plain
 numbers, aliases as `{group.token}`; strings, booleans, every mode's value and scopes under
-`$extensions.ai.storyteller.figcraft`; `mode` names the mode written as `$value`, else the default;
+`$extensions.de.glennski.reissbrett`; `mode` names the mode written as `$value`, else the default;
 `warnings` lists what was left out), and
-returns `{text}` (or writes `path` and returns `{path}`). The JSON format also carries a top-level `textStyles` array beside `meta`, a FigCraft extension (the REST `styles` metadata has no values): each entry is what `style.list {type: "text"}` returns (`name`, `style`, `paragraph`, and `bound` holding the ids `meta.variables` is keyed by, which it holds only for the variables of the exported local collections, so a file's own export with `collections` left out of it names variables its `meta` lacks, and an import keeps such a binding on the style it replaces; an entry's `style` keys are snake_case and its `bound` keys camelCase, `bound.fontSize` binding `style.font_size`); CSS, Tailwind and Dart are variables only. `variable.import {variables}` (an object,
+returns `{text}` (or writes `path` and returns `{path}`). The JSON format also carries a top-level `textStyles` array beside `meta`, a Reißbrett extension (the REST `styles` metadata has no values): each entry is what `style.list {type: "text"}` returns (`name`, `style`, `paragraph`, and `bound` holding the ids `meta.variables` is keyed by, which it holds only for the variables of the exported local collections, so a file's own export with `collections` left out of it names variables its `meta` lacks, and an import keeps such a binding on the style it replaces; an entry's `style` keys are snake_case and its `bound` keys camelCase, `bound.fontSize` binding `style.font_size`); CSS, Tailwind and Dart are variables only. `variable.import {variables}` (an object,
 JSON text or a path to a regular file of at most 256 MiB;
 `variableCollections` and `variables` under `meta` or at the top level) reads
 one back: a collection joins this file's collection of the same name
@@ -1856,7 +1856,7 @@ only: a host stops hosting it, a guest leaves it.
 - `collab.share {via?, access?, server?, name?, port?, bind?}` shares the active document with a
   **join code**, the short way to do what `collab.publish` and `collab.host` do. `via: "online"`
   (the default) publishes it to the server in Preferences (`pref.publishServer {url?}`: the
-  FigCraft server unless changed; `{url: ""}` turns online sharing off, `{}` goes back to the
+  Reißbrett server unless changed; `{url: ""}` turns online sharing off, `{}` goes back to the
   built-in one; `server` names another for this call, with `?key=…` when it needs its key) and
   returns `status: "connecting"`; once `collab.peers` says `"live"`, `code` is the code to give
   others (`K7M-2QX-9TD`) and `share` is `{via, access, shared, editCode, viewCode, commentCode, editLink,
@@ -1889,7 +1889,7 @@ only: a host stops hosting it, a guest leaves it.
   invite. `collab.stop {}` ends the active document's session.
 - `collab.join {code}` or `collab.join {link}` (a join code of either kind: spaces, dashes and
   case don't matter, `O` reads as `0` and `I` or `L` as `1`; or a link in any form: an app's
-  invite, a `figcraft-server` share link, or the `ws(s)://…?file=…&token=…` URL; either parameter
+  invite, a `reissbrett-server` share link, or the `ws(s)://…?file=…&token=…` URL; either parameter
   takes either) returns at once with the new session (`session`, `status:
   "connecting"`) and touches no other document's session. Its file opens as a new document, which
   becomes the active one: poll
@@ -1899,16 +1899,16 @@ only: a host stops hosting it, a guest leaves it.
   code has expired or its sharing was stopped", "Couldn't reach the server (…)", too many wrong
   codes from your address, a wrong token, a full
   session, a revoked link, an unreachable host, a `wss://` server whose certificate isn't trusted:
-  see `FIGCRAFT_CA_FILE` in [`server.md`](server.md#behind-a-reverse-proxy-tls)). `collab.leave {}`
+  see `REISSBRETT_CA_FILE` in [`server.md`](server.md#behind-a-reverse-proxy-tls)). `collab.leave {}`
   leaves the active document's session (or ends a join started from it that is still on its way
   or failed), and `collab.leave {session}` the session with that id (from `sessions`), whichever
   document is active; the synced document stays open as your copy. `collab.reconnect {}` acts on
   the active document's lost session: a reconnect that is waiting tries now, and a session you
   joined that couldn't go on is joined again in its tab. A dropped connection keeps reconnecting
   until you leave (see *Reconnect* in [`collab-protocol.md`](collab-protocol.md)).
-- `collab.publish {server, name?, key?}` puts the active document on a `figcraft-server`
+- `collab.publish {server, name?, key?}` puts the active document on a `reissbrett-server`
   ([`server.md`](server.md)) and syncs it from there (as that document's session; others go on): `server` is the address
-  `figcraft-server key` prints (`ws://host:47900/?key=…`; or give `key` separately), `name` the
+  `reissbrett-server key` prints (`ws://host:47900/?key=…`; or give `key` separately), `name` the
   file's name (default: the document's). It returns at once with `status: "connecting"`; the
   document is read-only until the upload is done, then `collab.peers` has `published: {server,
   file, name, edit, view}` with the file's first edit link and view link (they carry their
@@ -1917,7 +1917,7 @@ only: a host stops hosting it, a guest leaves it.
   With a comment link (`access: "comment"`) the comment commands work and sync, and every other edit
   is refused with "Can comment: …".
   On a server open to the public ([`server.md`](server.md#running-a-public-server)) `server` needs no
-  key (`wss://figcraft.example.com/`): `published` then also has `owner` (the owner token, shown this
+  key (`wss://reissbrett.example.com/`): `published` then also has `owner` (the owner token, shown this
   once: keep it) and `expires` (when the server deletes the file unless someone opens it, seconds
   since 1970), and `hosting` says who runs the server. A server that isn't open answers that it
   takes files only with its key (`reason` in `collab.peers`).
@@ -2037,15 +2037,15 @@ only: a host stops hosting it, a guest leaves it.
 - `collab.registerLinks {on?}` → `{on, registered}` makes the desktop app the opener of
   `figcraft://` invite links, or stops (no `on`: switch). Only where the app registers them itself
   (Windows, per user); elsewhere it reports the command unavailable. It also sets the
-  Preferences checkbox. Starting the app with an invite link (`figcraft "figcraft://join?…"`)
+  Preferences checkbox. Starting the app with an invite link (`reissbrett "figcraft://join?…"`)
   joins that session.
 
 ### Server account
 
-The app connects to a `figcraft-server` account ([`connect-account.md`](connect-account.md)); only
+The app connects to a `reissbrett-server` account ([`connect-account.md`](connect-account.md)); only
 a refresh token stays on the computer, and no result, summary or log here carries a token or a
 password. Like the other server requests they are refused while automation roots confine the
-session (`figcraft-cli mcp`).
+session (`reissbrett-cli mcp`).
 
 - `account.connect {url, email?, password?}` → `{connected, server, name, email, files, plainHttp,
   connecting, problem, requested?}`. `url` is `host`, `host:port` or `http(s)://…` (a bare host is
@@ -2064,7 +2064,7 @@ session (`figcraft-cli mcp`).
   unless `removeLocalCopies: true` (needs `confirm: true`; refused while files hold changes the
   server doesn't have, naming them, unless `discardUnsent: true`).
 
-The browser build, served by a `figcraft-server` with accounts, is signed in by its page's session
+The browser build, served by a `reissbrett-server` with accounts, is signed in by its page's session
 instead (no `account.connect`): there `account.status` answers `{signedIn: true, connected: true,
 server (its WebSocket address), host, name, email, files (how many), problem}` and the
 `account.files.*` commands list, make, open, rename and delete the account's files
@@ -2081,7 +2081,7 @@ file here (`draft: true`) that `account.sync.run` uploads later. `account.files.
 + name | tab: true, as?}` puts a file from this computer (or the open one) in the account; the file on
 disk is not changed. `account.sync.status {}` → `{connected, online, stale, listedAt, copies, files,
 unsent, unsentFiles, drafts}` asks nothing of the network. `file.saveCopy {path}` writes the shown file
-to a `.figcraft` file and changes nothing about the tab. With automation roots (`figcraft-cli mcp`)
+to a `.figcraft` file and changes nothing about the tab. With automation roots (`reissbrett-cli mcp`)
 none of this reaches the network and no copies are kept.
 
 ### Plugins
@@ -2132,7 +2132,7 @@ layer data, so it is saved, undone and synced with the file.
 {"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"run_command","arguments":{"command":"widget.menu","params":{"id":12,"item":"big"}}}}
 ```
 
-Plugins from a `figcraft-server`'s plugin directory ([`plugins.md`](plugins.md#plugin-directories)):
+Plugins from a `reissbrett-server`'s plugin directory ([`plugins.md`](plugins.md#plugin-directories)):
 `plugin.directory.list {server?, query?}` lists the latest version of each plugin with the
 permissions it asks for (`access`, `commands`), its size and SHA-256, and `installed` / `update`;
 `plugin.directory.install {id, version?, confirm: true, sha256?}` downloads it, checks the SHA-256 and
@@ -2210,7 +2210,7 @@ permissions: without it nothing is downloaded); `plugin.directory.publish {path 
   border behind; one `// warning:` comment above the root counts such frames. Text is a `TextBlock` (`FontFamily`, `FontSize`,
   `FontWeight`, `FontStyle`, `Foreground`, `LineHeight`, `CharacterSpacing` in thousandths of an em, `TextAlignment`, `TextWrapping`,
   `TextTrimming`, `MaxLines`, `TextDecorations`; case is applied at run time; style runs are `Inlines` of `Run`s); an explicit line height
-  moves it down by the half-leading `(L - (ascent + descent) / upem * size) / 2` of the face FigCraft draws with (a top padding and a
+  moves it down by the half-leading `(L - (ascent + descent) / upem * size) / 2` of the face Reißbrett draws with (a top padding and a
   negative bottom margin in a panel, the offset in a `Canvas`), so the code depends on the fonts installed where `inspect.code` runs;
   with the family missing it is a note; a line height below the font's natural height keeps `LineHeight` and adds `LineStackingStrategy.BlockLineHeight`, with no shift. Vectors, booleans and shapes are a
   `Microsoft.UI.Xaml.Shapes.Path` with `Data("F1 M …")` (`F1` non-zero, `F0` even-odd; at most 5,000 elements), one solid `Fill` and one
@@ -2251,7 +2251,7 @@ permissions: without it nothing is downloaded); `plugin.directory.publish {path 
   `codeConnect.remove {id?, language?}` (no language: all). `codeConnect.export
   {path?}` → `{text, links}` (or writes the file): `{version: 1, links: [{component, language,
   importPath, name, template, source?, values?, notes?}]}`, sorted, meant to live in the code
-  repository as `figcraft.connect.json` (writing a file that's there keeps its other top-level keys
+  repository as `reissbrett.connect.json` (writing a file that's there keeps its other top-level keys
   and the links of components this design doesn't have, so several designs can share one file; a
   file there that isn't a connect file it can read is left alone and the export refused); `codeConnect.import {json | path}` → `{linked, warnings}` links each
   entry to every component or set with that name (one undo step; at most 5,000 links and 4 MB;
@@ -2332,7 +2332,7 @@ permissions: without it nothing is downloaded); `plugin.directory.publish {path 
   the layers above them and those inside them: `{explicit, versions, rules: [{id, layer, text}],
   truncated?}` (`truncated`: too many layers to read every rule). Nothing is inferred from names or
   sizes, and stored values that aren't one of the three versions are ignored. `design_context` gives
-  the same for its target under `responsive`. Marks are layer data (`figcraft.viewport`, `figcraft.viewportGroup`), so they save and sync
+  the same for its target under `responsive`. Marks are layer data (`reissbrett.viewport`, `reissbrett.viewportGroup`), so they save and sync
   with no change to the file format. In the app, a frame's or section's Inspect tab has a **Screen sizes** section.
 - **Ready for dev:** frames at the top of a page or section, and sections, carry a handoff status
   (`node.set {devStatus: none|readyForDev|completed}`; other layers are refused a status).
@@ -2417,7 +2417,7 @@ through the outlines of its layers.
   gradient stops, images and rasterised effects) from sRGB with `K = 1 − max(R, G, B)`,
   `C = (1 − R − K) / (1 − K)` (M and Y alike), deterministic and profile-free: the file is
   DeviceCMYK without an output intent, because embedding one needs a CMYK ICC profile and none
-  ships with FigCraft. Soft masks stay RGB (they aren't printed) and transparency groups blend in
+  ships with Reißbrett. Soft masks stay RGB (they aren't printed) and transparency groups blend in
   RGB, as the PDF writer declares them.
 
 ### Brushes and pen pressure

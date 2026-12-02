@@ -5,9 +5,9 @@
 //! still refuses merging; a branch made outside the session that adds layers is refused instead
 //! of being sent for the server to refuse. Plus a fuzz test with random real commands.
 
-use figcraft_collab::sim::Rng;
-use figcraft_doc::ids::space_of;
-use figcraft_doc::{Document, NodeId};
+use reissbrett_collab::sim::Rng;
+use reissbrett_doc::ids::space_of;
+use reissbrett_doc::{Document, NodeId};
 use serde_json::{Map, Value, json};
 
 use crate::Session;
@@ -125,7 +125,7 @@ fn a_view_link_still_refuses_merging() {
     s.execute("collab.join", &json!({"link": "figcraft://join?host=a:1&file=f&token=t"})).unwrap();
     let mut doc = Document::new("Shared");
     let page = doc.first_page().unwrap();
-    let card = doc.create(page, figcraft_doc::NodeKind::Rectangle, "Card", 0.0, 0.0, 10.0, 10.0).unwrap();
+    let card = doc.create(page, reissbrett_doc::NodeKind::Rectangle, "Card", 0.0, 0.0, 10.0, 10.0).unwrap();
     let (_server, id, welcome) = serve_as(&doc, Access::View);
     let mut you = info(Role::Guest, id);
     you.access = Access::View;
@@ -353,7 +353,7 @@ fn concurrent_conflicting_renames_on_a_shared_branch_converge_to_server_order() 
 
 #[test]
 fn rejected_merge_batch_leaves_shared_branch_active() {
-    let limits = figcraft_collab::Limits { max_changes: 2, ..figcraft_collab::Limits::default() };
+    let limits = reissbrett_collab::Limits { max_changes: 2, ..reissbrett_collab::Limits::default() };
     let mut room = Room::new_with_limits(base(), 2, 37, limits);
     room.settle();
     let (main0, _) = (room.s(0).active, room.s(1).active);
@@ -384,7 +384,7 @@ fn refused_branch_create_clears_shared_flag_and_surfaces_reason() {
     room.settle();
     let main0 = room.s(0).active;
     // Fill up to MAX_SHARED_BRANCHES on the server.
-    for i in 0..figcraft_collab::message::MAX_SHARED_BRANCHES {
+    for i in 0..reissbrett_collab::message::MAX_SHARED_BRANCHES {
         ok(room.s(0), "doc.switch", json!({"index": main0}));
         ok(room.s(0), "branch.create", json!({"name": format!("B{i}")}));
         room.settle();

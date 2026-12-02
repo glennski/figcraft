@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use figcraft_doc::*;
+use reissbrett_doc::*;
 use serde_json::{Value, json};
 
 use crate::Session;
@@ -24,7 +24,7 @@ fn ex(s: &mut Session, cmd: &str, p: Value) -> Value {
 
 fn session() -> (Session, DesignSystem, Vec<NodeId>) {
     // Other tests scan the system fonts; text measured before and after that scan would differ.
-    figcraft_text::scan_system_fonts();
+    reissbrett_text::scan_system_fonts();
     let (doc, ds, inst) = design_system_with_instances(&DsSpec::SMALL, COUNT).unwrap();
     (Session::with_document(doc), ds, inst)
 }
@@ -437,7 +437,7 @@ fn switching_a_screen_theme_records_no_overrides() {
 
 /// A scratch directory for one test.
 fn scratch(name: &str) -> std::path::PathBuf {
-    let d = std::env::temp_dir().join(format!("figcraft-scale-{}-{name}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("reissbrett-scale-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&d).unwrap();
     d
 }
@@ -696,7 +696,7 @@ fn alt_dropping_a_component_onto_an_instance_swaps_it() {
     let label = chars(doc, find_path(doc, button, &["Label"]).unwrap());
     let other = doc.node(ds.button).unwrap().children.iter().copied().find(|v| *v != main_of(doc, button)).unwrap();
     let (x, y) = centre(doc, glyph);
-    assert_eq!(crate::drop::swap_target(doc, s.page().unwrap(), figcraft_geom::Point::new(x, y), Some("Button"), Some(other)), Some(button));
+    assert_eq!(crate::drop::swap_target(doc, s.page().unwrap(), reissbrett_geom::Point::new(x, y), Some("Button"), Some(other)), Some(button));
     let r = ex(&mut s, "instance.swapAt", json!({"component": other, "x": x, "y": y}));
     assert_eq!(r["id"], json!(button.0));
     let doc = s.doc().unwrap();

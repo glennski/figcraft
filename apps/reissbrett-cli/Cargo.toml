@@ -1,0 +1,40 @@
+[package]
+name = "reissbrett-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Reissbrett command line: info, export, convert, render, scripted commands, MCP server, perf"
+
+[lib]
+name = "reissbrett_cli"
+path = "src/lib.rs"
+
+[[bin]]
+name = "reissbrett-cli"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+reissbrett-engine = { workspace = true }
+reissbrett-collab-net = { workspace = true }
+reissbrett-doc = { workspace = true }
+reissbrett-render = { workspace = true }
+reissbrett-text = { workspace = true }
+reissbrett-svg = { workspace = true }
+reissbrett-format = { workspace = true }
+reissbrett-mcp = { workspace = true }
+# `mcp`: the open window through the ArtCraft Launcher's switch, and the control channel's token.
+craft-control = { workspace = true }
+# The settings folder the app publishes its connection file in.
+craft-settings = { workspace = true }
+serde_json = { workspace = true }
+clap = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+# 4.6 breaks Bash subcommand completion for hyphenated binary names (clap-rs/clap#6421).
+clap_complete = "~4.5.67"
+clap_mangen = "0.3"

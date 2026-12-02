@@ -1,7 +1,7 @@
 //! The auto layout tidy sweep (`layout.fixSweep`, `layout.detachAbsolutes`): conservative, no
 //! hierarchy change, one undo step, and a second run changes nothing.
 
-use figcraft_doc::{Document, NodeId};
+use reissbrett_doc::{Document, NodeId};
 use serde_json::{Value, json};
 
 use crate::cmd::props::LAYOUT_KEYS;
@@ -73,7 +73,7 @@ fn back_into_flow(doc: &mut Document, frame: NodeId, child: NodeId) -> bool {
     let mut probe = doc.clone();
     let Ok(c) = probe.get_mut(child) else { return false };
     c.child_layout.absolute = false;
-    figcraft_layout::layout_frame(&mut probe, frame, &TextMeasure);
+    reissbrett_layout::layout_frame(&mut probe, frame, &TextMeasure);
     let stays = probe.node(child).is_some_and(|n| {
         let near = |a: f64, b: f64| (a - b).abs() <= IN_FLOW;
         at.iter().zip(n.transform.as_coeffs()).all(|(a, b)| near(*a, b)) && near(w, n.width) && near(h, n.height)

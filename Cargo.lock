@@ -2857,447 +2857,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "28dea519a9695b9977216879a3ebfddf92f1c08c05d984f8996aecd6ecdc811d"
 
 [[package]]
-name = "figcraft"
-version = "0.19.0"
-dependencies = [
- "arboard",
- "chrono",
- "craft-control",
- "craft-menu",
- "craft-nightly",
- "craft-settings",
- "craft-update",
- "craft-window",
- "eframe",
- "egui",
- "env_logger",
- "figcraft-collab-net",
- "figcraft-engine",
- "figcraft-format",
- "figcraft-text",
- "figcraft-ui-egui",
- "fmv-macos-events",
- "image",
- "log",
- "objc2-app-kit 0.3.2",
- "objc2-foundation 0.3.2",
- "rfd",
- "serde_json",
- "wat",
- "webbrowser",
- "windows",
- "winit",
- "winresource",
- "winsafe",
- "zbus",
-]
-
-[[package]]
-name = "figcraft-agent"
-version = "0.19.0"
-dependencies = [
- "base64 0.22.1",
- "figcraft-color",
- "figcraft-engine",
- "figcraft-mcp",
- "getrandom 0.4.3",
- "log",
- "proptest",
- "serde",
- "serde_json",
- "ureq",
-]
-
-[[package]]
-name = "figcraft-cli"
-version = "0.19.0"
-dependencies = [
- "clap",
- "clap_complete",
- "clap_mangen",
- "craft-control",
- "craft-settings",
- "figcraft-collab-net",
- "figcraft-doc",
- "figcraft-engine",
- "figcraft-format",
- "figcraft-mcp",
- "figcraft-render",
- "figcraft-svg",
- "figcraft-text",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "figcraft-collab"
-version = "0.19.0"
-dependencies = [
- "base64 0.22.1",
- "chrono",
- "figcraft-color",
- "figcraft-doc",
- "figcraft-geom",
- "flate2",
- "imbl",
- "postcard",
- "serde",
- "serde_json",
- "sha2",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "figcraft-collab-net"
-version = "0.19.0"
-dependencies = [
- "base64 0.22.1",
- "figcraft-collab",
- "figcraft-doc",
- "figcraft-engine",
- "getrandom 0.4.3",
- "httparse",
- "js-sys",
- "log",
- "proptest",
- "ring",
- "rustls",
- "rustls-native-certs",
- "rustls-pki-types",
- "serde_json",
- "tungstenite",
- "ureq",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "web-time",
- "webpki-roots",
- "windows-registry",
-]
-
-[[package]]
-name = "figcraft-color"
-version = "0.19.0"
-dependencies = [
- "kurbo",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "figcraft-doc"
-version = "0.19.0"
-dependencies = [
- "figcraft-color",
- "figcraft-geom",
- "imbl",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "figcraft-engine"
-version = "0.19.0"
-dependencies = [
- "base64 0.22.1",
- "chrono",
- "craft-docpath",
- "craft-font-catalog",
- "craft-font-store",
- "craft-heif",
- "craft-raw",
- "deunicode",
- "figcraft-collab",
- "figcraft-color",
- "figcraft-doc",
- "figcraft-format",
- "figcraft-geom",
- "figcraft-layout",
- "figcraft-pathops",
- "figcraft-pdf",
- "figcraft-plugin",
- "figcraft-render",
- "figcraft-svg",
- "figcraft-text",
- "figcraft-vectordrawable",
- "image",
- "log",
- "regex",
- "same-file",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "wat",
- "web-time",
- "zip",
-]
-
-[[package]]
-name = "figcraft-format"
-version = "0.19.0"
-dependencies = [
- "craft-color",
- "craft-color-transform",
- "craft-develop",
- "craft-fig",
- "craft-figcraft-format",
- "craft-figma-rest",
- "craft-geom",
- "craft-heif",
- "craft-image-codecs",
- "craft-jpeg",
- "craft-media",
- "craft-penpot",
- "craft-raw",
- "craft-sketch",
- "craft-video",
- "craft-zip",
- "figcraft-doc",
- "figcraft-layout",
- "figcraft-pathops",
- "flate2",
- "image",
- "ruzstd",
- "serde",
- "serde_json",
- "sha1",
- "sha2",
- "zip",
-]
-
-[[package]]
-name = "figcraft-geom"
-version = "0.19.0"
-dependencies = [
- "kurbo",
- "serde",
-]
-
-[[package]]
-name = "figcraft-layout"
-version = "0.19.0"
-dependencies = [
- "figcraft-doc",
- "figcraft-geom",
-]
-
-[[package]]
-name = "figcraft-mcp"
-version = "0.19.0"
-dependencies = [
- "base64 0.22.1",
- "figcraft-collab-net",
- "figcraft-doc",
- "figcraft-engine",
- "figcraft-geom",
- "figcraft-render",
- "image",
- "log",
- "proptest",
- "serde_json",
-]
-
-[[package]]
-name = "figcraft-pathops"
-version = "0.19.0"
-dependencies = [
- "figcraft-doc",
- "figcraft-geom",
- "linesweeper",
-]
-
-[[package]]
-name = "figcraft-pdf"
-version = "0.19.0"
-dependencies = [
- "craft-pdf",
- "figcraft-color",
- "figcraft-doc",
- "figcraft-geom",
- "figcraft-pathops",
- "figcraft-render",
- "figcraft-text",
- "flate2",
- "krilla",
- "log",
- "thiserror 2.0.21",
- "tiny-skia 0.12.0",
-]
-
-[[package]]
 name = "figcraft-plugin"
 version = "0.19.0"
 dependencies = [
- "figcraft-color",
+ "reissbrett-color",
  "serde",
  "serde_json",
  "sha2",
  "thiserror 2.0.21",
  "wasmi",
  "wat",
-]
-
-[[package]]
-name = "figcraft-render"
-version = "0.19.0"
-dependencies = [
- "craft-gif",
- "craft-image-codecs",
- "crc32fast",
- "figcraft-color",
- "figcraft-doc",
- "figcraft-format",
- "figcraft-geom",
- "figcraft-pathops",
- "figcraft-text",
- "image",
- "log",
- "moxcms",
- "png",
- "rayon",
- "tiny-skia 0.12.0",
-]
-
-[[package]]
-name = "figcraft-server"
-version = "0.19.0"
-dependencies = [
- "argon2",
- "base64 0.22.1",
- "chrono",
- "crc32fast",
- "ctrlc",
- "env_logger",
- "figcraft-collab",
- "figcraft-collab-net",
- "figcraft-doc",
- "figcraft-engine",
- "figcraft-format",
- "figcraft-mcp",
- "figcraft-plugin",
- "getrandom 0.4.3",
- "log",
- "rpassword",
- "rustix 1.1.6",
- "serde",
- "serde_json",
- "sha2",
- "toml",
- "tungstenite",
- "wat",
- "zip",
-]
-
-[[package]]
-name = "figcraft-svg"
-version = "0.19.0"
-dependencies = [
- "base64 0.22.1",
- "craft-svg",
- "craft-xml",
- "figcraft-color",
- "figcraft-doc",
- "figcraft-geom",
- "figcraft-pathops",
- "figcraft-render",
- "figcraft-text",
- "flate2",
- "thiserror 2.0.21",
- "usvg",
-]
-
-[[package]]
-name = "figcraft-text"
-version = "0.19.0"
-dependencies = [
- "core-text",
- "craft-font-catalog",
- "figcraft-doc",
- "figcraft-geom",
- "flate2",
- "harfrust 0.13.3",
- "icu_segmenter",
- "log",
- "objc2 0.6.5",
- "png",
- "skrifa 0.47.0",
- "unicode-bidi",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "figcraft-ui-egui"
-version = "0.19.0"
-dependencies = [
- "base64 0.22.1",
- "brotli",
- "brotli-decompressor 6.3.2",
- "chrono",
- "craft-host",
- "craft-i18n",
- "craft-keymap",
- "craft-theme",
- "craft-ui",
- "craft-update",
- "craft-window",
- "egui",
- "egui_extras",
- "figcraft-agent",
- "figcraft-color",
- "figcraft-doc",
- "figcraft-engine",
- "figcraft-format",
- "figcraft-geom",
- "figcraft-layout",
- "figcraft-pathops",
- "figcraft-render",
- "figcraft-text",
- "image",
- "log",
- "serde",
- "serde_json",
- "toml",
- "wat",
- "web-time",
-]
-
-[[package]]
-name = "figcraft-vectordrawable"
-version = "0.19.0"
-dependencies = [
- "craft-vectordrawable",
- "figcraft-color",
- "figcraft-doc",
- "figcraft-geom",
- "figcraft-pathops",
- "figcraft-render",
- "figcraft-text",
- "roxmltree 0.21.2",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "figcraft-web"
-version = "0.19.0"
-dependencies = [
- "base64 0.22.1",
- "craft-web-api",
- "craft-web-host",
- "eframe",
- "egui",
- "figcraft-collab-net",
- "figcraft-engine",
- "figcraft-format",
- "figcraft-text",
- "figcraft-ui-egui",
- "js-sys",
- "log",
- "serde_json",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
 ]
 
 [[package]]
@@ -6359,6 +5928,437 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
 
 [[package]]
+name = "reissbrett"
+version = "0.19.0"
+dependencies = [
+ "arboard",
+ "chrono",
+ "craft-control",
+ "craft-menu",
+ "craft-nightly",
+ "craft-settings",
+ "craft-update",
+ "craft-window",
+ "eframe",
+ "egui",
+ "env_logger",
+ "fmv-macos-events",
+ "image",
+ "log",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "reissbrett-collab-net",
+ "reissbrett-engine",
+ "reissbrett-format",
+ "reissbrett-text",
+ "reissbrett-ui-egui",
+ "rfd",
+ "serde_json",
+ "wat",
+ "webbrowser",
+ "windows",
+ "winit",
+ "winresource",
+ "winsafe",
+ "zbus",
+]
+
+[[package]]
+name = "reissbrett-agent"
+version = "0.19.0"
+dependencies = [
+ "base64 0.22.1",
+ "getrandom 0.4.3",
+ "log",
+ "proptest",
+ "reissbrett-color",
+ "reissbrett-engine",
+ "reissbrett-mcp",
+ "serde",
+ "serde_json",
+ "ureq",
+]
+
+[[package]]
+name = "reissbrett-cli"
+version = "0.19.0"
+dependencies = [
+ "clap",
+ "clap_complete",
+ "clap_mangen",
+ "craft-control",
+ "craft-settings",
+ "reissbrett-collab-net",
+ "reissbrett-doc",
+ "reissbrett-engine",
+ "reissbrett-format",
+ "reissbrett-mcp",
+ "reissbrett-render",
+ "reissbrett-svg",
+ "reissbrett-text",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "reissbrett-collab"
+version = "0.19.0"
+dependencies = [
+ "base64 0.22.1",
+ "chrono",
+ "flate2",
+ "imbl",
+ "postcard",
+ "reissbrett-color",
+ "reissbrett-doc",
+ "reissbrett-geom",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "reissbrett-collab-net"
+version = "0.19.0"
+dependencies = [
+ "base64 0.22.1",
+ "getrandom 0.4.3",
+ "httparse",
+ "js-sys",
+ "log",
+ "proptest",
+ "reissbrett-collab",
+ "reissbrett-doc",
+ "reissbrett-engine",
+ "ring",
+ "rustls",
+ "rustls-native-certs",
+ "rustls-pki-types",
+ "serde_json",
+ "tungstenite",
+ "ureq",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "web-time",
+ "webpki-roots",
+ "windows-registry",
+]
+
+[[package]]
+name = "reissbrett-color"
+version = "0.19.0"
+dependencies = [
+ "kurbo",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "reissbrett-doc"
+version = "0.19.0"
+dependencies = [
+ "imbl",
+ "reissbrett-color",
+ "reissbrett-geom",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "reissbrett-engine"
+version = "0.19.0"
+dependencies = [
+ "base64 0.22.1",
+ "chrono",
+ "craft-docpath",
+ "craft-font-catalog",
+ "craft-font-store",
+ "craft-heif",
+ "craft-raw",
+ "deunicode",
+ "figcraft-plugin",
+ "image",
+ "log",
+ "regex",
+ "reissbrett-collab",
+ "reissbrett-color",
+ "reissbrett-doc",
+ "reissbrett-format",
+ "reissbrett-geom",
+ "reissbrett-layout",
+ "reissbrett-pathops",
+ "reissbrett-pdf",
+ "reissbrett-render",
+ "reissbrett-svg",
+ "reissbrett-text",
+ "reissbrett-vectordrawable",
+ "same-file",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "wat",
+ "web-time",
+ "zip",
+]
+
+[[package]]
+name = "reissbrett-format"
+version = "0.19.0"
+dependencies = [
+ "craft-color",
+ "craft-color-transform",
+ "craft-develop",
+ "craft-fig",
+ "craft-figcraft-format",
+ "craft-figma-rest",
+ "craft-geom",
+ "craft-heif",
+ "craft-image-codecs",
+ "craft-jpeg",
+ "craft-media",
+ "craft-penpot",
+ "craft-raw",
+ "craft-sketch",
+ "craft-video",
+ "craft-zip",
+ "flate2",
+ "image",
+ "reissbrett-doc",
+ "reissbrett-layout",
+ "reissbrett-pathops",
+ "ruzstd",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2",
+ "zip",
+]
+
+[[package]]
+name = "reissbrett-geom"
+version = "0.19.0"
+dependencies = [
+ "kurbo",
+ "serde",
+]
+
+[[package]]
+name = "reissbrett-layout"
+version = "0.19.0"
+dependencies = [
+ "reissbrett-doc",
+ "reissbrett-geom",
+]
+
+[[package]]
+name = "reissbrett-mcp"
+version = "0.19.0"
+dependencies = [
+ "base64 0.22.1",
+ "image",
+ "log",
+ "proptest",
+ "reissbrett-collab-net",
+ "reissbrett-doc",
+ "reissbrett-engine",
+ "reissbrett-geom",
+ "reissbrett-render",
+ "serde_json",
+]
+
+[[package]]
+name = "reissbrett-pathops"
+version = "0.19.0"
+dependencies = [
+ "linesweeper",
+ "reissbrett-doc",
+ "reissbrett-geom",
+]
+
+[[package]]
+name = "reissbrett-pdf"
+version = "0.19.0"
+dependencies = [
+ "craft-pdf",
+ "flate2",
+ "krilla",
+ "log",
+ "reissbrett-color",
+ "reissbrett-doc",
+ "reissbrett-geom",
+ "reissbrett-pathops",
+ "reissbrett-render",
+ "reissbrett-text",
+ "thiserror 2.0.21",
+ "tiny-skia 0.12.0",
+]
+
+[[package]]
+name = "reissbrett-render"
+version = "0.19.0"
+dependencies = [
+ "craft-gif",
+ "craft-image-codecs",
+ "crc32fast",
+ "image",
+ "log",
+ "moxcms",
+ "png",
+ "rayon",
+ "reissbrett-color",
+ "reissbrett-doc",
+ "reissbrett-format",
+ "reissbrett-geom",
+ "reissbrett-pathops",
+ "reissbrett-text",
+ "tiny-skia 0.12.0",
+]
+
+[[package]]
+name = "reissbrett-server"
+version = "0.19.0"
+dependencies = [
+ "argon2",
+ "base64 0.22.1",
+ "chrono",
+ "crc32fast",
+ "ctrlc",
+ "env_logger",
+ "figcraft-plugin",
+ "getrandom 0.4.3",
+ "log",
+ "reissbrett-collab",
+ "reissbrett-collab-net",
+ "reissbrett-doc",
+ "reissbrett-engine",
+ "reissbrett-format",
+ "reissbrett-mcp",
+ "rpassword",
+ "rustix 1.1.6",
+ "serde",
+ "serde_json",
+ "sha2",
+ "toml",
+ "tungstenite",
+ "wat",
+ "zip",
+]
+
+[[package]]
+name = "reissbrett-svg"
+version = "0.19.0"
+dependencies = [
+ "base64 0.22.1",
+ "craft-svg",
+ "craft-xml",
+ "flate2",
+ "reissbrett-color",
+ "reissbrett-doc",
+ "reissbrett-geom",
+ "reissbrett-pathops",
+ "reissbrett-render",
+ "reissbrett-text",
+ "thiserror 2.0.21",
+ "usvg",
+]
+
+[[package]]
+name = "reissbrett-text"
+version = "0.19.0"
+dependencies = [
+ "core-text",
+ "craft-font-catalog",
+ "flate2",
+ "harfrust 0.13.3",
+ "icu_segmenter",
+ "log",
+ "objc2 0.6.5",
+ "png",
+ "reissbrett-doc",
+ "reissbrett-geom",
+ "skrifa 0.47.0",
+ "unicode-bidi",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "reissbrett-ui-egui"
+version = "0.19.0"
+dependencies = [
+ "base64 0.22.1",
+ "brotli",
+ "brotli-decompressor 6.3.2",
+ "chrono",
+ "craft-host",
+ "craft-i18n",
+ "craft-keymap",
+ "craft-theme",
+ "craft-ui",
+ "craft-update",
+ "craft-window",
+ "egui",
+ "egui_extras",
+ "image",
+ "log",
+ "reissbrett-agent",
+ "reissbrett-color",
+ "reissbrett-doc",
+ "reissbrett-engine",
+ "reissbrett-format",
+ "reissbrett-geom",
+ "reissbrett-layout",
+ "reissbrett-pathops",
+ "reissbrett-render",
+ "reissbrett-text",
+ "serde",
+ "serde_json",
+ "toml",
+ "wat",
+ "web-time",
+]
+
+[[package]]
+name = "reissbrett-vectordrawable"
+version = "0.19.0"
+dependencies = [
+ "craft-vectordrawable",
+ "reissbrett-color",
+ "reissbrett-doc",
+ "reissbrett-geom",
+ "reissbrett-pathops",
+ "reissbrett-render",
+ "reissbrett-text",
+ "roxmltree 0.21.2",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "reissbrett-web"
+version = "0.19.0"
+dependencies = [
+ "base64 0.22.1",
+ "craft-web-api",
+ "craft-web-host",
+ "eframe",
+ "egui",
+ "js-sys",
+ "log",
+ "reissbrett-collab-net",
+ "reissbrett-engine",
+ "reissbrett-format",
+ "reissbrett-text",
+ "reissbrett-ui-egui",
+ "serde_json",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
+
+[[package]]
 name = "renderdoc-sys"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8881,7 +8881,7 @@ checksum = "9440ea3e5aeabb0ac63af70daf835274065238cdd0cec83418f417eae38bacee"
 name = "xtask"
 version = "0.19.0"
 dependencies = [
- "figcraft-engine",
+ "reissbrett-engine",
  "serde_json",
 ]
 

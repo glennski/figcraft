@@ -1,9 +1,9 @@
 //! A design drawn before and after a `.fig` export and import looks the same: the round trip is
-//! measured in pixels with the `.fig` fidelity harness (`figcraft_format::fig::fidelity`).
+//! measured in pixels with the `.fig` fidelity harness (`reissbrett_format::fig::fidelity`).
 
-use figcraft_color::{Color, Gradient, GradientKind, Paint};
-use figcraft_doc::{Document, Effect, EffectKind, NodeKind, Shadow};
-use figcraft_format::fig::fidelity::compare_rgba;
+use reissbrett_color::{Color, Gradient, GradientKind, Paint};
+use reissbrett_doc::{Document, Effect, EffectKind, NodeKind, Shadow};
+use reissbrett_format::fig::fidelity::compare_rgba;
 
 use super::*;
 
@@ -35,7 +35,7 @@ fn scene() -> Document {
     {
         let n = d.get_mut(square).unwrap();
         n.fills = vec![Paint::solid(hex("20A060"))];
-        n.transform *= figcraft_doc::geom::Affine::rotate_about(0.4, (25.0, 25.0));
+        n.transform *= reissbrett_doc::geom::Affine::rotate_about(0.4, (25.0, 25.0));
     }
     let veil = d.create(card, NodeKind::Rectangle, "Veil", 60.0, 40.0, 80.0, 100.0).unwrap();
     {
@@ -59,8 +59,8 @@ fn draw(d: &Document) -> Pixmap {
 #[test]
 fn a_design_looks_the_same_after_a_fig_round_trip() {
     let before = scene();
-    let (bytes, _) = figcraft_format::fig::export(&before, None).unwrap();
-    let (after, _) = figcraft_format::fig::import(&bytes, "round trip").unwrap();
+    let (bytes, _) = reissbrett_format::fig::export(&before, None).unwrap();
+    let (after, _) = reissbrett_format::fig::import(&bytes, "round trip").unwrap();
     let (a, b) = (draw(&before), draw(&after));
     let report = compare_rgba(a.data(), b.data(), a.width(), a.height(), 2).unwrap();
     println!("{}\n{}", report.to_json(), report.to_markdown());

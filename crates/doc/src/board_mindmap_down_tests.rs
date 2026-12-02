@@ -1,7 +1,7 @@
 //! Org chart layout (`mind_layout_down`, #2642): rows under their parents, siblings side by side in
 //! the order of their left edges, parents centred over their children.
 
-use figcraft_geom::{Point, Rect};
+use reissbrett_geom::{Point, Rect};
 
 use crate::NodeId;
 use crate::board_mindmap::{MindBox, mind_layout_down};

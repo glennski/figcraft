@@ -3,7 +3,7 @@
 //! (it joins but can't host).
 
 use egui::{Event, Key};
-use figcraft_engine::live::{Event as LiveEvent, HostOptions, LiveLink, Presence, PublishOptions, SessionInfo, Status};
+use reissbrett_engine::live::{Event as LiveEvent, HostOptions, LiveLink, Presence, PublishOptions, SessionInfo, Status};
 use serde_json::json;
 
 use crate::live_tests::{Harness, has_text, text_center};
@@ -77,7 +77,7 @@ impl LiveLink for Browser {
     }
     fn leave(&mut self, _: u64) {}
     fn presence(&mut self, _: u64, _: &Presence) {}
-    fn send(&mut self, _: u64, _: figcraft_engine::figcraft_collab::message::ClientMsg) {}
+    fn send(&mut self, _: u64, _: reissbrett_engine::reissbrett_collab::message::ClientMsg) {}
     fn poll(&mut self) -> Vec<(u64, LiveEvent)> {
         Vec::new()
     }
@@ -111,7 +111,7 @@ fn the_browser_shares_through_a_server_but_does_not_host() {
     assert!(has_text(&shapes, "Join with a code") && has_text(&shapes, "Join"));
     assert!(has_text(
         &shapes,
-        "In the browser you can join sessions the desktop app hosts and files on a FigCraft server. A page opened over https reaches other computers only through wss:// links (a server behind TLS)."
+        "In the browser you can join sessions the desktop app hosts and files on a Reißbrett server. A page opened over https reaches other computers only through wss:// links (a server behind TLS)."
     ));
     // With one, it shares online only (the local network needs a page that can listen).
     h.app.session.execute("pref.publishServer", &json!({"url": "ws://127.0.0.1:47910/"})).unwrap();

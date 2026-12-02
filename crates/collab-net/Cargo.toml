@@ -1,17 +1,17 @@
 [package]
-name = "figcraft-collab-net"
+name = "reissbrett-collab-net"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "FigCraft live sessions over the network: the WebSocket transport, the session host the app embeds, invite links and presence relay (carries figcraft-collab's messages)"
+description = "Reissbrett live sessions over the network: the WebSocket transport, the session host the app embeds, invite links and presence relay (carries reissbrett-collab's messages)"
 
 [lints]
 workspace = true
 
 [dependencies]
-figcraft-engine = { workspace = true }
-figcraft-collab = { workspace = true }
-figcraft-doc = { workspace = true }
+reissbrett-engine = { workspace = true }
+reissbrett-collab = { workspace = true }
+reissbrett-doc = { workspace = true }
 log = { workspace = true }
 # `std::time::Instant` natively, the browser's clock in the web build.
 web-time = "1"

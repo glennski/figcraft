@@ -1,4 +1,4 @@
-# Accounts, sign-in and the web workspace on figcraft-server
+# Accounts, sign-in and the web workspace on reissbrett-server
 
 This is the design the account work builds to. It is the contract between the pieces (server,
 web client, desktop app, MCP over HTTP); a piece that has to differ changes this file in the same
@@ -6,7 +6,7 @@ change. Running the server as it is today: [`server.md`](server.md).
 
 ## Goal
 
-`figcraft-server` becomes a product you run in Docker: a sign-in, a web editor that saves straight
+`reissbrett-server` becomes a product you run in Docker: a sign-in, a web editor that saves straight
 into your account (no browser storage, no download dialogs), an OAuth server so AI clients and the
 desktop app connect with one confirmation, MCP over HTTP, and the CLI in the same image. The
 desktop app, once connected, shows **one** file list, the account's. It keeps a local replica for
@@ -15,8 +15,8 @@ offline work and syncs it. Without a connection it works as it does now.
 ## One port, one router
 
 The hub's port answers WebSockets (as before) and plain HTTP through
-`figcraft_collab_net::hub::HttpService` (`crates/collab-net/src/hub/http.rs`). The server's service
-lives in `apps/figcraft-server/src/web/`: `mod.rs` holds `WebService` and a router that asks each
+`reissbrett_collab_net::hub::HttpService` (`crates/collab-net/src/hub/http.rs`). The server's service
+lives in `apps/reissbrett-server/src/web/`: `mod.rs` holds `WebService` and a router that asks each
 handler in turn (`fn handle(&self, ctx, req) -> Option<HttpResponse>`); a feature adds one file and
 one line to that chain, so parallel work doesn't collide.
 
@@ -33,7 +33,7 @@ Pages are server-rendered HTML with **no JavaScript** (AGENTS.md: apps are Rust 
 lets password managers save the form). Everything printed into a page is escaped. State-changing
 forms carry a CSRF token: tied to the session once there is one (the SHA-256 of a fixed label and
 the session token, so only the cookie's holder can compute it), and, before there is one (`/login`,
-`/setup`), the value of a short-lived `figcraft-csrf` cookie sent back as a field (double submit).
+`/setup`), the value of a short-lived `reissbrett-csrf` cookie sent back as a field (double submit).
 A `POST` a browser says came from another site (`Sec-Fetch-Site` other than `same-origin`/`none`)
 is refused. Pages set `Content-Security-Policy: default-src 'none'` with the one inline style
 sheet pinned by its hash (and `img-src 'self'`, which a browser applies to the page icon, `form-action 'self'`, `frame-ancestors 'none'`); the web client's
@@ -48,7 +48,7 @@ the app's colours: Tailwind gray neutrals and the cyan signature colour, mapped 
 (`crates/ui-egui/src/theme.rs`): light is white and gray-100 with gray-900 text, cyan-600 buttons under
 gray-950 ink and cyan-700 links and focus ring; dark is gray-800 and gray-900 with gray-50 text and cyan-400
 buttons under gray-950 ink. The page follows `prefers-color-scheme`. The values live in one place,
-`apps/figcraft-server/src/web/theme.rs` (`LIGHT` and `DARK`), which generates the CSS custom
+`apps/reissbrett-server/src/web/theme.rs` (`LIGHT` and `DARK`), which generates the CSS custom
 properties; the rules only ever say `var(--name)`. A test measures the pairs (text 4.5:1, outlines,
 focus ring and logo 3:1) so a changed value that stops reading fails there. The style sheet is
 that file's, system fonts only (a page can't load a font under the policy), 16 px gutters, controls at
@@ -67,13 +67,13 @@ Status: all of it is built: `setup`, `login`, `assets`, `api`, `oauth` and `mcp`
   `{"accounts": [...]}`, per account an `id` (random, URL-safe), `name`, `email` (unique, compared
   lower-cased), `password` (Argon2id PHC string, default parameters of the `argon2` crate), `created`
   (seconds), `admin: bool`. Passwords are at least 10 characters. The server reloads the file when
-  it changes, so `figcraft-server user …` works on a running server.
+  it changes, so `reissbrett-server user …` works on a running server.
 - Accounts are on when the config has `accounts = true` or a `web_dir`; otherwise the server is
   what it was and none of this exists.
 - First start: with no account, every page redirects to `/setup`, which needs the **setup token**
   the server prints to its log at start (like `key`; also kept in `setup.token` in the data
   directory until the first account exists) and creates the first account (admin). No
-  open registration; further accounts: `figcraft-server user add|list|remove|passwd`.
+  open registration; further accounts: `reissbrett-server user add|list|remove|passwd`.
 - Sign-in attempts are rate-limited per address (10 failures in 15 minutes) and per account (5); a
   wrong password and an unknown email answer identically and do the same work (a hash is verified
   either way). Wrong setup tokens are limited per address too. A locked account stays locked for
@@ -83,15 +83,15 @@ Status: all of it is built: `setup`, `login`, `assets`, `api`, `oauth` and `mcp`
 
 | Credential | Looks like | Carried | Lives |
 |---|---|---|---|
-| Web session | `fcs_<32 random bytes, base64url>` | cookie `__Host-figcraft` (`HttpOnly; Secure` behind TLS; `SameSite=Lax`; `Path=/`) | 30 days, sliding |
+| Web session | `fcs_<32 random bytes, base64url>` | cookie `__Host-reissbrett` (`HttpOnly; Secure` behind TLS; `SameSite=Lax`; `Path=/`) | 30 days, sliding |
 | Access token | `fct_…` | `Authorization: Bearer` | 1 hour |
 | Refresh token | `fcr_…` | request body only | 90 days, rotated on use |
 | WebSocket ticket | `fcw_…` | the hello's token as `acct.fcw_…` | 60 s, single use |
 | MCP session token | `fca_…` | the hello's token, as it is, in the join link of the server's own MCP sessions | 24 h, good at every reconnect |
 | Authorization code | `fcc_…` | the redirect's query, then the token request | 60 s, single use, in memory |
 
-The cookie is `__Host-figcraft` only when the server knows it is behind TLS (a `wss://`
-`public_url`); over plain HTTP, which browsers refuse that prefix on, it is `figcraft` without
+The cookie is `__Host-reissbrett` only when the server knows it is behind TLS (a `wss://`
+`public_url`); over plain HTTP, which browsers refuse that prefix on, it is `reissbrett` without
 `Secure`. Its `Max-Age` is 400 days; the 30 days are the server's: a session is extended to a full
 30 days when it is used more than an hour after it was last extended. A credential also stops
 working when its account is removed or its password changed (it remembers which password it was
@@ -162,7 +162,7 @@ file), `method_not_allowed` (405), `unsupported_media_type` (415), `bad_request`
 | `GET /ws-ticket` | `{ticket, expires_in}` |
 | `GET /files` | `[{id, name, bytes, updated, shared}]` of the account, the last changed first |
 | `POST /files` `{name?}` | `201` with the new file as above (empty, named `Untitled` without a name); the document is an empty one with a first page the engine opens like any |
-| `POST /files?name=…` with `Content-Type: application/vnd.figcraft.snapshot` | `201`, the new file: the body is `figcraft_collab::message::encode` of a document's snapshot (the changes that build it), which the server checks as it does a published file and keeps as the file's first state **with its ids as they are**: how the desktop app puts a file from the computer, or one made offline, in the account. The only request whose body may be larger than 1 MiB (up to the server's file limit) |
+| `POST /files?name=…` with `Content-Type: application/vnd.figcraft.snapshot` | `201`, the new file: the body is `reissbrett_collab::message::encode` of a document's snapshot (the changes that build it), which the server checks as it does a published file and keeps as the file's first state **with its ids as they are**: how the desktop app puts a file from the computer, or one made offline, in the account. The only request whose body may be larger than 1 MiB (up to the server's file limit) |
 | `PATCH /files/{id}` `{name}` | `200`, the file; renames it in the list (the document inside keeps its own name) |
 | `DELETE /files/{id}` | `204`; deletes it for good, and whoever is in it is disconnected |
 
@@ -191,7 +191,7 @@ whatever comes of it; presented again it ends the tokens it made (`invalid_grant
 last an hour and refresh tokens 90 days, rotated on use; each credential carries the scopes it was
 granted (`files`: list, open and edit the account's files; `mcp`: use `/mcp`) and the client it
 was made for; a credential without scopes (first-party, from before them) is all of them. The desktop
-app's client `figcraft-desktop` is built in: redirects `http://127.0.0.1/callback`,
+app's client `reissbrett-desktop` is built in: redirects `http://127.0.0.1/callback`,
 `http://[::1]/callback` and `http://localhost/callback` on any port. There is no revocation endpoint
 (RFC 7009): *Connected apps* is how access ends. `POST` from a browser that says it came from another
 site is refused by the router, so browser-resident clients can't use the token or registration
@@ -206,12 +206,12 @@ session, on a thread of its own) that joins the file's live session, so people i
 the agent's edits live. The server's MCP has **no** file-system access: its session runs with an
 empty set of automation roots (every path is refused, every network is off) and the one server it
 may join is this one; `open_file` takes a file id, `save_file` and `sync_mappings` don't exist, and
-exports come back as data. (`figcraft-cli mcp` keeps requiring both automation roots.)
+exports come back as data. (`reissbrett-cli mcp` keeps requiring both automation roots.)
 Limits: 1 MiB a request, 24 MiB an answer, 240 requests a minute per token, four sessions per
 account (the oldest makes room), 64 in all, 30 idle minutes, 120 seconds to answer. A request
 with an `Origin` that isn't the server's is `403` (rebinding), `Accept` must allow
 `application/json`, `Content-Type` must be `application/json`, an `MCP-Protocol-Version` must be one
-`figcraft-mcp` supports; `GET` is `405`; `DELETE` with the session id ends a session.
+`reissbrett-mcp` supports; `GET` is `405`; `DELETE` with the session id ends a session.
 
 **Where files come from.** The MCP tools list, create and open files through
 `web::mcp::AccountFiles` (`list(account)`, `create(account, name)`, `link(account, file, local,
@@ -259,7 +259,7 @@ starts a new session.
   requests, which open their own connection with a link's token, aren't made for a file of the
   account yet.
 - **Desktop**: Preferences ▸ Server account. *Connect* opens the browser at `/oauth/authorize`
-  (code + PKCE, loopback redirect, client `figcraft-desktop`); if the person is signed in there
+  (code + PKCE, loopback redirect, client `reissbrett-desktop`); if the person is signed in there
   it is one click. *Server URL + email + password* uses `POST /api/v1/session`. Only the refresh
   token is kept (in the settings folder, owner-readable). Commands `account.connect {url}` /
   `account.disconnect` / `account.status` exist in the engine, so automation does the same.
@@ -269,7 +269,7 @@ starts a new session.
   sign-out, and the sign-in ended at the server). What the client does where this file was
   silent, which the server must therefore accept (and does):
   - The loopback redirect URI is `http://127.0.0.1:<port>/callback`; the authorize request carries
-    `response_type=code`, `client_id=figcraft-desktop`, `scope=files mcp`, `state` and the S256
+    `response_type=code`, `client_id=reissbrett-desktop`, `scope=files mcp`, `state` and the S256
     `code_challenge`.
   - `POST /oauth/token` is **form-encoded** (RFC 6749): `grant_type=authorization_code`, `code`,
     `redirect_uri`, `client_id`, `code_verifier`. Its answer needs `access_token`, `refresh_token`
@@ -304,14 +304,14 @@ starts a new session.
 ## Docker
 
 `packaging/server/Dockerfile` builds the server **and** the web client (`trunk`) into one image
-with `figcraft-cli`. Two compose files run it, with the same project name and data volume
-(`figcraft-data`) but not the same service names:
+with `reissbrett-cli`. Two compose files run it, with the same project name and data volume
+(`reissbrett-data`) but not the same service names:
 
 - `docker-compose.yml` builds from a checkout (`docker compose up -d --build`): service
-  `figcraft`, optional Caddy as profile `tls` with `Caddyfile.docker` (`FIGCRAFT_HOST`).
+  `reissbrett`, optional Caddy as profile `tls` with `Caddyfile.docker` (`REISSBRETT_HOST`).
 - `docker-compose.release.yml` is the template of the release (`package-compose.sh` fills in the
   image, version and clone URL and zips it with `.env.example`, a `Caddyfile` and a README):
-  service `figcraft-server` pulling `ghcr.io/storytold/figcraft-server:<version>`, optional Caddy
+  service `reissbrett-server` pulling `ghcr.io/storytold/figcraft-server:<version>`, optional Caddy
   as profile `caddy`. Don't switch from one to the other on a running install without
   `docker compose down` first (the services have different names).
 

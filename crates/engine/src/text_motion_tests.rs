@@ -56,7 +56,7 @@ fn macos_keeps_alt_by_word_and_cmd_to_the_line_end() {
 
 #[test]
 fn a_recovered_copy_opens_unsaved_without_a_path() {
-    let dir = std::env::temp_dir().join(format!("figcraft-recover-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("reissbrett-recover-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("1.figcraft");
     let mut s = Session::new();

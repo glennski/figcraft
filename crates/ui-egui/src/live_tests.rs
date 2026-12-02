@@ -7,9 +7,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use egui::{Color32, Event, PointerButton, Pos2, RawInput, Rect, Shape, ViewportId, pos2, vec2};
-use figcraft_doc::NodeId;
-use figcraft_engine::Session;
-use figcraft_engine::live::{Event as LiveEvent, HostOptions, LiveLink, Peer, Presence, Role, SessionInfo, Status};
+use reissbrett_doc::NodeId;
+use reissbrett_engine::Session;
+use reissbrett_engine::live::{Event as LiveEvent, HostOptions, LiveLink, Peer, Presence, Role, SessionInfo, Status};
 use serde_json::json;
 
 use crate::present_tests::id;
@@ -28,13 +28,13 @@ impl LiveLink for Mock {
         self.1 = session;
         Ok(())
     }
-    fn publish(&mut self, session: u64, _: figcraft_engine::live::PublishOptions) -> Result<(), String> {
+    fn publish(&mut self, session: u64, _: reissbrett_engine::live::PublishOptions) -> Result<(), String> {
         self.1 = session;
         Ok(())
     }
     fn leave(&mut self, _: u64) {}
     fn presence(&mut self, _: u64, _: &Presence) {}
-    fn send(&mut self, _: u64, _: figcraft_engine::figcraft_collab::message::ClientMsg) {}
+    fn send(&mut self, _: u64, _: reissbrett_engine::reissbrett_collab::message::ClientMsg) {}
     fn poll(&mut self) -> Vec<(u64, LiveEvent)> {
         std::mem::take(&mut *self.0.lock().unwrap()).into_iter().map(|e| (self.1, e)).collect()
     }
@@ -131,7 +131,7 @@ impl Harness {
             url: String::new(),
             address: "127.0.0.1:47900".into(),
             network: false,
-            access: figcraft_engine::live::Access::Edit,
+            access: reissbrett_engine::live::Access::Edit,
             view: None,
         };
         self.send(vec![LiveEvent::Welcome { info, peers: vec![Peer { client_id: 1, name: "Hana".into(), color: "#9747FF".into() }] }]);
@@ -140,8 +140,8 @@ impl Harness {
     /// The host's welcome with the document (a session server seeded with this document): it opens
     /// as a new tab, which is then the synced document.
     pub(crate) fn sync(&mut self) {
-        use figcraft_engine::figcraft_collab::message::{ClientMsg, ServerMsg};
-        use figcraft_engine::figcraft_collab::{Client, Limits, Outgoing, Server};
+        use reissbrett_engine::reissbrett_collab::message::{ClientMsg, ServerMsg};
+        use reissbrett_engine::reissbrett_collab::{Client, Limits, Outgoing, Server};
         let mut server = Server::new(self.app.session.doc().unwrap().clone(), "", Limits::default());
         let ClientMsg::Hello(host) = Client::hello("f", "", "Hana", "") else { panic!("no hello") };
         server.join(host).unwrap();

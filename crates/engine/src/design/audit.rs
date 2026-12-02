@@ -6,8 +6,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use figcraft_color::{BlendMode, Color, Paint, PaintKind};
-use figcraft_doc::{
+use reissbrett_color::{BlendMode, Color, Paint, PaintKind};
+use reissbrett_doc::{
     CollectionId, DesignPreset, Document, Effect, EffectKind, LayoutMode, ModeId, Node, NodeId, NodeKind, Shadow, Sizing, StrokeAlign,
     TextAutoResize, TextData, VariableValue,
 };
@@ -842,7 +842,7 @@ impl Ctx<'_> {
                 return;
             }
             self.measured += 1;
-            let needed = figcraft_text::layout_cached(t, Some(n.width), None).height;
+            let needed = reissbrett_text::layout_cached(t, Some(n.width), None).height;
             if needed.is_finite() && needed > n.height + 1.0 {
                 self.push_details(
                     "layout.text-overflow",
@@ -1282,7 +1282,7 @@ fn sibling_behind(
     doc: &Document,
     parent: &Node,
     current: NodeId,
-    target: figcraft_geom::Rect,
+    target: reissbrett_geom::Rect,
     overrides: Option<&BTreeMap<CollectionId, ModeId>>,
 ) -> Option<Behind> {
     let index = parent.children.iter().position(|c| *c == current)?;
@@ -1307,7 +1307,7 @@ fn sibling_behind(
 fn paint_behind(
     doc: &Document,
     node: &Node,
-    target: figcraft_geom::Rect,
+    target: reissbrett_geom::Rect,
     depth: usize,
     overrides: Option<&BTreeMap<CollectionId, ModeId>>,
 ) -> Option<Behind> {
@@ -1350,11 +1350,11 @@ fn paint_behind(
     })
 }
 
-fn overlaps(b: figcraft_geom::Rect, target: figcraft_geom::Rect) -> bool {
+fn overlaps(b: reissbrett_geom::Rect, target: reissbrett_geom::Rect) -> bool {
     b.x0 < target.x1 && target.x0 < b.x1 && b.y0 < target.y1 && target.y0 < b.y1
 }
 
-fn contains(b: figcraft_geom::Rect, target: figcraft_geom::Rect) -> bool {
+fn contains(b: reissbrett_geom::Rect, target: reissbrett_geom::Rect) -> bool {
     b.x0 <= target.x0 && b.y0 <= target.y0 && b.x1 >= target.x1 && b.y1 >= target.y1
 }
 

@@ -7,16 +7,16 @@
 //! in the file's session (`resume`: session, client id, last sequence number, and the secret that
 //! client id resumes with, which the server gave this client and nothing else). Opening it later
 //! joins the session as that client and merges `local` into what the server has now, the way two
-//! people's edits merge (`figcraft_collab::merge`, as for "Try again" on a session that was lost).
+//! people's edits merge (`reissbrett_collab::merge`, as for "Try again" on a session that was lost).
 //!
 //! The engine never opens a file here: the app gives it a [`ReplicaStore`] (the desktop app's is
-//! `figcraft_collab_net::replicas`, a folder in the settings folder), and everything below is
+//! `reissbrett_collab_net::replicas`, a folder in the settings folder), and everything below is
 //! bytes in and out. No password and no token is ever part of a replica.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use figcraft_doc::Document;
+use reissbrett_doc::Document;
 use serde::{Deserialize, Serialize};
 
 use crate::live::Resume;
@@ -184,7 +184,7 @@ fn put_part(out: &mut Vec<u8>, bytes: &[u8]) {
 /// here always belong together.
 pub fn encode(data: &Data) -> Result<Vec<u8>, String> {
     let doc = |d: &Option<Document>| -> Result<Vec<u8>, String> {
-        d.as_ref().map_or(Ok(Vec::new()), |d| figcraft_format::save_bytes(d, None).map_err(|e| e.to_string()))
+        d.as_ref().map_or(Ok(Vec::new()), |d| reissbrett_format::save_bytes(d, None).map_err(|e| e.to_string()))
     };
     let who = serde_json::to_vec(&data.who).map_err(|e| e.to_string())?;
     let mut out = MAGIC.to_vec();
@@ -207,8 +207,9 @@ pub fn decode(bytes: &[u8]) -> Option<Data> {
         Some(part)
     };
     let (who, base, local) = (part()?, part()?, part()?);
-    let doc =
-        |b: &[u8]| -> Option<Option<Document>> { if b.is_empty() { Some(None) } else { figcraft_format::load_bytes(b).ok().map(|(d, _)| Some(d)) } };
+    let doc = |b: &[u8]| -> Option<Option<Document>> {
+        if b.is_empty() { Some(None) } else { reissbrett_format::load_bytes(b).ok().map(|(d, _)| Some(d)) }
+    };
     Some(Data { who: serde_json::from_slice(who).ok()?, base: doc(base)?, local: doc(local)? })
 }
 

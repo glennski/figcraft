@@ -13,7 +13,7 @@ CRLF, LF = bytes([13, 10]), bytes([10])
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 ICONS = ROOT / "assets/app-icon"
-SPEC = importlib.util.spec_from_file_location("figcraft_nightly_icons", HERE / "nightly-icons.py")
+SPEC = importlib.util.spec_from_file_location("reissbrett_nightly_icons", HERE / "nightly-icons.py")
 ICON = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(ICON)
 PROVENANCE = json.loads((ICONS / "nightly-provenance.json").read_text())
@@ -27,7 +27,7 @@ def png_size(data):
 
 class Containers(unittest.TestCase):
     def test_ico_holds_every_frame_at_the_size_it_names(self):
-        data = (ICONS / "figcraft-nightly.ico").read_bytes()
+        data = (ICONS / "reissbrett-nightly.ico").read_bytes()
         reserved, kind, count = struct.unpack("<HHH", data[:6])
         self.assertEqual((reserved, kind), (0, 1))
         self.assertEqual(count, len(ICON.ICO_DIB_SIZES) + len(ICON.ICO_PNG_SIZES))
@@ -50,7 +50,7 @@ class Containers(unittest.TestCase):
         self.assertEqual(sizes, list(ICON.ICO_DIB_SIZES) + list(ICON.ICO_PNG_SIZES))
 
     def test_icns_holds_every_png_slot_at_its_size(self):
-        data = (ICONS / "figcraft-nightly.icns").read_bytes()
+        data = (ICONS / "reissbrett-nightly.icns").read_bytes()
         self.assertEqual(data[:4], b"icns")
         self.assertEqual(struct.unpack(">I", data[4:8])[0], len(data))
         offset = 8
@@ -83,7 +83,7 @@ class Containers(unittest.TestCase):
             self.assertEqual(len(zlib.decompress(idat)), (size * 4 + 1) * size, path.name)
 
     def test_the_stable_palette_is_the_masters_and_the_provenance_names_the_nightly_one(self):
-        master = (ICONS / "figcraft.svg").read_text(encoding="utf-8").lower()
+        master = (ICONS / "reissbrett.svg").read_text(encoding="utf-8").lower()
         hexes = lambda colour: "#%02x%02x%02x" % colour
         for colour in (ICON.STABLE_FIELD_CENTRE, ICON.STABLE_FIELD_EDGE, ICON.STABLE_GLYPH):
             self.assertIn(hexes(colour), master, "the generator's stable palette is the master's")
@@ -93,7 +93,7 @@ class Containers(unittest.TestCase):
 
     def test_the_two_icons_are_told_apart_at_16_and_32_px(self):
         for size in (16, 32):
-            stable, nightly = self.opaque_pixels(f"figcraft-{size}.png"), self.opaque_pixels(f"figcraft-nightly-{size}.png")
+            stable, nightly = self.opaque_pixels(f"reissbrett-{size}.png"), self.opaque_pixels(f"reissbrett-nightly-{size}.png")
             mean = lambda pixels: tuple(sum(p[c] for p in pixels) / len(pixels) for c in range(3))
             brightest = lambda pixels: max(pixels, key=sum)
             # CIE76 distances: well above the ~2.3 of a just-noticeable difference, in the whole

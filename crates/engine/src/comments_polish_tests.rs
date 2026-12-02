@@ -2,7 +2,7 @@
 //! edit and delete, reactions, @mentions, read state, filters and sorting, links that reveal a
 //! thread, and files from before all this.
 
-use figcraft_doc::{Comment, NodeId, mention_ranges};
+use reissbrett_doc::{Comment, NodeId, mention_ranges};
 use serde_json::{Value, json};
 
 use crate::Session;
@@ -323,7 +323,7 @@ fn prompt_briefs_a_thread_for_an_agent() {
     assert_eq!(r["count"], 1);
     assert_eq!(r["truncated"], false);
     let text = r["text"].as_str().unwrap();
-    assert!(text.contains("# FigCraft feedback"));
+    assert!(text.contains("# Reißbrett feedback"));
     assert!(text.contains("Make the padding 12"));
     assert!(text.contains("Button"));
     assert!(text.contains(&format!("node {f}")));

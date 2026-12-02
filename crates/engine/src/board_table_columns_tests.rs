@@ -3,7 +3,7 @@
 //! selected table sizes the one on its left (the table grows with it), and a table saved with
 //! equal columns keeps its look.
 
-use figcraft_doc::{HConstraint, NodeId, Sizing};
+use reissbrett_doc::{HConstraint, NodeId, Sizing};
 use serde_json::json;
 
 use crate::board_tests::{board, id, node};
@@ -173,7 +173,7 @@ fn column_widths_last_through_edits_and_saving() {
     edit(&mut s, json!({"id": t, "action": "resizeColumn", "index": 0, "size": 250})).unwrap();
     let kept = columns(&s, t);
     let doc = s.doc().unwrap();
-    let (back, _) = figcraft_format::from_json(&figcraft_format::to_json(doc).unwrap().to_string()).unwrap();
+    let (back, _) = reissbrett_format::from_json(&reissbrett_format::to_json(doc).unwrap().to_string()).unwrap();
     let row = back.node(t).unwrap().children[0];
     let reopened: Vec<f64> = back.node(row).unwrap().children.iter().map(|c| back.node(*c).unwrap().width).collect();
     assert!(near(&reopened, &kept), "{reopened:?}");

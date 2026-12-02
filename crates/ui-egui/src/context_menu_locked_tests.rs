@@ -1,7 +1,7 @@
 //! A right-click on a locked layer picks it (#1560), so the menu's Lock/Unlock unlocks the layer
 //! under the pointer, where a left click passes through it.
 
-use figcraft_engine::Session;
+use reissbrett_engine::Session;
 use serde_json::json;
 
 use crate::layers_drag_tests::Ui;

@@ -63,7 +63,7 @@ impl Session {
         match client.edit_with(&doc, label) {
             Ok(msg) => {
                 let batch_id = match &msg {
-                    Some(figcraft_collab::ClientMsg::Changes { batch_id, .. }) => {
+                    Some(reissbrett_collab::ClientMsg::Changes { batch_id, .. }) => {
                         live.last_batch = Some(*batch_id);
                         Some(*batch_id)
                     }
@@ -139,7 +139,7 @@ impl Session {
         let mut out = Vec::new();
         let mut changed_main = false;
         // Where others changed the file in these batches (for the cursor swarm): who, and which layers.
-        let mut heard: Vec<(u32, Vec<figcraft_doc::NodeId>)> = Vec::new();
+        let mut heard: Vec<(u32, Vec<reissbrett_doc::NodeId>)> = Vec::new();
         while let Some(m) = waiting.next() {
             match m {
                 ServerMsg::Branches(list) => {
@@ -189,7 +189,7 @@ impl Session {
                 && acc.author != client.id()
                 && heard.len() < crate::activity::MAX_PER_CALL
             {
-                heard.push((acc.author, acc.changes.iter().filter_map(figcraft_collab::Change::node).collect()));
+                heard.push((acc.author, acc.changes.iter().filter_map(reissbrett_collab::Change::node).collect()));
             }
             match client.receive(m, &EngineRecompute) {
                 Ok(more) => {
@@ -220,7 +220,7 @@ impl Session {
             let Some(client) = live.client.as_mut() else { return };
             let doc = Arc::new(client.document().clone());
             // Edits the server refused were rolled back: say why (the UI's toast).
-            let notices: Vec<String> = client.take_notices().iter().map(figcraft_collab::Notice::message).collect();
+            let notices: Vec<String> = client.take_notices().iter().map(reissbrett_collab::Notice::message).collect();
             live.synced = Some(doc.clone());
             if !notices.is_empty() {
                 self.message = Some(notices.join("; "));
@@ -238,9 +238,9 @@ impl Session {
         &mut self,
         id: SessionId,
         uid: u64,
-        doc: &figcraft_doc::Document,
-        old: Option<&figcraft_doc::Document>,
-        heard: &[(u32, Vec<figcraft_doc::NodeId>)],
+        doc: &reissbrett_doc::Document,
+        old: Option<&reissbrett_doc::Document>,
+        heard: &[(u32, Vec<reissbrett_doc::NodeId>)],
     ) {
         let now = self.activity.now();
         for (author, ids) in heard {

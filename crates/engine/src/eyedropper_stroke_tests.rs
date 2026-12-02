@@ -1,4 +1,4 @@
-use figcraft_doc::NodeId;
+use reissbrett_doc::NodeId;
 use serde_json::json;
 
 use crate::Session;
@@ -9,7 +9,7 @@ fn rect(s: &mut Session, x: f64, props: serde_json::Value) -> NodeId {
     crate::params::id_of(&r["id"]).unwrap()
 }
 
-fn hex(paints: &[figcraft_color::Paint]) -> Vec<String> {
+fn hex(paints: &[reissbrett_color::Paint]) -> Vec<String> {
     paints.iter().map(|p| p.solid_color().map(|c| c.to_hex()).unwrap_or_default()).collect()
 }
 

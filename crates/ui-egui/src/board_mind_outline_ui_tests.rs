@@ -2,8 +2,8 @@
 //! whose rows select, rename, add, indent, outdent and reorder its nodes, drawn headless.
 
 use egui::{Event, Key, Modifiers, Pos2, vec2};
-use figcraft_doc::{BoardItem, NodeId};
-use figcraft_engine::board::{mind_outline, text_of};
+use reissbrett_doc::{BoardItem, NodeId};
+use reissbrett_engine::board::{mind_outline, text_of};
 use serde_json::json;
 
 use crate::board_ui_tests::{board, click, mind_map, select};

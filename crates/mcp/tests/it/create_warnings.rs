@@ -17,8 +17,8 @@ fn create_node_reports_a_font_style_drawn_in_another_face() {
             .into_iter()
             .filter_map(|v| v.as_str().map(str::to_string))
             .collect();
-        let has = |w: u16| styles.iter().any(|x| figcraft_doc::style_weight(x) == w && !x.to_lowercase().contains("italic"));
-        (has(400) && has(700) && !styles.iter().any(|x| figcraft_doc::style_weight(x) > 700)).then_some(f)
+        let has = |w: u16| styles.iter().any(|x| reissbrett_doc::style_weight(x) == w && !x.to_lowercase().contains("italic"));
+        (has(400) && has(700) && !styles.iter().any(|x| reissbrett_doc::style_weight(x) > 700)).then_some(f)
     });
     let Some(family) = pick else { return };
     let out = c.ok("create_node", json!({"type": "text", "text": "Hi", "props": {"fontFamily": family, "fontStyle": "Black"}}));

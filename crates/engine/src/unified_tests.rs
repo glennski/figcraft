@@ -1,11 +1,11 @@
 //! The local copies of the connected account's files (`docs/unified-files.md`): what a copy holds
 //! and refuses to hold, which copies are kept and which go, what the list says when the server can't
 //! be asked, and what a draft is. The real server and the real folder are in
-//! `figcraft-server`'s `unified_files_tests`; here the link is scripted.
+//! `reissbrett-server`'s `unified_files_tests`; here the link is scripted.
 
 use std::sync::{Arc, Mutex};
 
-use figcraft_doc::Document;
+use reissbrett_doc::Document;
 use serde_json::json;
 
 use crate::account::{AccountInfo, AccountReq};
@@ -13,7 +13,7 @@ use crate::live::{AccountFile, Event, FilesReply, FilesReq, LiveLink, Presence, 
 use crate::replica::{self, Data, MemoryReplicas, Meta, Part, ReplicaStore, Scope, Who};
 use crate::{EngineError, Session};
 
-const ORIGIN: &str = "https://figcraft.test";
+const ORIGIN: &str = "https://reissbrett.test";
 
 fn ada() -> AccountInfo {
     AccountInfo { server: ORIGIN.into(), id: "acct-ada".into(), name: "Ada".into(), email: "ada@example.com".into(), files: None, plain_http: false }
@@ -59,7 +59,7 @@ impl LiveLink for Link {
     fn account_files(&mut self, req: FilesReq) -> Result<FilesReply, String> {
         let w = self.0.lock().unwrap();
         if w.unreachable {
-            return Err("couldn't reach figcraft.test: connection refused".into());
+            return Err("couldn't reach reissbrett.test: connection refused".into());
         }
         match req {
             FilesReq::List => Ok(FilesReply::Files(w.files.clone())),
@@ -70,7 +70,7 @@ impl LiveLink for Link {
     }
     fn leave(&mut self, _: u64) {}
     fn presence(&mut self, _: u64, _: &Presence) {}
-    fn send(&mut self, _: u64, _: figcraft_collab::message::ClientMsg) {}
+    fn send(&mut self, _: u64, _: reissbrett_collab::message::ClientMsg) {}
     fn poll(&mut self) -> Vec<(u64, Event)> {
         Vec::new()
     }
@@ -257,7 +257,7 @@ fn a_file_made_without_the_server_is_a_draft_that_survives_closing_its_tab() {
 #[test]
 fn what_is_asked_of_the_network_and_what_isnt() {
     // The words the network link uses for "couldn't be reached" are the ones the engine reads.
-    for why in ["couldn't reach figcraft.test: connection refused", "figcraft.test didn't answer in time", "no answer from figcraft.test"] {
+    for why in ["couldn't reach reissbrett.test: connection refused", "reissbrett.test didn't answer in time", "no answer from reissbrett.test"] {
         assert!(crate::live::is_offline(why), "{why}");
     }
     for why in ["the server refused (400): the name is too long", "this server keeps at most 1000 files for an account"] {

@@ -4,8 +4,8 @@
 
 use std::sync::{Arc, Mutex};
 
-use figcraft_doc::{BoardItem, Document, NodeId, NodeKind};
-use figcraft_engine::Session;
+use reissbrett_doc::{BoardItem, Document, NodeId, NodeKind};
+use reissbrett_engine::Session;
 use serde_json::json;
 
 use crate::{FigApp, Services};
@@ -46,7 +46,7 @@ fn a_web_address_pastes_as_a_link_card_on_a_board() {
     assert!((doc.world_bounds(card).unwrap().center().x - view.cx).abs() < 1.0, "centred in the view");
     // No network here: the card stays, and the note says why it has no preview.
     let note = app.ui.toast.as_ref().map(|(m, _)| m.clone()).unwrap_or_default();
-    assert!(note.contains(figcraft_engine::live::NO_WEB), "{note}");
+    assert!(note.contains(reissbrett_engine::live::NO_WEB), "{note}");
 
     crate::menus::paste(&mut app, Some(URL), Some((500.0, 700.0)));
     let doc = app.session.doc().unwrap();

@@ -2,8 +2,8 @@
 //! image only for one), and choosing it replaces the image layer with its traced group.
 
 use egui::Pos2;
-use figcraft_doc::{NodeId, NodeKind};
-use figcraft_engine::params::id_of;
+use reissbrett_doc::{NodeId, NodeKind};
+use reissbrett_engine::params::id_of;
 use serde_json::json;
 
 use crate::crop_image_tests::setup;

@@ -1,8 +1,8 @@
 //! Video fills: the first frame everywhere, the presenter plays the clip, and its clock says when
 //! the next frame is due.
 
-use figcraft_color::{ImageScaleMode, Paint};
-use figcraft_doc::{Document, NodeKind};
+use reissbrett_color::{ImageScaleMode, Paint};
+use reissbrett_doc::{Document, NodeKind};
 
 use crate::images;
 
@@ -16,8 +16,8 @@ fn a_video_fill_shows_its_first_frame_and_plays_in_the_presenter() {
     let mut d = Document::new("t");
     let page = d.add_page("Page 1");
     let id = d.create(page, NodeKind::Rectangle, "Video", 0.0, 0.0, 32.0, 32.0).unwrap();
-    let bytes = figcraft_format::video::test_clip(&[30, 220, 120]).unwrap();
-    let (hash, w, h) = figcraft_format::add_image(&mut d, bytes).unwrap();
+    let bytes = reissbrett_format::video::test_clip(&[30, 220, 120]).unwrap();
+    let (hash, w, h) = reissbrett_format::add_image(&mut d, bytes).unwrap();
     assert_eq!((w, h), (32, 32));
     d.get_mut(id).unwrap().fills = vec![Paint::image(hash, ImageScaleMode::Fill)];
 

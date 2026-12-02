@@ -8,8 +8,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use figcraft_color::{GradientKind, PaintKind};
-use figcraft_doc::{Document, EffectKind, Node, NodeId, NodeKind, Sizing, StrokeAlign, TextAutoResize};
+use reissbrett_color::{GradientKind, PaintKind};
+use reissbrett_doc::{Document, EffectKind, Node, NodeId, NodeKind, Sizing, StrokeAlign, TextAutoResize};
 use serde_json::{Map, Value, json};
 
 use crate::cmd::CommandSpec;
@@ -59,7 +59,7 @@ fn limit(out: &mut Vec<Value>, property: &str, why: &str) {
 /// What of `n` CSS can't say directly. The original values stay in `explicit`.
 fn limits(n: &Node) -> Vec<Value> {
     let mut out = Vec::new();
-    if matches!(n.blend, figcraft_color::BlendMode::PlusDarker) {
+    if matches!(n.blend, reissbrett_color::BlendMode::PlusDarker) {
         limit(&mut out, "blend", "only some browsers have the plus-darker blend mode");
     }
     if n.corners.smoothing > 0.0 {
@@ -99,7 +99,7 @@ fn limits(n: &Node) -> Vec<Value> {
         if t.path.is_some() {
             limit(&mut out, "textPath", "text on a path needs SVG");
         }
-        if t.leading_trim != figcraft_doc::LeadingTrim::None {
+        if t.leading_trim != reissbrett_doc::LeadingTrim::None {
             limit(&mut out, "leadingTrim", "CSS text-box-trim isn't in every browser");
         }
         if t.hanging_punctuation {
@@ -258,12 +258,12 @@ fn layer(doc: &Document, id: NodeId, depth: usize, cap: usize, used: &mut Used) 
 }
 
 /// A value as the panels show it: colours in hex.
-fn value_json(v: &figcraft_doc::VariableValue) -> Value {
+fn value_json(v: &reissbrett_doc::VariableValue) -> Value {
     match v {
-        figcraft_doc::VariableValue::Color(c) => json!(c.to_css_hex()),
-        figcraft_doc::VariableValue::Number(n) => json!(n),
-        figcraft_doc::VariableValue::String(s) => json!(s),
-        figcraft_doc::VariableValue::Boolean(b) => json!(b),
+        reissbrett_doc::VariableValue::Color(c) => json!(c.to_css_hex()),
+        reissbrett_doc::VariableValue::Number(n) => json!(n),
+        reissbrett_doc::VariableValue::String(s) => json!(s),
+        reissbrett_doc::VariableValue::Boolean(b) => json!(b),
         other => serde_json::to_value(other).unwrap_or(Value::Null),
     }
 }
@@ -326,9 +326,9 @@ pub(crate) fn referenced(doc: &Document, bound: &BTreeSet<String>, styles: &BTre
         let Some(var) = doc.variables.variables.iter().find(|v| v.id == id) else { continue };
         for value in var.values.values() {
             match value {
-                figcraft_doc::VariableValue::Alias(other) => todo.push(other.clone()),
-                figcraft_doc::VariableValue::ColorAlpha { variable, .. } => todo.push(variable.clone()),
-                figcraft_doc::VariableValue::ColorMix { from, to, .. } => todo.extend(from.variable().into_iter().chain(to.variable()).cloned()),
+                reissbrett_doc::VariableValue::Alias(other) => todo.push(other.clone()),
+                reissbrett_doc::VariableValue::ColorAlpha { variable, .. } => todo.push(variable.clone()),
+                reissbrett_doc::VariableValue::ColorMix { from, to, .. } => todo.extend(from.variable().into_iter().chain(to.variable()).cloned()),
                 _ => {}
             }
         }
@@ -374,7 +374,7 @@ fn components_json(doc: &Document, ids: &BTreeSet<NodeId>) -> Value {
 fn fonts(used: &BTreeMap<String, BTreeSet<String>>) -> Value {
     Value::Array(
         used.iter()
-            .map(|(family, styles)| json!({"family": family, "styles": styles, "installed": figcraft_text::has_family(family.trim())}))
+            .map(|(family, styles)| json!({"family": family, "styles": styles, "installed": reissbrett_text::has_family(family.trim())}))
             .collect(),
     )
 }

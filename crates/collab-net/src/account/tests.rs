@@ -8,7 +8,7 @@ use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use figcraft_engine::account::{AccountReq, Secret};
+use reissbrett_engine::account::{AccountReq, Secret};
 use serde_json::{Value, json};
 
 use super::address::{ServerUrl, decode, encode};
@@ -25,10 +25,10 @@ const PASSWORD: &str = "correct horse battery staple";
 #[test]
 fn what_people_type_becomes_one_origin() {
     let ok = |input: &str| ServerUrl::parse(input).unwrap().origin().to_string();
-    assert_eq!(ok("figcraft.example.com"), "https://figcraft.example.com");
-    assert_eq!(ok("  Figcraft.Example.com:8443/ "), "https://figcraft.example.com:8443");
-    assert_eq!(ok("https://figcraft.example.com/login?next=/x#y"), "https://figcraft.example.com");
-    assert_eq!(ok("https://figcraft.example.com:443"), "https://figcraft.example.com");
+    assert_eq!(ok("reissbrett.example.com"), "https://reissbrett.example.com");
+    assert_eq!(ok("  Reissbrett.Example.com:8443/ "), "https://reissbrett.example.com:8443");
+    assert_eq!(ok("https://reissbrett.example.com/login?next=/x#y"), "https://reissbrett.example.com");
+    assert_eq!(ok("https://reissbrett.example.com:443"), "https://reissbrett.example.com");
     assert_eq!(ok("http://nas.local:47900"), "http://nas.local:47900");
     assert_eq!(ok("http://nas.local:80"), "http://nas.local");
     // This machine needs no certificate to be tried out.
@@ -214,7 +214,7 @@ impl Backend for Nobody {
         Err("no".into())
     }
 
-    fn open(&mut self, _file: &str) -> Result<figcraft_collab::Server, String> {
+    fn open(&mut self, _file: &str) -> Result<reissbrett_collab::Server, String> {
         Err("no".into())
     }
 
@@ -276,7 +276,7 @@ impl HttpService for Stub {
                 let field = |k: &str| form.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone()).unwrap_or_default();
                 let proven = s.challenge.as_deref() == Some(pkce::challenge(&field("code_verifier")).as_str());
                 let good = field("grant_type") == "authorization_code"
-                    && field("client_id") == "figcraft-desktop"
+                    && field("client_id") == "reissbrett-desktop"
                     && s.code.as_deref() == Some(field("code").as_str())
                     && s.redirect.as_deref() == Some(field("redirect_uri").as_str())
                     && proven;
@@ -343,7 +343,7 @@ impl Drop for Server {
 
 /// A folder for the saved sign-in.
 fn store_path(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("figcraft-account-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("reissbrett-account-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir.join("account.json")
@@ -447,7 +447,7 @@ fn a_browser_sign_in_asks_for_the_scopes_proves_the_code_with_pkce_and_keeps_onl
     assert!(url.starts_with(&format!("{}/oauth/authorize?", server.url())), "{url}");
     for want in [
         "response_type=code",
-        "client_id=figcraft-desktop",
+        "client_id=reissbrett-desktop",
         "scope=files%20mcp",
         "code_challenge_method=S256",
         "redirect_uri=http%3A%2F%2F127.0.0.1%3A",
@@ -636,12 +636,12 @@ fn a_damaged_or_unfinished_file_means_signed_out() {
 fn a_server_is_an_endpoint_by_scheme_host_and_port() {
     use crate::invite::Endpoint;
     let is = |server: &str, endpoint: &str| ServerUrl::parse(server).unwrap().is_endpoint(&Endpoint::parse(endpoint).unwrap().0);
-    assert!(is("https://figcraft.example.com", "wss://figcraft.example.com/"));
-    assert!(is("https://figcraft.example.com:443", "wss://Figcraft.Example.com:443/"));
+    assert!(is("https://reissbrett.example.com", "wss://reissbrett.example.com/"));
+    assert!(is("https://reissbrett.example.com:443", "wss://Reissbrett.Example.com:443/"));
     assert!(is("http://127.0.0.1:47900", "ws://127.0.0.1:47900/"));
     assert!(!is("http://127.0.0.1:47900", "wss://127.0.0.1:47900/"), "plain and secure are not one server");
-    assert!(!is("https://figcraft.example.com", "wss://figcraft.example.com:8443/"));
-    assert!(!is("https://figcraft.example.com", "wss://other.example.com/"));
+    assert!(!is("https://reissbrett.example.com", "wss://reissbrett.example.com:8443/"));
+    assert!(!is("https://reissbrett.example.com", "wss://other.example.com/"));
 }
 
 #[test]

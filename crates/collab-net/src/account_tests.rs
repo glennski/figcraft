@@ -5,10 +5,10 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use figcraft_collab::message::{self, ClientMsg, ServerMsg};
-use figcraft_collab::{Client, Limits, Outgoing, Server};
-use figcraft_doc::Document;
-use figcraft_engine::live::Status;
+use reissbrett_collab::message::{self, ClientMsg, ServerMsg};
+use reissbrett_collab::{Client, Limits, Outgoing, Server};
+use reissbrett_doc::Document;
+use reissbrett_engine::live::Status;
 
 use crate::account_api::{self as account, SIGNED_OUT};
 use crate::driver::{Driver, Socket};
@@ -49,7 +49,7 @@ impl Socket for Wire {
 }
 
 fn account_invite() -> Invite {
-    Invite::account_file(Endpoint { host: "figcraft.test:443".into(), path: "/".into(), secure: true, cert: None }, FILE)
+    Invite::account_file(Endpoint { host: "reissbrett.test:443".into(), path: "/".into(), secure: true, cert: None }, FILE)
 }
 
 fn started(wire: Wire, t0: Instant) -> (Driver<Wire>, Inbox) {
@@ -95,11 +95,11 @@ fn a_connection_for_an_account_file_asks_for_a_new_ticket_each_time() {
     // It asks before it opens anything, and says nothing of the ticket in the address.
     assert_eq!((d.sock.tickets, d.sock.opened.len()), (1, 0));
     d.ticket(Ok("fcw_first".into()), t0);
-    assert_eq!(d.sock.opened, vec!["wss://figcraft.test:443/"]);
+    assert_eq!(d.sock.opened, vec!["wss://reissbrett.test:443/"]);
     d.opened(t0);
     assert_eq!(hello_token(&d), "acct.fcw_first");
     d.message(&welcome(), t0);
-    assert!(inbox.drain().iter().any(|e| matches!(e, figcraft_engine::live::Event::Welcome { info, .. } if !info.link.contains("fcw_"))));
+    assert!(inbox.drain().iter().any(|e| matches!(e, reissbrett_engine::live::Event::Welcome { info, .. } if !info.link.contains("fcw_"))));
     // The connection drops: the next one is a new ticket's, and waits for it.
     d.closed(1006, "", t0);
     let again = d.deadline().unwrap();
@@ -122,7 +122,7 @@ fn no_ticket_ends_a_first_join_and_is_retried_once_live() {
     let ended = inbox
         .drain()
         .into_iter()
-        .any(|e| matches!(e, figcraft_engine::live::Event::Status(Status::Failed { reason }) if reason.contains("no ticket")));
+        .any(|e| matches!(e, reissbrett_engine::live::Event::Status(Status::Failed { reason }) if reason.contains("no ticket")));
     assert!(ended, "the person is told why");
     // A server that answered the question with a refusal ends it as well.
     let (mut d, _) = started(Wire::default(), t0);

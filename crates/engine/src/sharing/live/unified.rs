@@ -15,8 +15,8 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use figcraft_collab::{Replica, message};
-use figcraft_doc::Document;
+use reissbrett_collab::{Replica, message};
+use reissbrett_doc::Document;
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -438,7 +438,7 @@ impl Session {
                 (Some(Who::from(c.resume())), c.confirmed().document().clone(), dirty, c.seq(), c.pending())
             }
             (None, Some(s)) => {
-                let changed = figcraft_collab::diff(&s.confirmed, &local).map_or(true, |d| !d.changes.is_empty());
+                let changed = reissbrett_collab::diff(&s.confirmed, &local).map_or(true, |d| !d.changes.is_empty());
                 (Some(Who::from(s.resume)).filter(|w| w.client != 0), s.confirmed.document().clone(), changed, 0, 0)
             }
             _ => return None,

@@ -21,10 +21,10 @@ const MAX_HEAD: usize = 8 << 10;
 const HEAD_TIME: Duration = Duration::from_secs(2);
 
 const STYLE: &str =
-    "<!doctype html><meta charset=utf-8><title>FigCraft</title><body style=\"font:16px system-ui;margin:3em auto;max-width:28em;padding:0 1em\">";
-const DONE: &str = "<h1>You can close this window</h1><p>FigCraft is signed in. Go back to the app.</p>";
-const DECLINED: &str = "<h1>Sign-in was not completed</h1><p>You can close this window and try again in FigCraft.</p>";
-const STRAY: &str = "<p>This address isn't part of a FigCraft sign-in.</p>";
+    "<!doctype html><meta charset=utf-8><title>Reißbrett</title><body style=\"font:16px system-ui;margin:3em auto;max-width:28em;padding:0 1em\">";
+const DONE: &str = "<h1>You can close this window</h1><p>Reißbrett is signed in. Go back to the app.</p>";
+const DECLINED: &str = "<h1>Sign-in was not completed</h1><p>You can close this window and try again in Reißbrett.</p>";
+const STRAY: &str = "<p>This address isn't part of a Reißbrett sign-in.</p>";
 
 /// A bound listener, waiting to be used once.
 pub struct Loopback {

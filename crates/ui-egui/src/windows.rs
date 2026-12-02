@@ -12,7 +12,7 @@ use std::cell::RefCell;
 
 use craft_ui::shell::embed::CloseDecision;
 use egui::{Context, Key, KeyboardShortcut, Modifiers, Pos2, Vec2, ViewportBuilder, ViewportCommand, ViewportId};
-use figcraft_engine::{DocState, Session};
+use reissbrett_engine::{DocState, Session};
 use serde_json::{Value, json};
 
 use crate::canvas::CanvasState;
@@ -44,7 +44,7 @@ struct Pane {
     /// The document the queued synthetic batch was injected for (dropped if it changed).
     control_input_doc: Option<u64>,
     /// The roots of the agent request that queued the batch (#2740).
-    control_input_roots: Option<std::sync::Arc<figcraft_engine::file_access::Roots>>,
+    control_input_roots: Option<std::sync::Arc<reissbrett_engine::file_access::Roots>>,
 }
 
 /// The app's other windows.
@@ -108,7 +108,7 @@ impl Windows {
 
 /// Window `id`'s egui viewport.
 pub fn viewport(id: u64) -> ViewportId {
-    if id == 0 { ViewportId::ROOT } else { ViewportId::from_hash_of(("figcraft_window", id)) }
+    if id == 0 { ViewportId::ROOT } else { ViewportId::from_hash_of(("reissbrett_window", id)) }
 }
 
 thread_local! {
@@ -128,12 +128,12 @@ pub fn with_app<R>(f: impl FnOnce(&mut FigApp) -> R) -> Option<R> {
 
 /// Last-resort guard around a frame: a panic becomes a message and recovery copies of unsaved
 /// files, not a lost document. (In the browser a panic can't be caught: the page's panic hook
-/// keeps the copies instead, `apps/figcraft-web/src/recovery.rs`.)
+/// keeps the copies instead, `apps/reissbrett-web/src/recovery.rs`.)
 pub fn guard(app: &mut FigApp, ctx: &Context, f: impl FnOnce(&mut FigApp)) {
     // Started with automation roots, everything the window and the control channel do is confined;
     // a frame applying an agent's queued input is confined to that agent's roots.
     let roots = app.automation_roots.clone().or_else(|| app.applied_frame.and(app.applied_roots.clone()));
-    let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| figcraft_engine::file_access::confined(roots.as_ref(), || f(&mut *app))));
+    let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| reissbrett_engine::file_access::confined(roots.as_ref(), || f(&mut *app))));
     if let Err(e) = res {
         let msg = e.downcast_ref::<&str>().map(ToString::to_string).or_else(|| e.downcast_ref::<String>().cloned()).unwrap_or_else(|| "panic".into());
         log::error!("UI panic: {msg}");

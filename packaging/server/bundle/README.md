@@ -1,6 +1,6 @@
-# FigCraft server in Docker
+# Reißbrett server in Docker
 
-FigCraft server @VERSION@: accounts, the web editor and the collaboration server in one container,
+Reißbrett server @VERSION@: accounts, the web editor and the collaboration server in one container,
 with its files in a Docker volume.
 
 You need Docker with the Compose plugin (`docker compose version`) on a machine you control.
@@ -10,7 +10,7 @@ You need Docker with the Compose plugin (`docker compose version`) on a machine 
 ```sh
 cp .env.example .env          # pins the version to run
 docker compose up -d
-docker compose logs figcraft-server
+docker compose logs reissbrett-server
 ```
 
 The first start prints a **setup token** in the log. Open the server in a browser, go to `/setup`
@@ -40,17 +40,17 @@ Everything lives in the data volume (`/data` in the container). Stop the server 
 copy, archive the volume, start it again:
 
 ```sh
-docker compose stop figcraft-server
-docker run --rm --volumes-from "$(docker compose ps -aq figcraft-server)" -v "$PWD":/backup alpine \
-  tar -czf /backup/figcraft-data.tar.gz -C /data .
-docker compose start figcraft-server
+docker compose stop reissbrett-server
+docker run --rm --volumes-from "$(docker compose ps -aq reissbrett-server)" -v "$PWD":/backup alpine \
+  tar -czf /backup/reissbrett-data.tar.gz -C /data .
+docker compose start reissbrett-server
 ```
 
 Keep copies off this machine, and test a restore. They hold your files and the accounts.
 
 ## Upgrade
 
-Change `FIGCRAFT_VERSION` in `.env` to the new release, then:
+Change `REISSBRETT_VERSION` in `.env` to the new release, then:
 
 ```sh
 docker compose pull
@@ -68,5 +68,5 @@ around and run `docker compose up -d --build`. The first build takes a while.
 ## More
 
 Settings, the account and sign-in design and everything the server can do: `docs/server.md` and
-`docs/server-accounts.md` in the repository. FigCraft is MIT OR Apache-2.0; see `LICENSE-MIT` and
+`docs/server-accounts.md` in the repository. Reißbrett is MIT OR Apache-2.0; see `LICENSE-MIT` and
 `LICENSE-APACHE`.

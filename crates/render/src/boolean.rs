@@ -18,9 +18,9 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use figcraft_doc::BoolOp;
-use figcraft_geom::BezPath;
-use figcraft_pathops::{FoldBudget, PathOpsError};
+use reissbrett_doc::BoolOp;
+use reissbrett_geom::BezPath;
+use reissbrett_pathops::{FoldBudget, PathOpsError};
 
 use crate::draw::hash_path;
 
@@ -100,7 +100,7 @@ pub fn fold_cached(operands: &[(BezPath, BoolOp)]) -> Option<BezPath> {
         return None;
     }
     let folded =
-        if operands.len() < 2 { figcraft_pathops::boolean_ops(operands.iter().map(|(p, op)| (p, *op))) } else { fold_from_cache(operands, &keys) };
+        if operands.len() < 2 { reissbrett_pathops::boolean_ops(operands.iter().map(|(p, op)| (p, *op))) } else { fold_from_cache(operands, &keys) };
     match folded {
         Ok(p) => Some(p),
         Err(PathOpsError::TooComplex) => {
@@ -133,7 +133,7 @@ pub fn result_cached(operands: &[(BezPath, BoolOp)], radius: f64, smoothing: f64
     if let Some(p) = locked(rounded()).get(key) {
         return Some((*p).clone());
     }
-    let out = figcraft_pathops::round_corners(&folded, radius, smoothing);
+    let out = reissbrett_pathops::round_corners(&folded, radius, smoothing);
     locked(rounded()).insert(key, Arc::new(out.clone()));
     Some(out)
 }
@@ -175,7 +175,7 @@ fn fold_from_cache(operands: &[(BezPath, BoolOp)], keys: &[u64]) -> Result<BezPa
     for ((p, op), key) in operands.iter().zip(keys).skip(start + 1) {
         STEPS.with(|s| s.set(s.get() + 1));
         budget.spend(&acc, p)?;
-        acc = figcraft_pathops::boolean_step(&acc, p, *op)?;
+        acc = reissbrett_pathops::boolean_step(&acc, p, *op)?;
         fresh.push((*key, Arc::new(acc.clone())));
     }
     let mut c = locked(cache());

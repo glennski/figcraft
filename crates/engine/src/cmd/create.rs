@@ -1,8 +1,8 @@
 //! Creating nodes.
 
-use figcraft_color::{ImageFilters, ImageScaleMode, Paint};
-use figcraft_doc::{Document, Node, NodeId, NodeKind, Sizing, StrokeCap, TextAutoResize, TextData, VectorNetwork};
-use figcraft_geom::Point;
+use reissbrett_color::{ImageFilters, ImageScaleMode, Paint};
+use reissbrett_doc::{Document, Node, NodeId, NodeKind, Sizing, StrokeCap, TextAutoResize, TextData, VectorNetwork};
+use reissbrett_geom::Point;
 use serde_json::{Value, json};
 
 use super::{CommandSpec, ok};
@@ -193,8 +193,8 @@ fn create_kind(s: &mut Session, p: &Value, t: &str) -> Result<Value> {
 }
 
 /// Parse SVG path data (`M L H V C S Q T A Z`, absolute and relative) into a bezier path.
-pub fn parse_path_data(d: &str) -> Option<figcraft_geom::BezPath> {
-    figcraft_geom::svg_path(d).ok()
+pub fn parse_path_data(d: &str) -> Option<reissbrett_geom::BezPath> {
+    reissbrett_geom::svg_path(d).ok()
 }
 
 /// A vector's geometry made from SVG path data (see [`path_network`]).
@@ -211,9 +211,9 @@ pub(crate) struct PathShape {
 /// to the origin, and `width`/`height` scale it as [`vector_scale`] says. Data that doesn't parse
 /// or draws nothing is refused.
 pub(crate) fn path_network(cmd: &str, d: &str, width: Option<f64>, height: Option<f64>) -> Result<PathShape> {
-    use figcraft_geom::Shape;
+    use reissbrett_geom::Shape;
     let empty = || bad(cmd, "`path` draws nothing: a vector needs a visible line or area");
-    let mut path = figcraft_geom::svg_path(d).map_err(|e| {
+    let mut path = reissbrett_geom::svg_path(d).map_err(|e| {
         if e.contains("too large") { bad(cmd, "`path` has coordinates too large to draw") } else { bad(cmd, "`path` is not valid SVG path data") }
     })?;
     let bb = path.bounding_box();
@@ -223,10 +223,10 @@ pub(crate) fn path_network(cmd: &str, d: &str, width: Option<f64>, height: Optio
     if bb.width() <= 1e-9 && bb.height() <= 1e-9 {
         return Err(empty());
     }
-    path.apply_affine(figcraft_geom::Affine::translate((-bb.x0, -bb.y0)));
+    path.apply_affine(reissbrett_geom::Affine::translate((-bb.x0, -bb.y0)));
     let (sx, sy) = vector_scale(width, height, bb.width(), bb.height(), "a path").map_err(|e| bad(cmd, e))?;
     if sx != 1.0 || sy != 1.0 {
-        path.apply_affine(figcraft_geom::Affine::scale_non_uniform(sx, sy));
+        path.apply_affine(reissbrett_geom::Affine::scale_non_uniform(sx, sy));
     }
     let network = VectorNetwork::from_path(&path);
     if network.segments.is_empty() {
@@ -349,7 +349,7 @@ fn create_layer(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(cmd, "sections go on the page or in other sections"));
     }
     // X and Y are in the frame's space: a group parent has none of its own.
-    let space = if pn.kind.bounds_follow_children() { doc.frame_relative(parent) } else { figcraft_geom::Affine::IDENTITY };
+    let space = if pn.kind.bounds_follow_children() { doc.frame_relative(parent) } else { reissbrett_geom::Affine::IDENTITY };
     let x = num_or(p, "x", 0.0);
     let y = num_or(p, "y", 0.0);
     let (mut w, mut h) = match base {
@@ -383,7 +383,7 @@ fn create_layer(s: &mut Session, p: &Value) -> Result<Value> {
             if pts.len() < 2 {
                 return Err(bad(cmd, "`points` needs at least two [x, y] pairs"));
             }
-            let bb = figcraft_geom::points_bounds(pts.iter().copied()).unwrap_or_default();
+            let bb = reissbrett_geom::points_bounds(pts.iter().copied()).unwrap_or_default();
             if bb.width() <= 1e-9 && bb.height() <= 1e-9 {
                 return Err(bad(cmd, "`points` draws nothing: a vector needs a visible line or area"));
             }
@@ -425,12 +425,12 @@ fn create_layer(s: &mut Session, p: &Value) -> Result<Value> {
     if app_text && let Some(fills) = crate::tools::readable_text_fills(doc, parent) {
         node.fills = fills;
     }
-    node.transform = space.inverse() * figcraft_geom::Affine::translate((x + offset.0, y + offset.1));
+    node.transform = space.inverse() * reissbrett_geom::Affine::translate((x + offset.0, y + offset.1));
     if base == "Arrow" {
         node.stroke.cap_end = StrokeCap::LineArrow;
     }
     if let NodeKind::Text(_) = node.kind
-        && let Some((tw, th)) = figcraft_text::auto_size(&node)
+        && let Some((tw, th)) = reissbrett_text::auto_size(&node)
     {
         node.width = tw;
         node.height = th;
@@ -518,7 +518,7 @@ fn free_spot(s: &Session, w: f64, h: f64) -> Result<(f64, f64)> {
 /// An image file to place: no larger than a document takes an image from outside (#1114).
 #[cfg(not(target_arch = "wasm32"))]
 fn read_path(path: &str) -> Result<Vec<u8>> {
-    crate::file_access::read_capped(path, figcraft_doc::ImageData::MAX_BYTES)
+    crate::file_access::read_capped(path, reissbrett_doc::ImageData::MAX_BYTES)
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -526,14 +526,14 @@ fn read_path(path: &str) -> Result<Vec<u8>> {
     Err(crate::EngineError::Other(format!("{path}: files can't be read in the browser")))
 }
 
-/// Register image `bytes` with `doc`, as [`figcraft_format::add_image`] does, once they prove to
+/// Register image `bytes` with `doc`, as [`reissbrett_format::add_image`] does, once they prove to
 /// decode: their header alone can look fine on a damaged file, which would then show as an empty
 /// box with nothing said (#1474). The decode is the renderer's own, cached, so drawing the image
 /// next doesn't repeat it. Returns the hash and pixel size.
 pub(crate) fn add_readable_image(doc: &mut Document, bytes: Vec<u8>) -> std::result::Result<(String, u32, u32), String> {
-    let known = doc.images.contains_key(&figcraft_format::image_hash(&bytes));
-    let (hash, w, h) = figcraft_format::add_image(doc, bytes).map_err(|e| e.to_string())?;
-    let pixels = figcraft_render::images::get(&hash, doc.images.get(&hash), &ImageFilters::default(), doc.color_profile);
+    let known = doc.images.contains_key(&reissbrett_format::image_hash(&bytes));
+    let (hash, w, h) = reissbrett_format::add_image(doc, bytes).map_err(|e| e.to_string())?;
+    let pixels = reissbrett_render::images::get(&hash, doc.images.get(&hash), &ImageFilters::default(), doc.color_profile);
     if pixels.is_none() {
         if !known {
             doc.images.remove(&hash);
@@ -588,7 +588,7 @@ pub fn place_image(s: &mut Session, p: &Value) -> Result<Value> {
     if let Some(id) = target {
         let doc = s.doc_mut()?;
         let (hash, _, _) = add_readable_image(doc, bytes).map_err(crate::EngineError::Other)?;
-        let profile = figcraft_render::images::profile_name(&hash, doc.images.get(&hash));
+        let profile = reissbrett_render::images::profile_name(&hash, doc.images.get(&hash));
         let node = doc.get_mut(id)?;
         add_image_fill(node, hash.clone(), mode);
         return Ok(json!({"id": id, "image": hash, "width": node.width, "height": node.height, "imageProfile": profile}));
@@ -597,16 +597,16 @@ pub fn place_image(s: &mut Session, p: &Value) -> Result<Value> {
     let parent = crate::params::opt_id(cmd, p, "parent")?.unwrap_or(page);
     let ds = s.ds_mut()?;
     let doc = ds.doc_mut();
-    let density = figcraft_format::pixel_density(&bytes);
+    let density = reissbrett_format::pixel_density(&bytes);
     let (hash, iw, ih) = add_readable_image(doc, bytes).map_err(crate::EngineError::Other)?;
-    let profile = figcraft_render::images::profile_name(&hash, doc.images.get(&hash));
-    let (placed_w, placed_h) = figcraft_format::placed_size(iw, ih, density, PLACED_IMAGE_MAX_SIDE);
+    let profile = reissbrett_render::images::profile_name(&hash, doc.images.get(&hash));
+    let (placed_w, placed_h) = reissbrett_format::placed_size(iw, ih, density, PLACED_IMAGE_MAX_SIDE);
     let w = num(p, "width").unwrap_or(placed_w);
     let h = num(p, "height").unwrap_or(if num(p, "width").is_some() { w * f64::from(ih) / f64::from(iw).max(1.0) } else { placed_h });
     let nid = doc.alloc_id();
     let name = string(p, "name").unwrap_or_else(|| "Image".into());
     let mut node = Node::new(nid, NodeKind::Rectangle, name, w, h);
-    node.transform = figcraft_geom::Affine::translate((num_or(p, "x", 0.0), num_or(p, "y", 0.0)));
+    node.transform = reissbrett_geom::Affine::translate((num_or(p, "x", 0.0), num_or(p, "y", 0.0)));
     node.fills = vec![Paint::image(hash.clone(), mode)];
     doc.insert(node, parent, None)?;
     ds.selection = vec![nid];

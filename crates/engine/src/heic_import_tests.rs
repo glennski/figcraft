@@ -4,8 +4,8 @@
 //! shows at.
 
 use base64::Engine as _;
-use figcraft_color::{ImageFilters, PaintKind};
-use figcraft_doc::{Document, NodeId, NodeKind};
+use reissbrett_color::{ImageFilters, PaintKind};
+use reissbrett_doc::{Document, NodeId, NodeKind};
 use serde_json::{Value, json};
 
 use crate::Session;
@@ -28,7 +28,7 @@ fn turned_photo() -> String {
 fn shown(doc: &Document, id: NodeId) -> ((f64, f64), u8, u8) {
     let node = doc.node(id).unwrap();
     let PaintKind::Image(image) = &node.fills[0].kind else { panic!("an image fill") };
-    let pixels = figcraft_render::images::get(&image.image, doc.images.get(&image.image), &ImageFilters::default(), doc.color_profile)
+    let pixels = reissbrett_render::images::get(&image.image, doc.images.get(&image.image), &ImageFilters::default(), doc.color_profile)
         .expect("the photo decodes");
     assert_eq!((pixels.width(), pixels.height()), (32, 64), "the picture decodes upright");
     let red = |y| pixels.pixel(16, y).unwrap().red();

@@ -1,6 +1,6 @@
 //! Pan render timings: a page of 60 × 60 cards, each with a drop shadow and an inner shadow, seen
 //! at 100% through a 1600 × 1100 device-pixel view. Run in release:
-//! `cargo test --release -p figcraft-render --lib pan_render_timings -- --ignored --nocapture`.
+//! `cargo test --release -p reissbrett-render --lib pan_render_timings -- --ignored --nocapture`.
 //!
 //! "full" renders the whole view; "pan" rows go through `Retained` as the canvas does, each step
 //! moving the view by `step` device pixels and redrawing only the strips it uncovers.
@@ -8,8 +8,8 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use figcraft_color::{Color, Paint};
-use figcraft_doc::{Document, Effect, EffectKind, NodeId, NodeKind, Shadow};
+use reissbrett_color::{Color, Paint};
+use reissbrett_doc::{Document, Effect, EffectKind, NodeId, NodeKind, Shadow};
 
 use crate::{Options, Retained, View, render_view};
 

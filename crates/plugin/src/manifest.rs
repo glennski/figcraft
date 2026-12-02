@@ -233,7 +233,7 @@ impl Param {
             ParamKind::Color => v
                 .as_str()
                 .filter(|s| s.len() <= 9)
-                .and_then(figcraft_color::Color::from_hex)
+                .and_then(reissbrett_color::Color::from_hex)
                 .map(|c| Value::String(c.to_css_hex()))
                 .ok_or_else(|| format!("`{name}` must be a hex colour like #FF5A5F")),
             ParamKind::Button | ParamKind::Note | ParamKind::Image => Ok(Value::Null),
@@ -346,7 +346,7 @@ impl Manifest {
         self.author = clean("author", &self.author, MAX_NAME)?;
         check_main(&self.main)?;
         if self.api == 0 || self.api > API_VERSION {
-            return Err(format!("plugin API {} isn't supported (this FigCraft runs API {API_VERSION})", self.api));
+            return Err(format!("plugin API {} isn't supported (this Reißbrett runs API {API_VERSION})", self.api));
         }
         if self.permissions.commands.len() > MAX_ALLOW {
             return Err(format!("more than {MAX_ALLOW} entries in `permissions.commands`"));
@@ -395,13 +395,13 @@ impl Manifest {
     }
 }
 
-/// A panel a plugin shows while it runs (ABI v2): a title and controls drawn with FigCraft's own
+/// A panel a plugin shows while it runs (ABI v2): a title and controls drawn with Reißbrett's own
 /// widgets. Fields hold values; a button press or a changed value calls the plugin back.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Panel {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub title: String,
-    /// Where it shows; an older FigCraft ignores it and floats the panel.
+    /// Where it shows; an older Reißbrett ignores it and floats the panel.
     #[serde(default)]
     pub placement: Placement,
     #[serde(default)]

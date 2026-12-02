@@ -5,8 +5,8 @@
 use std::sync::{Arc, Mutex};
 
 use egui::{Event, Key, Modifiers};
-use figcraft_doc::NodeId;
-use figcraft_engine::Session;
+use reissbrett_doc::NodeId;
+use reissbrett_engine::Session;
 use serde_json::json;
 
 use crate::Services;

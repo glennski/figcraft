@@ -1,8 +1,8 @@
 //! Recent file rows keep their full accessible name.
 
 use egui::{Id, Pos2, RawInput, Rect, accesskit::Role, vec2};
-use figcraft_engine::Session;
-use figcraft_ui_egui::{FigApp, NoServices};
+use reissbrett_engine::Session;
+use reissbrett_ui_egui::{FigApp, NoServices};
 
 /// Render the home screen in `view` with `path` (and a single-space control) as recents and return
 /// the row's (label, shortcut, focused name).
@@ -13,7 +13,7 @@ fn row(view: &str, path: &str, prefix: &str, exclude: &str) -> (String, Option<S
     session.prefs.home_views.insert("recents".into(), view.into());
     let mut app = FigApp::new(session, Box::new(NoServices));
     app.ui.home = true;
-    let ctx = figcraft_ui_egui::framework::headless_context();
+    let ctx = reissbrett_ui_egui::framework::headless_context();
     ctx.enable_accesskit();
     let mut found = None;
     for frame in 0..4 {
@@ -40,7 +40,7 @@ fn row(view: &str, path: &str, prefix: &str, exclude: &str) -> (String, Option<S
             found = Some((
                 n.label().unwrap_or_default().to_string(),
                 n.keyboard_shortcut().map(str::to_string),
-                figcraft_ui_egui::a11y::focused_name(&ctx),
+                reissbrett_ui_egui::a11y::focused_name(&ctx),
             ));
         }
     }

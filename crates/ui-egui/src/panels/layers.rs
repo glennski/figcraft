@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use egui::{Align2, Color32, CornerRadius, Id, Rect, Sense, Stroke, Ui, Vec2, pos2, vec2};
-use figcraft_doc::{Document, NodeId, NodeKind};
+use reissbrett_doc::{Document, NodeId, NodeKind};
 use serde_json::json;
 
 use crate::a11y::{self, Region, RowInfo, Tip};
@@ -21,29 +21,29 @@ pub const RAIL_WIDTH: f32 = 56.0;
 const RAIL_ICON: f32 = 20.0;
 
 /// A boolean operation's icon.
-pub fn op_icon(op: figcraft_doc::BoolOp) -> Icon {
+pub fn op_icon(op: reissbrett_doc::BoolOp) -> Icon {
     match op {
-        figcraft_doc::BoolOp::Union => Icon::Union,
-        figcraft_doc::BoolOp::Subtract => Icon::Subtract,
-        figcraft_doc::BoolOp::Intersect => Icon::Intersect,
-        figcraft_doc::BoolOp::Exclude => Icon::Exclude,
+        reissbrett_doc::BoolOp::Union => Icon::Union,
+        reissbrett_doc::BoolOp::Subtract => Icon::Subtract,
+        reissbrett_doc::BoolOp::Intersect => Icon::Intersect,
+        reissbrett_doc::BoolOp::Exclude => Icon::Exclude,
     }
 }
 
 pub fn node_icon(doc: &Document, id: NodeId) -> Icon {
     let Some(n) = doc.node(id) else { return Icon::Rectangle };
     // An operand combining by an operation other than its group's shows that operation.
-    if let Some(op) = figcraft_engine::booleans::distinct_op(doc, id) {
+    if let Some(op) = reissbrett_engine::booleans::distinct_op(doc, id) {
         return op_icon(op);
     }
     match &n.kind {
         NodeKind::Page { .. } => Icon::Page,
-        NodeKind::Frame if figcraft_engine::components::is_slot(doc, id) => Icon::Slot,
+        NodeKind::Frame if reissbrett_engine::components::is_slot(doc, id) => Icon::Slot,
         NodeKind::Frame => {
             if let Some(l) = &n.layout {
                 match l.mode {
-                    figcraft_doc::LayoutMode::Vertical => Icon::LayoutV,
-                    figcraft_doc::LayoutMode::Grid => Icon::LayoutGrid,
+                    reissbrett_doc::LayoutMode::Vertical => Icon::LayoutV,
+                    reissbrett_doc::LayoutMode::Grid => Icon::LayoutGrid,
                     _ => Icon::LayoutH,
                 }
             } else {
@@ -53,7 +53,7 @@ pub fn node_icon(doc: &Document, id: NodeId) -> Icon {
         NodeKind::Group => Icon::Group,
         NodeKind::Section { .. } => Icon::Section,
         NodeKind::Rectangle => {
-            if n.fills.iter().any(|f| matches!(f.kind, figcraft_color::PaintKind::Image(_))) {
+            if n.fills.iter().any(|f| matches!(f.kind, reissbrett_color::PaintKind::Image(_))) {
                 Icon::Image
             } else {
                 Icon::Rectangle
@@ -185,7 +185,7 @@ pub fn left_panel(app: &mut FigApp, ui: &mut Ui) {
     } {
         ui.painter().text(pos2(fx(head.min.x + 16.0), head.min.y + 24.0), align, title, semibold(13.0), t.text);
     } else {
-        let main_idx = figcraft_engine::branches::file_tab(&app.session);
+        let main_idx = reissbrett_engine::branches::file_tab(&app.session);
         let on_branch = app.session.ds().ok().is_some_and(|d| d.branch_of.is_some());
         let nr = Rect::from_min_max(pos2(head.min.x + 14.0, head.min.y + 14.0), pos2(head.max.x - 48.0, head.min.y + 34.0));
         let nr = crate::widgets::flip_rect(rtl, head, nr);
@@ -235,7 +235,7 @@ pub fn left_panel(app: &mut FigApp, ui: &mut Ui) {
 /// Branch and version control trigger below the file name: shows Main or the active branch,
 /// with a menu to switch or create branches, review and merge, save a version, or open history.
 fn branch_header(app: &mut FigApp, ui: &mut Ui, head: Rect, rtl: bool) {
-    use figcraft_engine::branches::BranchState;
+    use reissbrett_engine::branches::BranchState;
 
     enum MenuAction {
         SwitchMain(u64),
@@ -248,7 +248,7 @@ fn branch_header(app: &mut FigApp, ui: &mut Ui, head: Rect, rtl: bool) {
     }
 
     let t = Tokens::get(ui.ctx());
-    let main_idx = figcraft_engine::branches::file_tab(&app.session);
+    let main_idx = reissbrett_engine::branches::file_tab(&app.session);
     let current_branch_id: Option<String> = app.session.ds().ok().and_then(|d| d.branch_of.as_ref().map(|(_, id)| id.clone()));
     let (main_uid, main_name, branches): (u64, String, Vec<(String, String, BranchState)>) = app
         .session
@@ -372,7 +372,7 @@ fn branch_header(app: &mut FigApp, ui: &mut Ui, head: Rect, rtl: bool) {
     match chosen {
         Some(MenuAction::SwitchMain(uid)) => crate::windows::focus_doc(app, ui.ctx(), uid),
         Some(MenuAction::OpenBranch(id)) => {
-            let open_uid = figcraft_engine::branches::tab_of(&app.session, main_uid, &id).and_then(|i| app.session.docs.get(i)).map(|d| d.uid);
+            let open_uid = reissbrett_engine::branches::tab_of(&app.session, main_uid, &id).and_then(|i| app.session.docs.get(i)).map(|d| d.uid);
             if let Some(uid) = open_uid
                 && !app.shows(uid)
             {
@@ -774,12 +774,12 @@ pub(crate) fn list_width(ui: &Ui) -> f32 {
 pub(crate) const NAME_ROOM: f32 = 400.0;
 
 /// A row's name: the layer's, or its kind's label when it has none.
-fn row_name(n: &figcraft_doc::Node) -> &str {
+fn row_name(n: &reissbrett_doc::Node) -> &str {
     if n.name.is_empty() { tr(n.kind.label()) } else { &n.name }
 }
 
 /// The font a row's name is drawn in: top-level frames and sections stand out.
-fn name_font(doc: &Document, page: NodeId, n: &figcraft_doc::Node) -> egui::FontId {
+fn name_font(doc: &Document, page: NodeId, n: &reissbrett_doc::Node) -> egui::FontId {
     let top_level = doc.node(n.parent.unwrap_or(page)).is_some_and(|p| p.is_page());
     if top_level && (n.kind.is_frame_like() || matches!(n.kind, NodeKind::Section { .. })) { semibold(11.0) } else { regular(11.0) }
 }
@@ -826,16 +826,16 @@ fn listed_rows(doc: &Document, page: NodeId, expanded: &BTreeSet<NodeId>, filter
 }
 
 /// Whether the children of `n` don't show on the canvas (given whether `n` itself doesn't).
-fn hides_children(n: &figcraft_doc::Node, dimmed: bool) -> bool {
+fn hides_children(n: &reissbrett_doc::Node, dimmed: bool) -> bool {
     dimmed || !n.visible || n.hides_contents()
 }
 
-fn vertical_flow(n: &figcraft_doc::Node) -> bool {
-    n.layout.as_ref().is_some_and(|layout| layout.mode == figcraft_doc::LayoutMode::Vertical)
+fn vertical_flow(n: &reissbrett_doc::Node) -> bool {
+    n.layout.as_ref().is_some_and(|layout| layout.mode == reissbrett_doc::LayoutMode::Vertical)
 }
 
 /// Follow a vertical flow from top to bottom; elsewhere start at the top of the stacking order.
-fn panel_children(n: &figcraft_doc::Node) -> impl Iterator<Item = &NodeId> {
+fn panel_children(n: &reissbrett_doc::Node) -> impl Iterator<Item = &NodeId> {
     let mut children = n.children.iter();
     let forward = vertical_flow(n);
     std::iter::from_fn(move || if forward { children.next() } else { children.next_back() })
@@ -862,7 +862,7 @@ fn matching(doc: &Document, id: NodeId, q: &str, out: &mut Vec<Row>) {
         let Some(cn) = doc.node(*c) else { continue };
         let name = if cn.name.is_empty() { cn.kind.label() } else { cn.name.as_str() };
         if name.to_lowercase().contains(q) {
-            let above: Vec<&figcraft_doc::Node> = doc.ancestors(*c).iter().filter_map(|a| doc.node(*a)).filter(|a| !a.is_page()).collect();
+            let above: Vec<&reissbrett_doc::Node> = doc.ancestors(*c).iter().filter_map(|a| doc.node(*a)).filter(|a| !a.is_page()).collect();
             let dimmed = above.iter().any(|a| hides_children(a, false));
             out.push(Row { id: *c, depth: 0, has_kids: false, dimmed, locked_above: above.iter().any(|a| a.locked) });
         }
@@ -1089,7 +1089,7 @@ fn row_color(t: &Tokens, component: bool, shown: bool, normal: Color32, faded: C
 
 /// The pointer `p` over row `rects` = [row, padded row]: the drop zone it shows (-1 above, 0 into,
 /// 1 below), whether holding there should open the collapsed row, and whether the button was released.
-fn drop_zone(ui: &mut Ui, p: egui::Pos2, rects: [Rect; 2], x0: f32, id: NodeId, collapsed: bool, n: &figcraft_doc::Node) -> (i8, bool, bool) {
+fn drop_zone(ui: &mut Ui, p: egui::Pos2, rects: [Rect; 2], x0: f32, id: NodeId, collapsed: bool, n: &reissbrett_doc::Node) -> (i8, bool, bool) {
     let [r, rr] = rects;
     let mut open = false;
     let rel = (p.y - r.min.y) / r.height();
@@ -1201,7 +1201,7 @@ fn select_clicked(app: &mut FigApp, rows: &[Row], sel: &[NodeId], id: NodeId, m:
     if let Ok(ds) = app.session.ds_mut()
         && ds.text_edit.is_some()
     {
-        let _ = figcraft_engine::textedit::end(&mut app.session);
+        let _ = reissbrett_engine::textedit::end(&mut app.session);
     }
 }
 
@@ -1259,7 +1259,7 @@ fn name_clip(view: Rect, buttons: Rect, buttons_shown: bool, rtl: bool) -> Rect 
 
 /// Whether row `r`'s layer shows as hidden and as locked: what a sweep in progress sets for the rows
 /// it took in, else the layer's own state. The row joins the sweep when the pointer is on it.
-fn swept_state(ui: &Ui, r: Rect, row: &Row, n: &figcraft_doc::Node, sweep: &mut Option<Sweep>) -> (bool, bool) {
+fn swept_state(ui: &Ui, r: Rect, row: &Row, n: &reissbrett_doc::Node, sweep: &mut Option<Sweep>) -> (bool, bool) {
     // A sweep across the eyes or padlocks takes in the rows the pointer passes.
     if let Some(sw) = sweep.as_mut()
         && !sw.ids.contains(&row.id)
@@ -1281,7 +1281,7 @@ fn eye_lock(
     t: &Tokens,
     rects: [Rect; 2],
     row: &Row,
-    n: &figcraft_doc::Node,
+    n: &reissbrett_doc::Node,
     (hidden, locked): (bool, bool),
     over: bool,
     dev: bool,
@@ -1618,7 +1618,7 @@ fn layers(app: &mut FigApp, ui: &mut Ui) {
             // What is inside the dragged layers, and inside an instance, takes no drop.
             refused |= over
                 && (doc.ancestors(row.id).iter().any(|a| moving.contains(a))
-                    || n.parent.is_some_and(|p| figcraft_engine::components::structure_locked(&doc, p)));
+                    || n.parent.is_some_and(|p| reissbrett_engine::components::structure_locked(&doc, p)));
             if dragging.is_some()
                 && !blocked(row.id)
                 && let Some(p) = ui.input(|i| i.pointer.hover_pos())

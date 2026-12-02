@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 use crate::params::id_of;
 use crate::{EngineError, Session};
-use figcraft_doc::{Node, NodeId, StyleKind};
+use reissbrett_doc::{Node, NodeId, StyleKind};
 
 fn id(v: Value) -> NodeId {
     id_of(&v["id"]).unwrap()
@@ -230,8 +230,8 @@ fn rest_and_fig_carry_style_bindings() {
     let (_, _, a, b, sid) = two_modes(&mut s);
     run(&mut s, "style.bind", json!({"style": sid, "field": "fill", "variable": "bg"}));
     let doc = s.doc().unwrap().clone();
-    let (bytes, _) = figcraft_format::fig::export(&doc, None).unwrap();
-    let (mut back, warnings) = figcraft_format::fig::import(&bytes, "x").unwrap();
+    let (bytes, _) = reissbrett_format::fig::export(&doc, None).unwrap();
+    let (mut back, warnings) = reissbrett_format::fig::import(&bytes, "x").unwrap();
     assert!(warnings.is_empty(), "{warnings:?}");
     // The file gives a styled layer its style's value; opening it resolves that per layer.
     crate::style_vars::after_load(&mut back);
@@ -263,7 +263,7 @@ fn body_style(s: &mut Session, value: Option<Value>) -> (NodeId, NodeId, String)
     (t1, t2, body)
 }
 
-fn text_of(s: &Session, n: NodeId) -> figcraft_doc::TextStyle {
+fn text_of(s: &Session, n: NodeId) -> reissbrett_doc::TextStyle {
     node(s, n).kind.text().unwrap().style.clone()
 }
 
@@ -289,7 +289,7 @@ fn a_bold_word_keeps_its_weight_as_a_bound_style_follows_modes() {
     let (t1, _, body) = body_style(&mut s, None);
     run(&mut s, "style.bind", json!({"style": body, "field": "fontSize", "variable": "size"}));
     run(&mut s, "text.style", json!({"id": t1, "start": 0, "end": 2, "fontStyle": "Bold"}));
-    let shown = |doc: &figcraft_doc::Document| {
+    let shown = |doc: &reissbrett_doc::Document| {
         let t = doc.node(t1).unwrap().kind.text().unwrap();
         let (a, b) = (t.style_at(0), t.style_at(4));
         (a.font_size, a.font_style.clone(), b.font_size, b.font_style.clone(), a.style_id.clone())
@@ -305,8 +305,8 @@ fn a_bold_word_keeps_its_weight_as_a_bound_style_follows_modes() {
     assert!(crate::proto_run::set_mode(&mut doc, frame, "Theme", "Light"));
     assert_eq!(shown(&doc), light);
     // Saved and read back.
-    let bytes = figcraft_format::save_bytes(s.doc().unwrap(), None).unwrap();
-    let (mut back, _) = figcraft_format::load_bytes(&bytes).unwrap();
+    let bytes = reissbrett_format::save_bytes(s.doc().unwrap(), None).unwrap();
+    let (mut back, _) = reissbrett_format::load_bytes(&bytes).unwrap();
     crate::style_vars::after_load(&mut back);
     assert_eq!(shown(&back), dark);
 }
@@ -379,11 +379,11 @@ fn a_number_bound_to_a_percent_line_height_applies_as_pixels() {
         StyleKind::Text { style, .. } => style.line_height,
         k => panic!("{k:?}"),
     };
-    assert_eq!(lh(&s), figcraft_doc::LineHeight::Pixels(150.0));
-    assert_eq!(text_of(&s, t1).line_height, figcraft_doc::LineHeight::Pixels(150.0));
+    assert_eq!(lh(&s), reissbrett_doc::LineHeight::Pixels(150.0));
+    assert_eq!(text_of(&s, t1).line_height, reissbrett_doc::LineHeight::Pixels(150.0));
     assert_eq!(node(&s, t1).height, 150.0);
     run(&mut s, "variable.set", json!({"variable": "lh", "mode": "Light", "value": 36}));
-    assert_eq!((lh(&s), node(&s, t1).height), (figcraft_doc::LineHeight::Pixels(36.0), 36.0));
+    assert_eq!((lh(&s), node(&s, t1).height), (reissbrett_doc::LineHeight::Pixels(36.0), 36.0));
 }
 
 #[test]
@@ -395,8 +395,8 @@ fn a_text_style_binding_round_trips_through_fig() {
         run(&mut s, "style.bind", json!({"style": body, "field": field, "variable": var}));
     }
     let doc = s.doc().unwrap().clone();
-    let (bytes, warnings) = figcraft_format::fig::export(&doc, None).unwrap();
-    let (mut back, _) = figcraft_format::fig::import(&bytes, "x").unwrap();
+    let (bytes, warnings) = reissbrett_format::fig::export(&doc, None).unwrap();
+    let (mut back, _) = reissbrett_format::fig::import(&bytes, "x").unwrap();
     crate::style_vars::after_load(&mut back);
     let st = back.styles.iter().find(|x| x.name == "Body").unwrap();
     assert!(st.bound.contains_key("fontSize") && st.bound.contains_key("lineHeight"), "{st:?}");

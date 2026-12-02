@@ -1,22 +1,22 @@
-# Releasing FigCraft
+# Releasing Reißbrett
 
 Every push to the `release` branch runs `.github/workflows/release.yml`. The workflow builds
 installers for macOS, Windows, Linux and the web, plus a FreeBSD tarball and the collaboration
-server for Linux, then creates or updates a **draft** GitHub Release named `FigCraft v<version>`.
+server for Linux, then creates or updates a **draft** GitHub Release named `Reißbrett v<version>`.
 Nobody sees a draft until a maintainer publishes it.
 
-This is FigCraft's copy of the shared [release playbook](release-playbook.md) (PhotoCraft is the
-reference implementation). User-facing names say **FigCraft**. Files, binaries and ids stay
-lowercase (`figcraft-<version>-<platform>-<arch>.<ext>`, `ai.storyteller.figcraft`).
+This is Reißbrett's copy of the shared [release playbook](release-playbook.md) (PhotoCraft is the
+reference implementation). User-facing names say **Reißbrett**. Files, binaries and ids stay
+lowercase (`reissbrett-<version>-<platform>-<arch>.<ext>`, `de.glennski.reissbrett`).
 
-## FigCraft's names
+## Reißbrett's names
 
 | Thing | Value |
 |---|---|
-| Display name | FigCraft |
-| Packages / binaries | `figcraft` (app), `figcraft-cli` (headless CLI), `figcraft-web` (browser) |
-| Bundle / app id | `ai.storyteller.figcraft` (CLI signing identifier `ai.storyteller.figcraft-cli`) |
-| Native document | `.figcraft`, MIME `application/x-figcraft`, UTI `ai.storyteller.figcraft.document` |
+| Display name | Reißbrett |
+| Packages / binaries | `reissbrett` (app), `reissbrett-cli` (headless CLI), `reissbrett-web` (browser) |
+| Bundle / app id | `de.glennski.reissbrett` (CLI signing identifier `de.glennski.reissbrett-cli`) |
+| Native document | `.figcraft`, MIME `application/x-reissbrett`, UTI `de.glennski.reissbrett.document` |
 | Also opens | `.svg`, `.png`, `.jpg`/`.jpeg` ("Open with", never the default app) |
 | WiX UpgradeCode | `7F8B9827-D065-41B7-A514-2A454B21F484` (fixed forever; never reuse it in another app) |
 | Linux categories | `Graphics;2DGraphics;VectorGraphics;X-Design;` (`Design` isn't a registered freedesktop category, so `desktop-file-validate` rejects it) |
@@ -35,7 +35,7 @@ lowercase (`figcraft-<version>-<platform>-<arch>.<ext>`, `ai.storyteller.figcraf
    alias.) Commit `Cargo.toml` + `Cargo.lock`.
 2. **Fast-forward `release` to `main`** and push (release managers only; the ruleset enforces it).
    The workflow starts by itself.
-3. **Wait for the draft** (`FigCraft v0.2.0`, tagged `v0.2.0` on the pushed commit) with every
+3. **Wait for the draft** (`Reißbrett v0.2.0`, tagged `v0.2.0` on the pushed commit) with every
    artifact and `SHA256SUMS.txt`. Notes are generated from the merged PRs.
 4. **Check it.** Any `::warning::` in the job summaries means a signing secret was missing and
    that artifact is unsigned: fix the secret and re-run, don't publish.
@@ -55,14 +55,14 @@ the nightly dry run or another branch, so a dry run pushes no image.
 ## The default server
 
 Share ▸ Online uses the server in Preferences, which starts as the public one built into the app
-(`figcraft_engine::live::DEFAULT_SERVER`). Distributions that would rather not ship that default
-set `FIGCRAFT_DEFAULT_SERVER` when building: to their own server's address (`wss://host/`), or to
+(`reissbrett_engine::live::DEFAULT_SERVER`). Distributions that would rather not ship that default
+set `REISSBRETT_DEFAULT_SERVER` when building: to their own server's address (`wss://host/`), or to
 nothing for a build with no default, where online sharing stays off until the user enters a
 server (sharing on the local network works either way):
 
 ```sh
-FIGCRAFT_DEFAULT_SERVER= cargo build --release -p figcraft          # no default server
-FIGCRAFT_DEFAULT_SERVER=wss://design.example.org/ cargo build --release -p figcraft
+REISSBRETT_DEFAULT_SERVER= cargo build --release -p reissbrett          # no default server
+REISSBRETT_DEFAULT_SERVER=wss://design.example.org/ cargo build --release -p reissbrett
 ```
 
 The release workflow leaves it unset. The public server's terms are in
@@ -70,13 +70,13 @@ The release workflow leaves it unset. The public server's terms are in
 
 ## The default font
 
-New text starts in Inter (`figcraft_doc::DEFAULT_FONT`). A distribution whose users mostly write a
-script Inter lacks (Thai, say) can name another family with `FIGCRAFT_DEFAULT_FONT` when building;
+New text starts in Inter (`reissbrett_doc::DEFAULT_FONT`). A distribution whose users mostly write a
+script Inter lacks (Thai, say) can name another family with `REISSBRETT_DEFAULT_FONT` when building;
 unset or empty means Inter. Pick a family the build embeds from craft-fonts (the web build has no
 other fonts) or one its users have installed:
 
 ```sh
-FIGCRAFT_DEFAULT_FONT="Noto Sans Thai" cargo build --release -p figcraft
+REISSBRETT_DEFAULT_FONT="Noto Sans Thai" cargo build --release -p reissbrett
 ```
 
 Files record each text's family, so the variable only changes what new text starts in: a file
@@ -88,29 +88,29 @@ faces that are. The release workflow leaves it unset.
 
 | Platform | Artifacts | Built on |
 |---|---|---|
-| macOS 11+ (universal) | `figcraft-<v>-macos-universal.dmg`, `figcraft-cli-<v>-macos-universal.zip` | `macos-15-xlarge` |
-| Windows 10+ x64 / x86 / arm64 | `figcraft-<v>-windows-<arch>.msi`, `figcraft-<v>-windows-<arch>-portable.zip` | `windows-latest` (arm64 cross-compiled) |
-| Linux x86_64 / aarch64 | `figcraft-<v>-linux-<arch>.{AppImage,AppImage.zsync,deb,rpm,tar.gz,flatpak}` | `ubuntu-22.04` / `ubuntu-22.04-arm` (Flatpak: 24.04) |
-| Linux riscv64 | `figcraft-<v>-linux-riscv64.tar.gz` (CLI smoke-tested under QEMU; needs glibc ≥ 2.39) | cross-compiled on `ubuntu-24.04` against ports.ubuntu.com riscv64 libraries |
-| FreeBSD 14 x86_64 | `figcraft-<v>-freebsd-x86_64.tar.gz` | FreeBSD 14.3 VM on `ubuntu-latest` |
-| Web | `figcraft-web-<v>.zip` (static site; [`packaging/web/README.md`](../packaging/web/README.md)) | `ubuntu-latest` |
-| Server, Linux x86_64 / aarch64 | `figcraft-server-<v>-linux-<arch>.tar.gz` (the collaboration server; [`server.md`](server.md)) | `ubuntu-22.04` / `ubuntu-22.04-arm` |
-| Server, Docker | `figcraft-server-<v>-docker.zip`, `docker-compose.yml`, and the image `ghcr.io/<owner>/figcraft-server:<v>` for amd64 and arm64 ([Server release assets](#server-release-assets)) | `ubuntu-24.04` (release branch only) |
+| macOS 11+ (universal) | `reissbrett-<v>-macos-universal.dmg`, `reissbrett-cli-<v>-macos-universal.zip` | `macos-15-xlarge` |
+| Windows 10+ x64 / x86 / arm64 | `reissbrett-<v>-windows-<arch>.msi`, `reissbrett-<v>-windows-<arch>-portable.zip` | `windows-latest` (arm64 cross-compiled) |
+| Linux x86_64 / aarch64 | `reissbrett-<v>-linux-<arch>.{AppImage,AppImage.zsync,deb,rpm,tar.gz,flatpak}` | `ubuntu-22.04` / `ubuntu-22.04-arm` (Flatpak: 24.04) |
+| Linux riscv64 | `reissbrett-<v>-linux-riscv64.tar.gz` (CLI smoke-tested under QEMU; needs glibc ≥ 2.39) | cross-compiled on `ubuntu-24.04` against ports.ubuntu.com riscv64 libraries |
+| FreeBSD 14 x86_64 | `reissbrett-<v>-freebsd-x86_64.tar.gz` | FreeBSD 14.3 VM on `ubuntu-latest` |
+| Web | `reissbrett-web-<v>.zip` (static site; [`packaging/web/README.md`](../packaging/web/README.md)) | `ubuntu-latest` |
+| Server, Linux x86_64 / aarch64 | `reissbrett-server-<v>-linux-<arch>.tar.gz` (the collaboration server; [`server.md`](server.md)) | `ubuntu-22.04` / `ubuntu-22.04-arm` |
+| Server, Docker | `reissbrett-server-<v>-docker.zip`, `docker-compose.yml`, and the image `ghcr.io/<owner>/reissbrett-server:<v>` for amd64 and arm64 ([Server release assets](#server-release-assets)) | `ubuntu-24.04` (release branch only) |
 
-`figcraft-cli` ships in every desktop package (and its own macOS zip) when `apps/figcraft-cli`
+`reissbrett-cli` ships in every desktop package (and its own macOS zip) when `apps/reissbrett-cli`
 is in the workspace: `packaging/env.sh` sets `BINS`/`HAS_CLI` from that, and `package.ps1`,
-`figcraft.wxs` (`HasCli`), `nfpm.yaml` (`#cli` lines) and the Flatpak bundle follow it.
+`reissbrett.wxs` (`HasCli`), `nfpm.yaml` (`#cli` lines) and the Flatpak bundle follow it.
 
-`figcraft --version` prints the version and, in CI builds, the commit (`FIGCRAFT_BUILD_SHA`,
-read by `apps/figcraft/build.rs`).
+`reissbrett --version` prints the version and, in CI builds, the commit (`REISSBRETT_BUILD_SHA`,
+read by `apps/reissbrett/build.rs`).
 
-**The collaboration server** (`apps/figcraft-server`, binary `figcraft-server`, see
+**The collaboration server** (`apps/reissbrett-server`, binary `reissbrett-server`, see
 [`server.md`](server.md)) is built by the `server` job with `packaging/server/package.sh`: a
 headless binary, so not part of `BINS` (which every desktop package installs) and no installer,
 desktop file or fonts. Its archive holds the binary, the licences, `server.md` and the deployment
 examples from `packaging/server/` (systemd unit, Caddyfile, nginx; the Dockerfile builds from
 the sources). Linux only for now; elsewhere operators build it with
-`cargo build --release -p figcraft-server`.
+`cargo build --release -p reissbrett-server`.
 
 **Fonts.** Every build job, the web one included (`web-craft-fonts`), checks out
 [craft-fonts](https://github.com/storytold/craft-fonts) at `craft-fonts-ref` (in `release.yml`) and
@@ -123,10 +123,10 @@ validate the emitted Inter Regular/SemiBold and Noto Sans Georgian Regular faces
 a missing required face, style or asset fails the required web build. Excluded Adobe rows
 are skipped before resolving their asset paths.
 Native builds retain the permitted Latin presentation faces. Source Sans 3 and Source Serif 4
-are filtered on every target under FigCraft's asset policy. The web build keeps its smaller
+are filtered on every target under Reißbrett's asset policy. The web build keeps its smaller
 allowlist: Inter, Noto Sans Georgian and Archivo SemiBold when supplied. A distribution whose
 users write another script adds the manifest families it needs, comma-separated, with
-`FIGCRAFT_WEB_FONTS` (`FIGCRAFT_WEB_FONTS="Noto Sans Thai" trunk build --release`); a named family
+`REISSBRETT_WEB_FONTS` (`REISSBRETT_WEB_FONTS="Noto Sans Thai" trunk build --release`); a named family
 the build doesn't embed gets a warning, and each one adds its size to the wasm, which must stay
 under the size gate in `packaging/web/package.sh`. Packages carry each embedded font's licence as `OFL-<family>.txt`
 (`copy_font_licences` in `packaging/env.sh`; `Contents/Resources/Licenses` in the macOS app).
@@ -134,16 +134,16 @@ under the size gate in `packaging/web/package.sh`. Packages carry each embedded 
 ### macOS
 
 `packaging/macos/package.sh [--arch universal|aarch64|x86_64]` builds both Apple targets with
-`MACOSX_DEPLOYMENT_TARGET=11.0`, joins them with `lipo` and assembles `FigCraft.app`
-(`Contents/MacOS/FigCraft`, `Contents/Resources/FigCraft.icns`, `Info.plist` from
+`MACOSX_DEPLOYMENT_TARGET=11.0`, joins them with `lipo` and assembles `Reissbrett.app`
+(`Contents/MacOS/Reißbrett`, `Contents/Resources/Reißbrett.icns`, `Info.plist` from
 `Info.plist.in`). The `.icns` is generated at packaging time with `iconutil` from the committed
-`assets/app-icon/figcraft-<size>.png` (made by `cargo xtask icon`); it is never committed.
+`assets/app-icon/reissbrett-<size>.png` (made by `cargo xtask icon`); it is never committed.
 Signing goes inside-out with the hardened runtime and a timestamp (empty entitlements), then the
 app is notarized and stapled, put on a DMG with an `Applications` link (`hdiutil create -fs HFS+`,
 with retries for transient device contention), and the DMG is signed, notarized and stapled.
 The CLI is signed with the same identity and notarized as a zip. `packaging/macos/verify.sh` checks the artifacts as shipped
 (signature integrity is always required; Developer ID and notarization checks require secrets).
-Both scripts mount the finished DMG read-only, verify `FigCraft.app` with `codesign --verify
+Both scripts mount the finished DMG read-only, verify `Reissbrett.app` with `codesign --verify
 --deep --strict`, copy it out with `ditto`, and repeat the check. Notarized builds also validate
 the app's stapled ticket and Gatekeeper acceptance in both locations. The image is detached on
 success or failure; neither check repairs metadata. `makehybrid -hfs` is avoided because it adds
@@ -158,7 +158,7 @@ Locally (no certificates: ad-hoc signature, no notarization):
 ```sh
 packaging/macos/package.sh --arch aarch64     # quick, host-only; omit --arch for universal
 packaging/macos/verify.sh --arch aarch64
-hdiutil attach -nobrowse -readonly dist/release/figcraft-*-macos-aarch64.dmg   # inspect, then detach
+hdiutil attach -nobrowse -readonly dist/release/reissbrett-*-macos-aarch64.dmg   # inspect, then detach
 ```
 
 #### Building on a Mac
@@ -173,7 +173,7 @@ scripts above for that:
 packaging/macos/local-build.sh --check-only   # lists missing tools and how to install them; installs nothing
 packaging/macos/local-build.sh                # this Mac's architecture, ad-hoc signed
 packaging/macos/local-build.sh --universal    # both architectures, as released
-packaging/macos/local-build.sh --server-image # also a figcraft-server:local image for this Mac's architecture
+packaging/macos/local-build.sh --server-image # also a reissbrett-server:local image for this Mac's architecture
 packaging/macos/local-build.sh --web          # also the browser client (needs trunk)
 ```
 
@@ -188,25 +188,25 @@ never in the repository.
 
 `packaging/windows/package.ps1 -Arch x64|x86|arm64` builds with `+crt-static` (no VC++
 redistributable), checks each exe's PE machine and subsystem (app GUI, CLI console), signs the
-exes, builds the MSI with WiX v5 (`figcraft.wxs`: per-user by default, "Everyone" optional, Start Menu shortcut, owner of
+exes, builds the MSI with WiX v5 (`reissbrett.wxs`: per-user by default, "Everyone" optional, Start Menu shortcut, owner of
 `.figcraft`, "Open with" for SVG/PNG/JPEG, App Paths, setup wizard with art drawn from the app
 icon), validates ICE50, signs the MSI and zips a portable build. `sign.ps1` uses a `.pfx`
 (`WINDOWS_CERTIFICATE*`) or Azure Trusted Signing (`AZURE_*`), else warns and leaves files
-unsigned. `apps/figcraft/build.rs` embeds the icon and version info with `winresource`.
+unsigned. `apps/reissbrett/build.rs` embeds the icon and version info with `winresource`.
 `.github/workflows/windows-arm64.yml` installs the arm64 MSI on real ARM64 hardware nightly.
 
 Locally on Windows: `dotnet tool install -g wix --version 5.0.2`,
 `wix extension add -g WixToolset.UI.wixext/5.0.2 WixToolset.Util.wixext/5.0.2`, then
 `pwsh packaging/windows/package.ps1 -Arch x64`.
 
-**Upgrading in place.** Running a newer MSI over an installed FigCraft updates it: the
+**Upgrading in place.** Running a newer MSI over an installed Reißbrett updates it: the
 `UpgradeCode` is fixed (see the table above), `MajorUpgrade` replaces the old product (also for
 pre-releases of one `X.Y.Z`, `AllowSameVersionUpgrades`) and refuses a downgrade, and the new
 copy goes to the folder the old one used, in the same context (only for me, or everyone; a copy
 installed the other way is refused, with a message, not duplicated). File associations, the Start
 menu shortcut and the uninstall entry are replaced, not duplicated. The wizard
 (`WixUI_InstallDir` without a licence page, our banner and side art, a first page for the
-context) shows Windows' own "files in use" page when FigCraft is running; a silent install
+context) shows Windows' own "files in use" page when Reißbrett is running; a silent install
 (`msiexec /qn`) of a running copy may leave the replacement for the next restart, which is why
 the in-app update (below) installs only after the app has exited. `packaging/windows/INSTALLATION.md`
 has the policy and its checks. Not verified in a real installation from this repository's
@@ -215,15 +215,15 @@ tests: the metadata checks never install anything.
 ### Linux
 
 `packaging/linux/package.sh [--formats "appimage deb rpm tar"]` stages one FHS tree (binaries,
-`ai.storyteller.figcraft.desktop`, hicolor icons 16–512 px, AppStream metainfo, a
+`de.glennski.reissbrett.desktop`, hicolor icons 16–512 px, AppStream metainfo, a
 shared-mime-info file for `.figcraft`) and builds every format from it: `.tar.gz`; `.deb` and
 `.rpm` with [nfpm](https://nfpm.goreleaser.com/) (`nfpm.yaml` lists the dlopen'd runtime
 libraries as dependencies); and an `.AppImage` with update information and a `.zsync`, whose
 `AppRun` registers the desktop entry and icons on launch so Wayland docks show the right icon
-(`FIGCRAFT_NO_DESKTOP_INTEGRATION=1` opts out; covered by `apprun-test.sh`) and runs the bundled
-`figcraft-cli` for `FigCraft.AppImage cli <args>`.
+(`REISSBRETT_NO_DESKTOP_INTEGRATION=1` opts out; covered by `apprun-test.sh`) and runs the bundled
+`reissbrett-cli` for `Reissbrett.AppImage cli <args>`.
 `flatpak-bundle.sh` repackages the tarball into a `.flatpak` with
-`flatpak/ai.storyteller.figcraft.bundle.yml` (freedesktop 26.08). `flatpak/ai.storyteller.figcraft.yml`
+`flatpak/de.glennski.reissbrett.bundle.yml` (freedesktop 26.08). `flatpak/de.glennski.reissbrett.yml`
 is the from-source manifest for a Flathub submission (not built in CI; vendor crates with
 `flatpak-cargo-generator.py` first). Both manifests keep the same runtime and `finish-args`
 (packaging-lint checks). Binaries are built on Ubuntu 22.04 and need glibc ≥ 2.35.
@@ -238,20 +238,20 @@ The `freebsd` job runs `packaging/freebsd/package.sh` in a FreeBSD 14.3 VM
 (packaging-lint runs it). `.github/workflows/freebsd.yml` builds, tests and packages nightly.
 
 ```sh
-tar -xzf figcraft-<v>-freebsd-x86_64.tar.gz --strip-components 1 -C /usr/local
+tar -xzf reissbrett-<v>-freebsd-x86_64.tar.gz --strip-components 1 -C /usr/local
 ```
 
 ### Web
 
-`packaging/web/package.sh` runs `trunk build --release` in `apps/figcraft-web` (`Trunk.toml`:
+`packaging/web/package.sh` runs `trunk build --release` in `apps/reissbrett-web` (`Trunk.toml`:
 `public_url = "./"`, output `dist/web`), fails if a `.wasm` exceeds 24 MiB, and zips the site
 with sample `_headers`/`.htaccess` and the hosting guide. The app uses WebGPU with a WebGL2
 fallback; `?webgl` forces WebGL2. 0.1.0: wasm 17.7 MiB raw, 6.7 MiB gzip, 4.4 MiB Brotli.
-`apps/figcraft-web/.cargo/config.toml` builds it with wasm SIMD (`+simd128`), which keeps the
+`apps/reissbrett-web/.cargo/config.toml` builds it with wasm SIMD (`+simd128`), which keeps the
 glyph rasterizer's scalar fallback out of the module.
 
 The wasm is built with the size-optimised `web-release` Cargo profile (`opt-level = "s"`, fat
-LTO, one codegen unit; `data-cargo-profile` in `apps/figcraft-web/index.html`) and then
+LTO, one codegen unit; `data-cargo-profile` in `apps/reissbrett-web/index.html`) and then
 `wasm-opt -Oz`, which needs the wasm features rustc emits by default passed explicitly
 (`data-wasm-opt-params`). Sizes: 0.2.0 21.1 MiB and 0.3.0 25.8 MiB (failed the gate; the plugin
 interpreter and collaboration code landed) with the desktop `release` profile; 0.3.1 17.2 MiB
@@ -265,7 +265,7 @@ draft exists:
 
 | Asset | Contents |
 |---|---|
-| `figcraft-server-<v>-docker.zip` | one folder: `docker-compose.yml`, `.env.example`, a `Caddyfile` sample, `README.md` (first start, HTTPS, backups, upgrade) and the licences |
+| `reissbrett-server-<v>-docker.zip` | one folder: `docker-compose.yml`, `.env.example`, a `Caddyfile` sample, `README.md` (first start, HTTPS, backups, upgrade) and the licences |
 | `docker-compose.yml` | the same compose file on its own |
 
 The compose file is `packaging/server/docker-compose.release.yml` with three tokens filled in: `@VERSION@`
@@ -277,9 +277,9 @@ are added to `SHA256SUMS.txt` (and `SHA256SUMS.txt.asc` is signed again with `LI
 the release is signed).
 
 **The server image.** The `server-image` job builds `packaging/server/Dockerfile` for
-`linux/amd64` and `linux/arm64` and pushes `ghcr.io/<owner>/figcraft-server:<version>`, plus
+`linux/amd64` and `linux/arm64` and pushes `ghcr.io/<owner>/reissbrett-server:<version>`, plus
 `:latest` unless the version has a pre-release suffix. `<owner>` is the owner of the repository
-that runs the workflow, lower-cased, so a release cut from a fork (`glennski/figcraft`) names the
+that runs the workflow, lower-cased, so a release cut from a fork (`glennski/reissbrett`) names the
 fork's image and sources in the compose file; nothing is hard-coded to `storytold`. It uses the
 job's `GITHUB_TOKEN` (`packages: write` on that job only) and runs only after the draft exists. The
 arm64 half is built under QEMU (`docker/setup-qemu-action`), so expect the job to take far longer
@@ -288,7 +288,7 @@ job checks out craft-fonts at the same pin as the builds and hands it to the Doc
 build context `craft-fonts`.
 
 A package pushed to ghcr.io for the first time is **private**, and stays private until you change
-it: open the package (profile or organisation, Packages, `figcraft-server`) ▸ Package settings ▸
+it: open the package (profile or organisation, Packages, `reissbrett-server`) ▸ Package settings ▸
 Change visibility ▸ Public, once. Until then `docker compose pull` needs `docker login ghcr.io`.
 The image carries an `org.opencontainers.image.source` label, which links the package to the
 repository and its permissions.
@@ -302,12 +302,12 @@ still allow `packages: write`.
 ## Updates
 
 What the desktop app does when a newer release exists, read from `craft-update` (storytold/craft-libs,
-pinned in the root `Cargo.toml`; `crates/update`) and its wiring in `apps/figcraft` and
+pinned in the root `Cargo.toml`; `crates/update`) and its wiring in `apps/reissbrett` and
 `crates/ui-egui/src/dialogs/updates_ui.rs`:
 
 - **It checks by itself** (at start, and Help ▸ Check for Updates): the signed catalog at
   getartcraft.com first, then the GitHub releases of `UPDATE_APP.repo`. The repository is
-  `storytold/figcraft` (`craft_update::suite::FIGCRAFT`); a catalog entry for another repository
+  `storytold/figcraft` (`craft_update::suite::REISSBRETT`); a catalog entry for another repository
   is ignored.
 - **On Windows it installs the MSI itself**, with one click: the prompt's "Update and Restart"
   downloads the MSI, checks its SHA-256 against GitHub's digest or `SHA256SUMS.txt`, and when
@@ -326,13 +326,13 @@ It is not fully silent: the user chooses "Update and Restart" and the app closes
 normal unsaved-work prompt. Nothing installs without that click.
 
 **Releases from a fork are not seen.** `UPDATE_APP.repo` is `storytold/figcraft`, so a build
-made from `glennski/figcraft` offers storytold's releases (through the catalog or the GitHub API),
-never the fork's. FigCraft can fix that in its own code without touching craft-libs: set
-`repo: "glennski/figcraft"` in `UPDATE_APP` (`crates/ui-egui/src/lib.rs`), after which the catalog
+made from `glennski/reissbrett` offers storytold's releases (through the catalog or the GitHub API),
+never the fork's. Reißbrett can fix that in its own code without touching craft-libs: set
+`repo: "glennski/reissbrett"` in `UPDATE_APP` (`crates/ui-egui/src/lib.rs`), after which the catalog
 entry no longer matches and the check reads the fork's GitHub releases, and the downloads are
 checked against that repository. That is a product change, so it is not part of this packaging
 change; it needs to be a deliberate choice (a build then no longer follows upstream releases), and
-possibly a build-time override such as `FIGCRAFT_UPDATE_REPO` that craft-libs does not offer today.
+possibly a build-time override such as `REISSBRETT_UPDATE_REPO` that craft-libs does not offer today.
 
 **What craft-libs would have to change** for better behaviour (rule 9/10: not here): an
 `App`-level way to say "repository from the build" (a constructor or a runtime override, as the

@@ -4,7 +4,7 @@ use super::{craft_fonts, pack_font};
 
 #[path = "../../src/embedded.rs"]
 mod embedded;
-use figcraft_text::fontdb::{Face, FontBytes};
+use reissbrett_text::fontdb::{Face, FontBytes};
 
 /// The default web faces render Persian and Arabic with joined letters and bidi ordering even
 /// when the requested font is unavailable and system-font discovery is disabled.
@@ -18,7 +18,7 @@ fn default_web_fonts_render_persian_and_arabic_without_system_fonts() {
     // Arabic from that filter would skip this regression instead of reproducing the boxes.
     if [("Inter", "Regular"), ("Inter", "SemiBold"), ("Noto Sans Georgian", "Regular"), ("Noto Sans Arabic", "Regular")]
         .iter()
-        .any(|(family, style)| !figcraft_text::CRAFT_FONTS.iter().any(|font| font.family == *family && font.style == *style))
+        .any(|(family, style)| !reissbrett_text::CRAFT_FONTS.iter().any(|font| font.family == *family && font.style == *style))
     {
         eprintln!("complete release font catalog is absent; build-policy fixtures still run, real-font shaping skipped");
         return;
@@ -33,15 +33,15 @@ fn default_web_fonts_render_persian_and_arabic_without_system_fonts() {
 
     // This integration-test process owns its font database. Native embedding includes more
     // families than the web, so retain only the web build's faces and disable system discovery.
-    figcraft_text::opt_out_of_system_fonts();
+    reissbrett_text::opt_out_of_system_fonts();
     let has_all_inter_styles = ["Regular", "Italic", "SemiBold", "Bold"].iter().all(|style| faces.iter().any(|(f, s)| f == "Inter" && s == style));
     let mut prior_raw_bytes = 0;
     let mut packed_bytes = 0;
     {
-        let mut db = figcraft_text::db().write().unwrap();
-        *db = figcraft_text::FontDb::default();
+        let mut db = reissbrett_text::db().write().unwrap();
+        *db = reissbrett_text::FontDb::default();
         for (family, style) in faces {
-            let font = figcraft_text::CRAFT_FONTS.iter().find(|f| f.family == family && f.style == style).expect("manifest face is embedded");
+            let font = reissbrett_text::CRAFT_FONTS.iter().find(|f| f.family == family && f.style == style).expect("manifest face is embedded");
             // Run the build-time compressor and the exact WASM decoder before shaping.
             let source = packed_dir.0.join("face.ttf");
             std::fs::write(&source, font.bytes).unwrap();
@@ -64,9 +64,9 @@ fn default_web_fonts_render_persian_and_arabic_without_system_fonts() {
 
     for family in ["Iran Sans", "Inter"] {
         for characters in ["۴۵,۰۰۰ تومان به کیف پول بومرنگ شما واریز شد.", "مرحبا بالعالم ١٢٣"] {
-            let mut text = figcraft_doc::TextData::new(characters);
+            let mut text = reissbrett_doc::TextData::new(characters);
             text.style.font_family = family.into();
-            let layout = figcraft_text::layout(&text, None, None);
+            let layout = reissbrett_text::layout(&text, None, None);
             assert!(!layout.glyphs.is_empty());
             assert!(layout.glyphs.iter().all(|g| g.gid != 0), "missing glyphs for {family}: {characters}");
             assert!(layout.glyphs.iter().any(|g| g.face.family == "Noto Sans Arabic"));
@@ -76,9 +76,9 @@ fn default_web_fonts_render_persian_and_arabic_without_system_fonts() {
                 assert!(x(0) < x(5), "Persian digits keep their left-to-right order inside the RTL paragraph");
             }
         }
-        let mut joined = figcraft_doc::TextData::new("بب");
+        let mut joined = reissbrett_doc::TextData::new("بب");
         joined.style.font_family = family.into();
-        let layout = figcraft_text::layout(&joined, None, None);
+        let layout = reissbrett_text::layout(&joined, None, None);
         assert!(layout.glyphs.iter().all(|g| g.gid != g.face.glyph_for('ب')), "adjacent Arabic letters use joined forms");
     }
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Package the Docker setup for a release:
 #
-#   $DIST/figcraft-server-<version>-docker.zip   docker-compose.yml, .env.example, Caddyfile,
+#   $DIST/reissbrett-server-<version>-docker.zip   docker-compose.yml, .env.example, Caddyfile,
 #                                                README.md and the licences, in one folder
 #   $DIST/docker-compose.yml                     the same compose file, as a download of its own
 #
@@ -53,7 +53,7 @@ fill() { # fill <file>: print it with the tokens replaced
 grep -q '@VERSION@' "$TEMPLATE" || die "$TEMPLATE has no @VERSION@ to pin"
 grep -q '@IMAGE@' "$TEMPLATE" || die "$TEMPLATE has no @IMAGE@"
 
-NAME="figcraft-server-$VERSION-docker"
+NAME="reissbrett-server-$VERSION-docker"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 STAGE="$WORK/$NAME"

@@ -2,12 +2,12 @@
 //! truncated or followed, concurrent savers of one file never corrupt it, and a failed write
 //! cleans up after itself and leaves the destination alone.
 
-use figcraft_doc::Document;
+use reissbrett_doc::Document;
 
 use crate::{save_file, write_file_atomic};
 
 fn dir(name: &str) -> std::path::PathBuf {
-    let d = std::env::temp_dir().join(format!("figcraft-staging-tests-{name}-{}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("reissbrett-staging-tests-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&d).unwrap();
     d
 }

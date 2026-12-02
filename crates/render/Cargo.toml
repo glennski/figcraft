@@ -1,20 +1,20 @@
 [package]
-name = "figcraft-render"
+name = "reissbrett-render"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "FigCraft renderer: the scene graph to pixels on tiny-skia (fills, gradients, images, aligned strokes, shadows, blurs, masks, blend modes, text)"
+description = "Reissbrett renderer: the scene graph to pixels on tiny-skia (fills, gradients, images, aligned strokes, shadows, blurs, masks, blend modes, text)"
 
 [lints]
 workspace = true
 
 [dependencies]
-figcraft-geom = { workspace = true }
-figcraft-color = { workspace = true }
-figcraft-doc = { workspace = true }
-figcraft-format = { workspace = true }
-figcraft-text = { workspace = true }
-figcraft-pathops = { workspace = true }
+reissbrett-geom = { workspace = true }
+reissbrett-color = { workspace = true }
+reissbrett-doc = { workspace = true }
+reissbrett-format = { workspace = true }
+reissbrett-text = { workspace = true }
+reissbrett-pathops = { workspace = true }
 tiny-skia = { workspace = true }
 craft-image-codecs = { workspace = true }
 craft-gif = { workspace = true }
@@ -31,4 +31,4 @@ rayon = "1"
 
 [dev-dependencies]
 # Video fills' tests play clips made by `video::test_clip`.
-figcraft-format = { workspace = true, features = ["test-support"] }
+reissbrett-format = { workspace = true, features = ["test-support"] }

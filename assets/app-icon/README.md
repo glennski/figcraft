@@ -3,7 +3,7 @@
 A pixel-art **blackletter "R"** in near-white on a near-black rounded tile, drawn by the project
 owner. The wordmark that spells the whole name is in
 [`docs/reissbrett_brand/`](../../docs/reissbrett_brand/README.md). (The files and ids still say
-`figcraft`; the product rename is a separate change.)
+`reissbrett`; the product rename is a separate change.)
 
 ## Palette
 
@@ -33,16 +33,16 @@ sliver along those edges). License: see `LICENSE.txt`.
 
 ## Files
 
-- `figcraft.svg`: canonical master. It is also the hicolor scalable icon.
-- `figcraft-<size>.png` (16-1024): renders on the macOS grid; `packaging/macos/package.sh` builds
+- `reissbrett.svg`: canonical master. It is also the hicolor scalable icon.
+- `reissbrett-<size>.png` (16-1024): renders on the macOS grid; `packaging/macos/package.sh` builds
   the `.icns` from them.
-- `figcraft.ico`: Windows icon, 16-256 px, embedded in the `.exe` by `apps/figcraft/build.rs`.
-- `hicolor/<size>/apps/ai.storyteller.figcraft.png` (16-512) and `hicolor/scalable/...svg`:
+- `reissbrett.ico`: Windows icon, 16-256 px, embedded in the `.exe` by `apps/reissbrett/build.rs`.
+- `hicolor/<size>/apps/de.glennski.reissbrett.png` (16-512) and `hicolor/scalable/...svg`:
   Linux icon theme; the 256 px one is also the runtime window icon off macOS.
 
 ## Regenerate
 
-Replace `figcraft.svg`, then run `cargo xtask icon` (it needs `resvg`: `cargo install resvg`),
+Replace `reissbrett.svg`, then run `cargo xtask icon` (it needs `resvg`: `cargo install resvg`),
 then `python3 packaging/nightly-icons.py` for the Nightly icons below, then
 `python3 packaging/nightly-icon-tests.py`.
 
@@ -51,16 +51,16 @@ then `python3 packaging/nightly-icons.py` for the Nightly icons below, then
 The Nightly build ships the same "R" in cyan on a teal field (Tailwind cyan-300 on cyan-900 shading
 to cyan-950), so the two icons are told apart at 16 px without a badge, crescent or letter: the
 stable icon is a near-black tile with a white letter, the Nightly a visibly teal tile with a cyan
-letter. Nothing is upscaled: `figcraft-1024.png` is the only input, each frame is an area average of
+letter. Nothing is upscaled: `reissbrett-1024.png` is the only input, each frame is an area average of
 it, and every pixel is moved from the stable colours to the Nightly ones along its lightness
 (shading and alpha are kept).
 
-- `figcraft-nightly.png`: the 512 px frame the Linux packages use.
-- `figcraft-nightly-<size>.png` (16-1024): the frames; `packaging/macos/nightly.sh` copies the
-  committed `figcraft-nightly.icns` into the bundle instead of building one on the runner.
-- `figcraft-nightly.ico`: 32bpp DIB frames for 16-128 px and a PNG frame for 256; embedded in the
-  Nightly `.exe` by `apps/figcraft/build.rs`.
-- `figcraft-nightly.icns`: PNG slots for 16-1024, including the @2x ones.
+- `reissbrett-nightly.png`: the 512 px frame the Linux packages use.
+- `reissbrett-nightly-<size>.png` (16-1024): the frames; `packaging/macos/nightly.sh` copies the
+  committed `reissbrett-nightly.icns` into the bundle instead of building one on the runner.
+- `reissbrett-nightly.ico`: 32bpp DIB frames for 16-128 px and a PNG frame for 256; embedded in the
+  Nightly `.exe` by `apps/reissbrett/build.rs`.
+- `reissbrett-nightly.icns`: PNG slots for 16-1024, including the @2x ones.
 - `nightly-provenance.json`: the input and output hashes, the palette, the method and the
   generator's own hash.
 

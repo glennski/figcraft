@@ -4,8 +4,8 @@
 
 use egui::accesskit::Role;
 use egui::{Event, Pos2, Shape};
-use figcraft_doc::NodeId;
-use figcraft_engine::{Session, library};
+use reissbrett_doc::NodeId;
+use reissbrett_engine::{Session, library};
 use serde_json::json;
 
 use crate::layers_drag_tests::Ui;
@@ -78,7 +78,7 @@ fn open_picker(u: &mut Ui, name: &str) {
 
 #[test]
 fn the_rows_styles_button_opens_the_style_picker_with_search_and_library_names() {
-    let dir = std::env::temp_dir().join(format!("figcraft-selection-colors-picker-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("reissbrett-selection-colors-picker-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = library_file(&dir);
     let (mut u, a, b) = two_colors();

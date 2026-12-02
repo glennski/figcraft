@@ -1,7 +1,7 @@
 //! The Keyboard shortcuts panel (#543): no title bar over its tabs; Close sits at the end of the tab
 //! row and closes it.
 
-use figcraft_engine::Session;
+use reissbrett_engine::Session;
 
 use crate::layers_drag_tests::Ui;
 use crate::missing_fonts_tests::click_button;

@@ -4,9 +4,9 @@
 //! deepest first so a difference is reported once. It runs here, on the computer, on a capture the
 //! developer's own tools made.
 
-use figcraft_doc::{Document, NodeId, NodeKind};
-use figcraft_geom::Rect;
-use figcraft_render::Pixmap;
+use reissbrett_doc::{Document, NodeId, NodeKind};
+use reissbrett_geom::Rect;
+use reissbrett_render::Pixmap;
 use serde_json::{Value, json};
 
 use crate::cmd::CommandSpec;
@@ -158,7 +158,7 @@ fn coverage(doc: &Document, id: NodeId, origin: (f64, f64), per: f64, (x0, y0, x
     }
     let at = |cell: i32, o: f64| o + f64::from(cell) / per;
     let page = Rect::new(at(x0, origin.0), at(y0, origin.1), at(x1, origin.0), at(y1, origin.1));
-    let drawn = figcraft_render::render_area(doc, &[id], page, per)?;
+    let drawn = reissbrett_render::render_area(doc, &[id], page, per)?;
     let (pw, ph) = (drawn.width() as usize, drawn.height() as usize);
     let data = drawn.data();
     let span = |i: usize, n: usize, of: usize| (i * of / n, ((i + 1) * of / n).max(i * of / n + 1).min(of));
@@ -212,7 +212,7 @@ fn compare(s: &mut Session, p: &Value) -> Result<Value> {
         (None, Some(path)) => read_capped(&path, MAX_CAPTURE)?,
         (None, None) => return Err(bad(cmd, "pass `path` or `data`: a capture of the page")),
     };
-    let capture = figcraft_render::images::decode(&bytes).ok_or_else(|| bad(cmd, "the capture isn't an image FigCraft can read"))?;
+    let capture = reissbrett_render::images::decode(&bytes).ok_or_else(|| bad(cmd, "the capture isn't an image Reißbrett can read"))?;
     let doc = s.doc()?;
     let root = doc.get(id)?;
     let bounds = doc.world_bounds(id).ok_or_else(|| bad(cmd, "the layer has no size"))?;
@@ -238,7 +238,7 @@ fn compare(s: &mut Session, p: &Value) -> Result<Value> {
     // strokes, effects and layers past an edge that doesn't clip. Drawn at twice the compared size
     // at most (enough to smooth its edges as the capture's are), not at the capture's density: a
     // tall page at 2x would be hundreds of megabytes.
-    let drawn = figcraft_render::render_area(doc, &[id], bounds, density.min(per * 2.0)).ok_or_else(|| bad(cmd, "the layer can't be rendered"))?;
+    let drawn = reissbrett_render::render_area(doc, &[id], bounds, density.min(per * 2.0)).ok_or_else(|| bad(cmd, "the layer can't be rendered"))?;
     let (gw, gh) = (cells(w), cells(h));
     let design = Image::from(&drawn, cells(fw), cells(fh));
     let shot = Image::from(&capture, cells(cw), cells(ch));

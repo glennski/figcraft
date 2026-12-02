@@ -1,7 +1,7 @@
 //! Raster tracing (Vectorize): colours become stacked shapes that cover their pixels, holes stay
 //! open, transparent pixels and specks get no shape.
 
-use figcraft_geom::{Point, Shape};
+use reissbrett_geom::{Point, Shape};
 
 use crate::trace::{TraceOptions, trace};
 
@@ -18,7 +18,7 @@ fn opts(colors: usize) -> TraceOptions {
     TraceOptions { colors, speckle: 4, tolerance: 1.0 }
 }
 
-fn inside(path: &figcraft_geom::BezPath, x: f64, y: f64) -> bool {
+fn inside(path: &reissbrett_geom::BezPath, x: f64, y: f64) -> bool {
     path.winding(Point::new(x, y)) != 0
 }
 

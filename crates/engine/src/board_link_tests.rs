@@ -6,9 +6,9 @@ use std::collections::HashMap;
 use std::io::Cursor;
 use std::sync::{Arc, Mutex};
 
-use figcraft_collab::message::ClientMsg;
-use figcraft_color::PaintKind;
-use figcraft_doc::{BoardItem, NodeId, NodeKind};
+use reissbrett_collab::message::ClientMsg;
+use reissbrett_color::PaintKind;
+use reissbrett_doc::{BoardItem, NodeId, NodeKind};
 use serde_json::json;
 
 use crate::board::web_address;

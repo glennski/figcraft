@@ -2,8 +2,8 @@
 //! edits and from the batches other people of a live session send, each attributed to who made
 //! it, and they go after a while. Your own edits and an agent's looks make none.
 
-use figcraft_doc::NodeId;
-use figcraft_geom::Rect;
+use reissbrett_doc::NodeId;
+use reissbrett_geom::Rect;
 use serde_json::{Value, json};
 
 use crate::Session;

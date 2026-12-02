@@ -2,7 +2,7 @@
 //! explicit modes from a library, read-only copies, updates, components that bind variables, and
 //! files that bring copies along.
 
-use figcraft_doc::*;
+use reissbrett_doc::*;
 use serde_json::{Value, json};
 
 use crate::Session;
@@ -31,7 +31,7 @@ fn healthy(s: &Session) {
 
 /// A scratch directory for one test.
 fn dir(name: &str) -> std::path::PathBuf {
-    let d = std::env::temp_dir().join(format!("figcraft-libvars-{}-{name}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("reissbrett-libvars-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&d).unwrap();
     d
 }
@@ -88,8 +88,8 @@ fn publishing_collections_hides_and_versions_variables() {
     assert!(var("tmp").is_none());
     assert_eq!(lib.doc.variables.variables.len(), 4);
     // Saved and read back, the manifest and snapshot are the same.
-    let bytes = figcraft_format::save_bytes(s.doc().unwrap(), None).unwrap();
-    let read = figcraft_format::read_library(std::io::Cursor::new(&bytes)).unwrap().unwrap();
+    let bytes = reissbrett_format::save_bytes(s.doc().unwrap(), None).unwrap();
+    let read = reissbrett_format::read_library(std::io::Cursor::new(&bytes)).unwrap().unwrap();
     assert_eq!(read.manifest, *m);
     assert_eq!(read.doc.variables, lib.doc.variables);
 

@@ -4,7 +4,7 @@
 //! Kept in the document, so a file carries its settings for everyone who opens it, and the audit,
 //! the fixer and CI all read the same values.
 
-use figcraft_color::Color;
+use reissbrett_color::Color;
 use serde::{Deserialize, Serialize};
 
 /// How strict `design.audit` is.
@@ -85,7 +85,7 @@ impl DesignReview {
 
     /// The lists that hold more than this build keeps, as `(what, how many, the cap)`. Sharing a
     /// file with any of these is refused (`collab.share`), an arriving edit is refused
-    /// (`figcraft_collab`), and a saved snapshot opens with what fits instead.
+    /// (`reissbrett_collab`), and a saved snapshot opens with what fits instead.
     pub fn over_limits(&self) -> Vec<(&'static str, usize, usize)> {
         [
             ("corner radii", self.radii.len(), MAX_RADII),

@@ -1,8 +1,8 @@
 //! An export is as big as what it shows: strokes count as drawn, not grown by how far a stroke
 //! could reach at a sharp corner.
 
-use figcraft_doc::NodeId;
-use figcraft_geom::Rect;
+use reissbrett_doc::NodeId;
+use reissbrett_geom::Rect;
 use serde_json::{Value, json};
 
 use crate::Session;
@@ -37,7 +37,7 @@ fn near(a: Rect, b: Rect) -> bool {
 }
 
 fn svg_size(s: &Session, id: NodeId) -> (String, String) {
-    let svg = figcraft_svg::export_svg(s.doc().unwrap(), &[id], &figcraft_svg::SvgOptions::default()).unwrap();
+    let svg = reissbrett_svg::export_svg(s.doc().unwrap(), &[id], &reissbrett_svg::SvgOptions::default()).unwrap();
     let attr = |name: &str| svg.split(&format!(" {name}=\"")).nth(1).and_then(|r| r.split('"').next()).unwrap().to_string();
     (attr("width"), attr("height"))
 }
@@ -56,9 +56,9 @@ fn an_icon_with_strokes_inside_its_frame_exports_at_the_frames_size() {
     let doc = s.doc().unwrap();
     let frame = Rect::new(100.0, 100.0, 124.0, 124.0);
     assert!(doc.world_render_bounds(f).unwrap().width() > 24.0, "the renderer's bounds keep their room for sharp corners");
-    assert!(near(figcraft_render::export_bounds(doc, f).unwrap(), frame), "{:?}", figcraft_render::export_bounds(doc, f));
+    assert!(near(reissbrett_render::export_bounds(doc, f).unwrap(), frame), "{:?}", reissbrett_render::export_bounds(doc, f));
     assert_eq!(svg_size(&s, f), ("24".to_string(), "24".to_string()));
-    let png = figcraft_render::render_node(s.doc().unwrap(), f, 1.0).unwrap();
+    let png = reissbrett_render::render_node(s.doc().unwrap(), f, 1.0).unwrap();
     assert_eq!((png.width(), png.height()), (24, 24));
 }
 
@@ -72,7 +72,7 @@ fn a_stroked_shape_exports_at_its_stroke_as_drawn() {
     let ring = flatten(&mut s, ring);
     for (align, out) in [("center", 1.0), ("outside", 2.0), ("inside", 0.0)] {
         ex(&mut s, "node.set", json!({"id": ring, "props": {"strokeAlign": align}}));
-        let b = figcraft_render::export_bounds(s.doc().unwrap(), ring).unwrap();
+        let b = reissbrett_render::export_bounds(s.doc().unwrap(), ring).unwrap();
         assert!(near(b, Rect::new(-out, -out, 18.0 + out, 18.0 + out)), "{align}: {b:?}");
     }
 }
@@ -87,7 +87,7 @@ fn a_sharp_corners_mitre_is_kept() {
     stroked(&mut s, spike, 2.0);
     ex(&mut s, "node.set", json!({"id": spike, "props": {"strokeAlign": "center"}}));
     let doc = s.doc().unwrap();
-    let b = figcraft_render::export_bounds(doc, spike).unwrap();
+    let b = reissbrett_render::export_bounds(doc, spike).unwrap();
     assert!(b.y0 < -1.5, "the apex's mitre reaches past half the weight: {b:?}");
     let room = doc.world_render_bounds(spike).unwrap();
     assert!(b.y0 >= room.y0 && b.x0 >= room.x0 && b.x1 <= room.x1 && b.y1 <= room.y1, "{b:?} within {room:?}");

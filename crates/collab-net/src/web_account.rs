@@ -1,11 +1,11 @@
 //! The browser's requests to its own server's JSON API (`/api/v1`, `docs/server-accounts.md`), for
-//! a page served by a `figcraft-server` with accounts: who is signed in, the account's files, and
+//! a page served by a `reissbrett-server` with accounts: who is signed in, the account's files, and
 //! the tickets that sign a WebSocket hello in. The page's session cookie goes with each request
 //! (this site only), and every request that changes something carries the `X-CSRF` value the
 //! server gave for the session. A `401` means the sign-in is over: the page goes to `/login` and
 //! comes back to where it was.
 
-use figcraft_engine::live::{FilesReply, FilesReq};
+use reissbrett_engine::live::{FilesReply, FilesReq};
 use wasm_bindgen::{JsCast as _, JsValue};
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{Headers, RequestCache, RequestCredentials, RequestInit, RequestMode, Response};

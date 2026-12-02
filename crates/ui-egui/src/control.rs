@@ -34,8 +34,8 @@
 use std::sync::{Arc, Mutex};
 
 use egui::Context;
-use figcraft_engine::cmd::comment::{Filter, Sort};
-use figcraft_engine::{PointerEvent, PointerKind, Session};
+use reissbrett_engine::cmd::comment::{Filter, Sort};
+use reissbrett_engine::{PointerEvent, PointerKind, Session};
 use serde_json::{Value, json};
 
 use crate::FigApp;
@@ -140,7 +140,7 @@ pub struct ControlRequest {
     pub state: RequestGate,
     /// The folders this request's files are confined to: an agent's, let in by the ArtCraft
     /// Launcher's switch (#2740). `None`: the app's own roots, if it was started with any.
-    pub roots: Option<std::sync::Arc<figcraft_engine::file_access::Roots>>,
+    pub roots: Option<std::sync::Arc<reissbrett_engine::file_access::Roots>>,
 }
 
 impl ControlRequest {
@@ -277,7 +277,7 @@ pub struct ShotRequest {
     /// Where to write the PNG; `None`: return it as data.
     pub path: Option<String>,
     /// The request's roots: the write is checked against them again when it happens.
-    pub roots: Option<std::sync::Arc<figcraft_engine::file_access::Roots>>,
+    pub roots: Option<std::sync::Arc<reissbrett_engine::file_access::Roots>>,
     pub reply: std::sync::mpsc::Sender<ControlReply>,
     /// The transport's timeout and this request's final write share this gate.
     pub state: RequestGate,
@@ -385,7 +385,7 @@ fn admit(app: &mut FigApp, r: ControlRequest, window: u64, now: f64) {
     let path = params.get("path").and_then(Value::as_str).map(str::to_string);
     // The file is written frames later, outside the request's confinement: checked now.
     let path = match (path, &roots) {
-        (Some(p), Some(roots)) => match roots.check(std::path::Path::new(&p), figcraft_engine::file_access::Access::Write) {
+        (Some(p), Some(roots)) => match roots.check(std::path::Path::new(&p), reissbrett_engine::file_access::Access::Write) {
             Ok(resolved) => Some(resolved.display().to_string()),
             Err(e) => {
                 if !canceled {
@@ -598,7 +598,7 @@ pub fn background(app: &mut FigApp, ctx: &Context) {
             let before = app.control_synthetic;
             app.control_synthetic = true;
             crate::windows::guard(app, ctx, |app| {
-                res = figcraft_engine::file_access::confined(r.roots.as_ref(), || handle(app, ctx, &r.method, &r.params));
+                res = reissbrett_engine::file_access::confined(r.roots.as_ref(), || handle(app, ctx, &r.method, &r.params));
             });
             app.control_synthetic = before;
             res
@@ -783,7 +783,7 @@ fn settle_arrival(app: &mut FigApp, ctx: &Context, viewport: egui::ViewportId, n
     // image is being encoded either wins (no file, no reply) or finds the committed reply.
     let encoded = encode_shot(image, r.path.as_deref());
     // A folder on the path may have become a link since admission: the write is checked again.
-    figcraft_engine::file_access::confined(r.roots.as_ref(), || commit_shot(&r.state, &r.id, &r.reply, r.deadline, &app.clock, encoded));
+    reissbrett_engine::file_access::confined(r.roots.as_ref(), || commit_shot(&r.state, &r.id, &r.reply, r.deadline, &app.clock, encoded));
 }
 
 /// Admit queued captures for the window drawing now; other windows keep waiting for their frame.
@@ -827,7 +827,7 @@ fn route_queued(app: &mut FigApp, ctx: &Context, viewport: egui::ViewportId, now
     // restored so a batch already in a frame's raw input keeps its own provenance).
     let before = app.control_synthetic;
     app.control_synthetic = true;
-    let res = figcraft_engine::file_access::confined(r.roots.as_ref(), || handle(app, ctx, &r.method, &r.params));
+    let res = reissbrett_engine::file_access::confined(r.roots.as_ref(), || handle(app, ctx, &r.method, &r.params));
     app.control_synthetic = before;
     if r.method == "ui.input" && std::mem::take(&mut app.control_input_queued) {
         // The frame that applies the batch runs confined to its roots: a queued shortcut (Save)
@@ -952,7 +952,7 @@ impl EncodedShot {
     fn finish(self) -> Result<Value, String> {
         match self {
             Self::File { path, png, width, height } => {
-                figcraft_engine::file_access::write(&path, &png).map_err(|e| e.to_string())?;
+                reissbrett_engine::file_access::write(&path, &png).map_err(|e| e.to_string())?;
                 Ok(json!({"path": path, "width": width, "height": height}))
             }
             Self::Data(result) => Ok(result),
@@ -1029,7 +1029,7 @@ fn commit_shot(
 /// A controller button given as its standard-layout index, its key trigger name ("Gamepad A") or
 /// its short name ("A", "LB", "Up").
 fn pad_name(v: &Value) -> Option<&'static str> {
-    use figcraft_doc::proto::{GAMEPAD_BUTTONS, gamepad_button};
+    use reissbrett_doc::proto::{GAMEPAD_BUTTONS, gamepad_button};
     if let Some(i) = v.as_u64() {
         return usize::try_from(i).ok().and_then(gamepad_button);
     }
@@ -1043,17 +1043,17 @@ fn b(p: &Value, k: &str) -> bool {
 
 fn ui_key(app: &mut FigApp, ctx: &Context, p: &Value) -> Result<Value, String> {
     let key = p.get("key").and_then(Value::as_str).ok_or("`key` required")?;
-    let m = figcraft_engine::keymap::Mods { shift: b(p, "shift"), alt: b(p, "alt"), cmd: b(p, "cmd"), ctrl: b(p, "ctrl") };
+    let m = reissbrett_engine::keymap::Mods { shift: b(p, "shift"), alt: b(p, "alt"), cmd: b(p, "cmd"), ctrl: b(p, "ctrl") };
     let platform = crate::shortcuts::platform();
-    use figcraft_engine::keymap::{Context, lookup, normalize};
+    use reissbrett_engine::keymap::{Context, lookup, normalize};
     // Text editing keys go to the editor (after the shortcuts live while editing).
     if app.session.ds().map(|d| d.text_edit.is_some()).unwrap_or(false) {
         if let Some(bd) = lookup(platform, Context::Text, key, m).filter(|bd| (m.cmd || m.alt || m.ctrl) && crate::shortcuts::applies(app, bd)) {
             crate::menus::invoke(app, bd.id);
             return Ok(json!({"command": bd.id}));
         }
-        let (word, line) = figcraft_engine::keymap::text_motion(platform, key, m);
-        figcraft_engine::textedit::key(&mut app.session, key, m.shift, word, line).map_err(|e| e.to_string())?;
+        let (word, line) = reissbrett_engine::keymap::text_motion(platform, key, m);
+        reissbrett_engine::textedit::key(&mut app.session, key, m.shift, word, line).map_err(|e| e.to_string())?;
         return Ok(json!({"ok": true}));
     }
     // The keyboard selection box and pick select take their keys first, as on the keyboard.
@@ -1068,7 +1068,7 @@ fn ui_key(app: &mut FigApp, ctx: &Context, p: &Value) -> Result<Value, String> {
         return Ok(json!({"ok": true}));
     }
     // The Comment tool's arrows step through the comment threads.
-    if app.session.tool.tool == figcraft_engine::ToolId::Comment && m.is_none() && matches!(key, "ArrowUp" | "ArrowDown" | "Up" | "Down") {
+    if app.session.tool.tool == reissbrett_engine::ToolId::Comment && m.is_none() && matches!(key, "ArrowUp" | "ArrowDown" | "Up" | "Down") {
         let r = crate::comments::step(app, ctx, if matches!(key, "ArrowUp" | "Up") { -1 } else { 1 });
         return Ok(json!({"comment": r.and_then(|v| v.get("id").cloned())}));
     }
@@ -1189,7 +1189,7 @@ fn ui_input(app: &mut FigApp, ctx: &Context, p: &Value) -> Result<Value, String>
                 modifiers: mods,
             });
         } else if let Some(g) = e.get("gamepad") {
-            let names = figcraft_doc::proto::GAMEPAD_BUTTONS.join(", ");
+            let names = reissbrett_doc::proto::GAMEPAD_BUTTONS.join(", ");
             pads.push(pad_name(g).ok_or_else(|| format!("unknown controller button {g} (an index 0-16 or one of {names})"))?.to_string());
         } else if b(e, "leave") {
             events.push(egui::Event::PointerGone);
@@ -1416,7 +1416,7 @@ fn ui_set_panels(app: &mut FigApp, ctx: &Context, p: &Value) -> Result<(), Strin
         Some(Value::Array(a)) => {
             let id = a.first().and_then(Value::as_u64).ok_or("protoEditor: [layer id, interaction index]")?;
             let k = a.get(1).and_then(Value::as_u64).unwrap_or(0) as usize;
-            crate::proto_panel::open_editor(ctx, Some((figcraft_doc::NodeId(id), k)));
+            crate::proto_panel::open_editor(ctx, Some((reissbrett_doc::NodeId(id), k)));
         }
         _ => {}
     }
@@ -1462,7 +1462,7 @@ fn ui_set_styles(app: &mut FigApp, p: &Value) -> Result<(), String> {
     }
     // The Color profile dialog: a profile id opens it with that profile chosen, null closes it.
     if let Some(v) = p.get("colorProfileDialog") {
-        app.ui.color_profile = v.as_str().and_then(figcraft_color::ColorProfile::parse);
+        app.ui.color_profile = v.as_str().and_then(reissbrett_color::ColorProfile::parse);
     }
     if let Some(v) = p.get("exportPreview").and_then(Value::as_bool) {
         app.ui.export_thumb = v;
@@ -1471,7 +1471,7 @@ fn ui_set_styles(app: &mut FigApp, p: &Value) -> Result<(), String> {
     // the saved version it compares with (null: when it was marked ready for dev),
     // `devCompareMode` is sideBySide or overlay, `devCompareSplit` the overlay slider (0–1).
     if let Some(v) = p.get("devCompare") {
-        app.ui.dev.compare = figcraft_engine::params::id_of(v).map(|id| crate::dev_compare::CompareView::new(id, None));
+        app.ui.dev.compare = reissbrett_engine::params::id_of(v).map(|id| crate::dev_compare::CompareView::new(id, None));
     }
     if let Some(c) = app.ui.dev.compare.as_mut() {
         if let Some(v) = p.get("devCompareVersion") {
@@ -1497,7 +1497,7 @@ fn ui_set_styles(app: &mut FigApp, p: &Value) -> Result<(), String> {
     }
     if let (Some(r), Some(picks)) = (app.ui.branch_review.as_mut(), p.get("branchReviewPicks").and_then(Value::as_object)) {
         for (k, v) in picks {
-            let side = v.as_str().and_then(figcraft_engine::branches::Side::parse).ok_or("branchReviewPicks: \"branch\" or \"main\"")?;
+            let side = v.as_str().and_then(reissbrett_engine::branches::Side::parse).ok_or("branchReviewPicks: \"branch\" or \"main\"")?;
             r.picks.insert(k.clone(), side);
         }
     }
@@ -1546,7 +1546,7 @@ pub fn handle(app: &mut FigApp, ctx: &Context, method: &str, p: &Value) -> Resul
     // panel can tell its steps from the person's (Undo answer takes back only the agent's).
     #[cfg(not(target_arch = "wasm32"))]
     {
-        let ours = app.chat.running && p.get("agent").and_then(Value::as_str) == Some(figcraft_agent::AGENT_NAME);
+        let ours = app.chat.running && p.get("agent").and_then(Value::as_str) == Some(reissbrett_agent::AGENT_NAME);
         let before = if ours { app.chat.before_agent_call(&app.session) } else { None };
         let r = handle_method(app, ctx, method, p);
         if let Some(before) = before {
@@ -1586,22 +1586,22 @@ fn handle_method(app: &mut FigApp, ctx: &Context, method: &str, p: &Value) -> Re
             r
         }
         "engine.commands" => Ok(Value::Array(
-            figcraft_engine::all_commands()
+            reissbrett_engine::all_commands()
                 .iter()
                 .map(|c| json!({"id": c.id, "label": c.label, "params": c.params, "menu": c.menu(), "shortcut": c.shortcut(), "undoable": c.history}))
                 .collect(),
         )),
         "document.inspect" => {
             let depth = p.get("depth").and_then(Value::as_u64).unwrap_or(8).min(64) as usize;
-            let options = figcraft_engine::inspect::InspectOptions::parse(p)?;
-            in_document(app, p, |s| Ok(figcraft_engine::inspect::document_with_options(s, depth, b(p, "allPages"), &options)))
+            let options = reissbrett_engine::inspect::InspectOptions::parse(p)?;
+            in_document(app, p, |s| Ok(reissbrett_engine::inspect::document_with_options(s, depth, b(p, "allPages"), &options)))
         }
         "node.get" => {
-            let id = p.get("id").and_then(figcraft_engine::params::id_of).ok_or("`id` required")?;
+            let id = p.get("id").and_then(reissbrett_engine::params::id_of).ok_or("`id` required")?;
             let depth = p.get("depth").and_then(Value::as_u64).unwrap_or(1) as usize;
-            let options = figcraft_engine::inspect::InspectOptions::parse(p)?;
+            let options = reissbrett_engine::inspect::InspectOptions::parse(p)?;
             in_document(app, p, |s| {
-                s.doc().map(|d| figcraft_engine::inspect::node_json_with_options(d, id, depth, &options)).map_err(|e| e.to_string())
+                s.doc().map(|d| reissbrett_engine::inspect::node_json_with_options(d, id, depth, &options)).map_err(|e| e.to_string())
             })
         }
         "window.new" => {
@@ -1623,7 +1623,7 @@ fn handle_method(app: &mut FigApp, ctx: &Context, method: &str, p: &Value) -> Re
         "ui.input" => ui_input(app, ctx, p),
         "ui.type" => {
             let text = p.get("text").and_then(Value::as_str).ok_or("`text` required")?;
-            figcraft_engine::textedit::insert(&mut app.session, text).map_err(|e| e.to_string())?;
+            reissbrett_engine::textedit::insert(&mut app.session, text).map_err(|e| e.to_string())?;
             Ok(json!({"ok": true}))
         }
         "ui.menu.invoke" => {
@@ -1641,8 +1641,8 @@ fn handle_method(app: &mut FigApp, ctx: &Context, method: &str, p: &Value) -> Re
         }
         "ui.render" => {
             let scale = p.get("scale").and_then(Value::as_f64).unwrap_or(1.0);
-            let ids: Vec<figcraft_doc::NodeId> =
-                p.get("ids").and_then(Value::as_array).map(|a| a.iter().filter_map(figcraft_engine::params::id_of).collect()).unwrap_or_default();
+            let ids: Vec<reissbrett_doc::NodeId> =
+                p.get("ids").and_then(Value::as_array).map(|a| a.iter().filter_map(reissbrett_engine::params::id_of).collect()).unwrap_or_default();
             let mut params = json!({"format": "png", "scale": scale});
             if let Some(path) = p.get("path").and_then(Value::as_str) {
                 params["path"] = json!(path);

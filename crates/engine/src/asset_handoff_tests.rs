@@ -16,7 +16,7 @@ fn session() -> Session {
 }
 
 fn folder(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("figcraft-assets-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("reissbrett-assets-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::canonicalize(dir).unwrap()
@@ -52,7 +52,7 @@ fn images_are_the_files_own_bytes_named_by_their_content() {
         let v = export(&mut s, json!({"ids": [id], "dir": dir}));
         let a = &assets(&v)[0];
         assert_eq!(a["source"], "original");
-        let hash = figcraft_format::image_hash(&bytes);
+        let hash = reissbrett_format::image_hash(&bytes);
         assert!(a["file"].as_str().unwrap().starts_with(&hash[..16]), "{a}");
         assert_eq!(std::fs::read(a["path"].as_str().unwrap()).unwrap(), bytes, "not re-encoded");
         assert_eq!((a["width"].as_u64(), a["height"].as_u64()), (Some(16), Some(8)));
@@ -141,7 +141,7 @@ fn an_image_the_file_lacks_is_skipped_with_a_reason() {
     let id = place(&mut s, &image_bytes(image::ImageFormat::Png, 8));
     let doc = s.doc_mut().unwrap();
     let key = doc.images.keys().next().unwrap().clone();
-    doc.images.insert(key, figcraft_doc::ImageData::new(Arc::new(vec![]), 0, 0));
+    doc.images.insert(key, reissbrett_doc::ImageData::new(Arc::new(vec![]), 0, 0));
     let v = export(&mut s, json!({"ids": [id]}));
     assert!(assets(&v).is_empty());
     assert_eq!(v["skipped"][0]["id"], id);
@@ -170,7 +170,7 @@ fn nothing_is_written_outside_the_project() {
         assert!(confined(Some(&roots), || s.execute("file.exportAssets", &json!({"ids": [id], "dir": inside.join("out/deep")}))).is_err());
         assert_eq!(std::fs::read_dir(&outside).unwrap().count(), 0);
     }
-    let ok = confined(Some(&roots), || s.execute("file.exportAssets", &json!({"ids": [id], "dir": inside.join("public/figcraft")})));
+    let ok = confined(Some(&roots), || s.execute("file.exportAssets", &json!({"ids": [id], "dir": inside.join("public/reissbrett")})));
     assert_eq!(ok.unwrap()["written"], 1);
 }
 
@@ -199,8 +199,8 @@ fn a_rotation_is_reported_as_it_is_drawn() {
     let mut s = session();
     let id = place(&mut s, &image_bytes(image::ImageFormat::Png, 12));
     let rotated = |s: &mut Session, quarter_turns: i32| {
-        let node = s.doc_mut().unwrap().get_mut(figcraft_doc::NodeId(id)).unwrap();
-        if let Some(figcraft_color::PaintKind::Image(i)) = node.fills.first_mut().map(|p| &mut p.kind) {
+        let node = s.doc_mut().unwrap().get_mut(reissbrett_doc::NodeId(id)).unwrap();
+        if let Some(reissbrett_color::PaintKind::Image(i)) = node.fills.first_mut().map(|p| &mut p.kind) {
             i.rotation = quarter_turns;
         }
         export(s, json!({"ids": [id]}))["assets"][0]["adjustments"].clone()

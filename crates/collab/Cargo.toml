@@ -1,15 +1,15 @@
 [package]
-name = "figcraft-collab"
+name = "reissbrett-collab"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "FigCraft real-time collaboration core: the synced object/property model, change sets, fractional positions, server ordering and validation, client reconciliation, per-user undo, offline queueing and reconnect, and the wire messages (no networking)"
+description = "Reissbrett real-time collaboration core: the synced object/property model, change sets, fractional positions, server ordering and validation, client reconciliation, per-user undo, offline queueing and reconnect, and the wire messages (no networking)"
 
 [lints]
 workspace = true
 
 [dependencies]
-figcraft-doc = { workspace = true }
+reissbrett-doc = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
@@ -21,5 +21,5 @@ flate2 = { workspace = true }
 sha2 = { workspace = true }
 
 [dev-dependencies]
-figcraft-color = { workspace = true }
-figcraft-geom = { workspace = true }
+reissbrett-color = { workspace = true }
+reissbrett-geom = { workspace = true }

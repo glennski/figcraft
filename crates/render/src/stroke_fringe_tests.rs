@@ -2,8 +2,8 @@
 //! light fill fringe along an inside stroke's outer edge, no background gap along an outside
 //! stroke's inner edge (#2635).
 
-use figcraft_color::{Color, Paint};
-use figcraft_doc::{Document, NodeKind, StrokeAlign};
+use reissbrett_color::{Color, Paint};
+use reissbrett_doc::{Document, NodeKind, StrokeAlign};
 
 use super::*;
 

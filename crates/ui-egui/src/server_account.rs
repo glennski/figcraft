@@ -1,4 +1,4 @@
-//! Preferences ▸ Server account: connect the app to a `figcraft-server` account (the commands
+//! Preferences ▸ Server account: connect the app to a `reissbrett-server` account (the commands
 //! `account.connect`, `account.disconnect` and `account.status`; this panel only reads the
 //! engine's view of the account and runs them).
 //!

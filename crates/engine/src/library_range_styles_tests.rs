@@ -1,7 +1,7 @@
 //! Text styles linked on character ranges travel with components (publish and place).
 
 use crate::Session;
-use figcraft_doc::NodeId;
+use reissbrett_doc::NodeId;
 use serde_json::{Value, json};
 
 fn run(s: &mut Session, command: &str, params: Value) -> Value {

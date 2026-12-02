@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use figcraft_color::ColorProfile;
+use reissbrett_color::ColorProfile;
 use tiny_skia::Pixmap;
 
 use super::*;
@@ -214,7 +214,7 @@ fn zero_size_and_corrupt_inputs_are_refused() {
 fn dimensions_reads_valid_formats() {
     let p = Pixmap::new(12, 7).unwrap();
     let png_bytes = crate::encode_png(&p).unwrap();
-    let jpg_bytes = crate::encode_jpeg(&p, figcraft_color::Color::WHITE, 85).unwrap();
+    let jpg_bytes = crate::encode_jpeg(&p, reissbrett_color::Color::WHITE, 85).unwrap();
     let webp_bytes = crate::encode_webp(&p).unwrap();
     for bytes in [png_bytes, jpg_bytes, webp_bytes] {
         assert_eq!(images::dimensions(&bytes), Some((12, 7)));

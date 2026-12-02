@@ -2,12 +2,12 @@
 //! `https` only, a few seconds at most, a few redirects, and at most [`MAX_WEB_BYTES`] of body
 //! (after decompression). Nothing is sent but the request itself: no cookies, no credentials.
 //!
-//! [`NetRequest::Web`]: figcraft_engine::live::NetRequest::Web
+//! [`NetRequest::Web`]: reissbrett_engine::live::NetRequest::Web
 
 use std::io::Read;
 use std::time::Duration;
 
-use figcraft_engine::live::{MAX_WEB_BYTES, WebPage};
+use reissbrett_engine::live::{MAX_WEB_BYTES, WebPage};
 use ureq::ResponseExt;
 
 /// Read `url` (see the module docs).
@@ -22,7 +22,7 @@ pub(crate) fn web(url: &str) -> Result<WebPage, String> {
         .timeout_connect(Some(Duration::from_secs(5)))
         .timeout_global(Some(Duration::from_secs(10)))
         .max_redirects(5)
-        .user_agent(concat!("FigCraft/", env!("CARGO_PKG_VERSION"), " (link preview)"))
+        .user_agent(concat!("Reissbrett/", env!("CARGO_PKG_VERSION"), " (link preview)"))
         .build()
         .new_agent();
     let mut resp = agent.get(url).call().map_err(|e| format!("couldn't reach {}: {e}", host(url)))?;

@@ -13,7 +13,7 @@ fn a_capture_of_the_frame_matches_and_one_is_required() {
     let id = frame["id"].clone();
     let png = c.ok("run_command", json!({"command": "file.export", "params": {"ids": [id], "format": "png"}}));
     let bytes = base64::engine::general_purpose::STANDARD.decode(png["data"].as_str().unwrap()).unwrap();
-    let dir = std::env::temp_dir().join(format!("figcraft-mcp-compare-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("reissbrett-mcp-compare-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let shot = dir.join("shot.png");
     std::fs::write(&shot, bytes).unwrap();

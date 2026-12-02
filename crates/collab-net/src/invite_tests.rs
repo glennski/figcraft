@@ -3,7 +3,7 @@
 
 use proptest::prelude::*;
 
-use figcraft_engine::live::LiveLink;
+use reissbrett_engine::live::LiveLink;
 
 use crate::invite::{Endpoint, Invite};
 
@@ -41,17 +41,17 @@ fn hosts_can_be_v6_or_names() {
 #[test]
 fn server_links_carry_tls_and_a_path() {
     // A server behind a TLS reverse proxy, under a path: the server= form.
-    let i = Invite { server: Endpoint { host: "figcraft.example.com:443".into(), path: "/live/".into(), secure: true, cert: None }, ..invite() };
-    assert_eq!(i.link(), format!("figcraft://join?server=wss://figcraft.example.com:443/live/&file=0123456789abcdef&token={TOKEN}"));
-    assert_eq!(i.url(), format!("wss://figcraft.example.com:443/live/?file=0123456789abcdef&token={TOKEN}"));
-    assert_eq!(i.endpoint(), "wss://figcraft.example.com:443/live/");
-    assert_eq!(i.server.display(), "wss://figcraft.example.com:443/live/");
+    let i = Invite { server: Endpoint { host: "reissbrett.example.com:443".into(), path: "/live/".into(), secure: true, cert: None }, ..invite() };
+    assert_eq!(i.link(), format!("figcraft://join?server=wss://reissbrett.example.com:443/live/&file=0123456789abcdef&token={TOKEN}"));
+    assert_eq!(i.url(), format!("wss://reissbrett.example.com:443/live/?file=0123456789abcdef&token={TOKEN}"));
+    assert_eq!(i.endpoint(), "wss://reissbrett.example.com:443/live/");
+    assert_eq!(i.server.display(), "wss://reissbrett.example.com:443/live/");
     assert_eq!(Invite::parse(&i.link()), Ok(i.clone()));
     assert_eq!(Invite::parse(&i.url()), Ok(i.clone()));
     // The scheme's port when there's none, and a path without its last slash.
-    assert_eq!(Invite::parse(&format!("wss://figcraft.example.com/live?file=0123456789abcdef&token={TOKEN}")), Ok(i.clone()));
+    assert_eq!(Invite::parse(&format!("wss://reissbrett.example.com/live?file=0123456789abcdef&token={TOKEN}")), Ok(i.clone()));
     assert_eq!(
-        Invite::parse(&format!("figcraft://join?server=wss%3A%2F%2Ffigcraft.example.com%2Flive%2F&file=0123456789abcdef&token={TOKEN}")),
+        Invite::parse(&format!("figcraft://join?server=wss%3A%2F%2Freissbrett.example.com%2Flive%2F&file=0123456789abcdef&token={TOKEN}")),
         Ok(i)
     );
     // A plain server at / is the same as an app's invite.
@@ -63,38 +63,40 @@ fn server_links_carry_tls_and_a_path() {
 #[test]
 fn an_automation_server_allowlist_matches_the_parsed_origin_and_path_prefix() {
     let net = crate::NetLink::new(std::sync::Arc::new(|| {}));
-    let allowed = vec!["wss://figcraft.example.com/team/".to_string()];
+    let allowed = vec!["wss://reissbrett.example.com/team/".to_string()];
     let invite = |server: &str| Invite { server: Endpoint::parse(server).unwrap().0, ..invite() }.link();
 
-    assert!(net.automation_join_allowed(&invite("wss://FIGCRAFT.example.com/team/live/"), &allowed));
-    assert!(net.automation_join_allowed(&invite("wss://figcraft.example.com/team/"), &allowed));
-    assert!(!net.automation_join_allowed(&invite("wss://figcraft.example.com/teams/"), &allowed));
-    assert!(!net.automation_join_allowed(&invite("wss://figcraft.example.com/team/../outside/"), &allowed));
-    assert!(!net.automation_join_allowed(&invite("wss://figcraft.example.com/team/live/"), &["wss://figcraft.example.com/team/../".to_string()]));
-    assert!(!net.automation_join_allowed(&invite("ws://figcraft.example.com/team/"), &allowed));
-    assert!(!net.automation_join_allowed(&invite("wss://figcraft.example.com:444/team/"), &allowed));
+    assert!(net.automation_join_allowed(&invite("wss://REISSBRETT.example.com/team/live/"), &allowed));
+    assert!(net.automation_join_allowed(&invite("wss://reissbrett.example.com/team/"), &allowed));
+    assert!(!net.automation_join_allowed(&invite("wss://reissbrett.example.com/teams/"), &allowed));
+    assert!(!net.automation_join_allowed(&invite("wss://reissbrett.example.com/team/../outside/"), &allowed));
+    assert!(!net.automation_join_allowed(&invite("wss://reissbrett.example.com/team/live/"), &["wss://reissbrett.example.com/team/../".to_string()]));
+    assert!(!net.automation_join_allowed(&invite("ws://reissbrett.example.com/team/"), &allowed));
+    assert!(!net.automation_join_allowed(&invite("wss://reissbrett.example.com:444/team/"), &allowed));
     assert!(!net.automation_join_allowed(&invite("wss://other.example.com/team/"), &allowed));
     assert!(!net.automation_join_allowed(
         "figcraft://join?server=wss://other.example.com/team/&file=0123456789abcdef&token=AbCdEfGhIjKlMnOpQrStUv",
         &allowed
     ));
     assert!(!net.automation_join_allowed("figcraft://join?host=192.168.1.20:47900&file=0123456789abcdef&token=AbCdEfGhIjKlMnOpQrStUv", &allowed));
-    assert!(!net.automation_join_allowed(&invite("wss://figcraft.example.com/team/"), &["wss://figcraft.example.com/team/?key=secret".to_string()]));
+    assert!(
+        !net.automation_join_allowed(&invite("wss://reissbrett.example.com/team/"), &["wss://reissbrett.example.com/team/?key=secret".to_string()])
+    );
 
     // Publishing: the same match on the server's address, whose own key doesn't change it.
-    assert!(net.automation_server_allowed("wss://FIGCRAFT.example.com/team/live/?key=secret", &allowed));
-    assert!(net.automation_server_allowed("wss://figcraft.example.com/team/", &allowed));
+    assert!(net.automation_server_allowed("wss://REISSBRETT.example.com/team/live/?key=secret", &allowed));
+    assert!(net.automation_server_allowed("wss://reissbrett.example.com/team/", &allowed));
     for server in [
-        "wss://figcraft.example.com/teams/",
-        "wss://figcraft.example.com/team/../outside/",
-        "ws://figcraft.example.com/team/",
-        "wss://figcraft.example.com:444/team/",
-        "wss://other.example.com/team/?x=wss://figcraft.example.com/team/",
-        "figcraft://join?server=wss://figcraft.example.com/team/",
+        "wss://reissbrett.example.com/teams/",
+        "wss://reissbrett.example.com/team/../outside/",
+        "ws://reissbrett.example.com/team/",
+        "wss://reissbrett.example.com:444/team/",
+        "wss://other.example.com/team/?x=wss://reissbrett.example.com/team/",
+        "figcraft://join?server=wss://reissbrett.example.com/team/",
     ] {
         assert!(!net.automation_server_allowed(server, &allowed), "{server}");
     }
-    assert!(!net.automation_server_allowed("wss://figcraft.example.com/team/", &["wss://figcraft.example.com/team/?key=secret".to_string()]));
+    assert!(!net.automation_server_allowed("wss://reissbrett.example.com/team/", &["wss://reissbrett.example.com/team/?key=secret".to_string()]));
 }
 
 #[test]

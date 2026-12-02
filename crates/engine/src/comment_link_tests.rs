@@ -3,8 +3,8 @@
 //! editing tools and gestures are refused as with a view link, and a change made outside a command
 //! is put back unless it only touches comment threads.
 
-use figcraft_collab::message::ClientMsg;
-use figcraft_doc::{Document, NodeKind};
+use reissbrett_collab::message::ClientMsg;
+use reissbrett_doc::{Document, NodeKind};
 use serde_json::json;
 
 use crate::live::{Access, COMMENT_ONLY, Event, Role, tool_left};

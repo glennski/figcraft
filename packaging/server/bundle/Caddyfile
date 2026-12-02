@@ -1,10 +1,10 @@
-# Caddy in front of the FigCraft server, for HTTPS. Use it with the "caddy" service of
+# Caddy in front of the Reissbrett server, for HTTPS. Use it with the "caddy" service of
 # docker-compose.yml (README.md, "HTTPS with Caddy").
 #
 # Replace the host name with yours; its DNS record must point at this machine, and ports 80 and
 # 443 must be open. Caddy gets and renews the certificate by itself and passes WebSocket
 # upgrades through. The name of the upstream is the compose service running the server.
 
-figcraft.example.com {
-	reverse_proxy figcraft-server:47900
+reissbrett.example.com {
+	reverse_proxy reissbrett-server:47900
 }

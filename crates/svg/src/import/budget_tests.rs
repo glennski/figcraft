@@ -4,7 +4,7 @@
 use std::io::Write;
 
 use base64::Engine as _;
-use figcraft_doc::Document;
+use reissbrett_doc::Document;
 
 use super::{import_svg, import_within};
 use craft_svg::tree::Limits;

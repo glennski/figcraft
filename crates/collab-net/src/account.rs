@@ -1,6 +1,6 @@
-//! The desktop side of a server account (`docs/server-accounts.md`): sign in to a `figcraft-server`
+//! The desktop side of a server account (`docs/server-accounts.md`): sign in to a `reissbrett-server`
 //! with an email and password, or in the system browser (OAuth authorization code with PKCE and a
-//! loopback redirect, client `figcraft-desktop`), keep the sign-in alive, list the account's files
+//! loopback redirect, client `reissbrett-desktop`), keep the sign-in alive, list the account's files
 //! and sign out.
 //!
 //! Only the refresh token, the server and who it is stay on this computer ([`store`]); the access
@@ -22,8 +22,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use figcraft_engine::account::{AccountInfo, AccountReq};
-use figcraft_engine::live::{AccountFile, FilesReply, FilesReq};
+use reissbrett_engine::account::{AccountInfo, AccountReq};
+use reissbrett_engine::live::{AccountFile, FilesReply, FilesReq};
 use serde_json::{Value, json};
 
 pub use address::ServerUrl;
@@ -35,7 +35,7 @@ use crate::invite::Endpoint;
 use crate::join::{TokenFailure, TokenSource};
 
 /// The client id the desktop app is registered under.
-pub const CLIENT_ID: &str = "figcraft-desktop";
+pub const CLIENT_ID: &str = "reissbrett-desktop";
 
 /// What the app asks to be allowed to do.
 pub const SCOPE: &str = "files mcp";
@@ -90,7 +90,7 @@ struct Tokens {
 impl Tokens {
     fn parse(body: &Value) -> Result<Tokens, String> {
         let text = |v: &Value, k: &str| v.get(k).and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string);
-        let access = text(body, "access_token").ok_or("the server's answer has no access token: is that a FigCraft server?")?;
+        let access = text(body, "access_token").ok_or("the server's answer has no access token: is that a Reißbrett server?")?;
         let secs = body.get("expires_in").and_then(Value::as_u64).unwrap_or(3600).clamp(60, 30 * 24 * 3600);
         let account = body
             .get("account")
@@ -173,7 +173,7 @@ impl Accounts {
     fn sign_in_password(&self, server: &str, email: &str, password: &str) -> Result<Option<AccountInfo>, String> {
         let server = ServerUrl::parse(server)?;
         self.shared.flow.fetch_add(1, Ordering::SeqCst);
-        let body = json!({"email": email, "password": password, "client": "FigCraft desktop"});
+        let body = json!({"email": email, "password": password, "client": "Reißbrett desktop"});
         let reply = self.shared.http.post_json(&server.url("/api/v1/session"), None, &body)?;
         if !reply.ok() {
             return Err(match reply.status {
@@ -478,7 +478,7 @@ impl Accounts {
     }
 }
 
-/// What a document being put in the account is sent as: `figcraft_collab::message::encode` of its
+/// What a document being put in the account is sent as: `reissbrett_collab::message::encode` of its
 /// snapshot (the changes that build it), which the server keeps as the file's first state.
 pub const SNAPSHOT_TYPE: &str = "application/vnd.figcraft.snapshot";
 

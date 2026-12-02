@@ -4,7 +4,7 @@
 use crate::Session;
 use crate::codegen::{CodeLang, asset_name, cs_ident, cs_literal, cs_unique};
 use crate::components::tests::{ex, idv};
-use figcraft_doc::*;
+use reissbrett_doc::*;
 use serde_json::json;
 use std::collections::BTreeSet;
 
@@ -574,7 +574,7 @@ fn a_hugging_frame_has_no_size_of_its_own_the_root_included() {
     let code = uno(&mut s, outer);
     let has = |c: &[String], p: &str| c.iter().any(|l| l.starts_with(p));
     let root = chain(&code, "row");
-    // The root hugs too: its size follows its content, as FigCraft lays it out.
+    // The root hugs too: its size follows its content, as Reißbrett lays it out.
     assert!(!has(&root, ".Width(") && !has(&root, ".Height("), "{code}");
     let nested = chain(&code, "inner");
     assert!(!has(&nested, ".Width(") && !has(&nested, ".Height("), "{code}");
@@ -695,9 +695,9 @@ fn a_grid_frame_is_a_grid_with_tracks_spacing_and_cells_from_the_layout_crate() 
         assert!(root.contains(&call.to_string()), "{call} in {code}");
     }
     assert!(!code.contains("new AutoLayout()") && !code.contains("// not mapped"), "{code}");
-    // Every child sits in the cell FigCraft's own layout gives it.
+    // Every child sits in the cell Reißbrett's own layout gives it.
     let doc = s.doc().unwrap();
-    let (cells, _) = figcraft_layout::grid_place(doc, doc.node(g).unwrap().layout.as_ref().unwrap(), &kids);
+    let (cells, _) = reissbrett_layout::grid_place(doc, doc.node(g).unwrap().layout.as_ref().unwrap(), &kids);
     for (cell, name) in cells.iter().zip(["a", "b", "c", "d", "e"]) {
         let mut want = format!(".Grid(row: {}, column: {}", cell.row, cell.column);
         if cell.row_span > 1 {
@@ -792,16 +792,16 @@ fn wrapping_is_one_line_and_a_note() {
 /// formula is checked against the face the code itself asks for). `None` when no font is installed.
 fn spaced_text(s: &mut Session, parent: NodeId, line_height: f64) -> Option<(NodeId, f64)> {
     // The fonts of the machine; a face that exists nearly everywhere is preferred.
-    figcraft_text::scan_system_fonts();
-    let family = ["DejaVu Sans", "Liberation Sans", "Arial"].into_iter().find(|f| figcraft_text::has_family(f)).map(str::to_string);
-    let family = family.or_else(|| figcraft_text::family_names().into_iter().next())?;
+    reissbrett_text::scan_system_fonts();
+    let family = ["DejaVu Sans", "Liberation Sans", "Arial"].into_iter().find(|f| reissbrett_text::has_family(f)).map(str::to_string);
+    let family = family.or_else(|| reissbrett_text::family_names().into_iter().next())?;
     let t = idv(&ex(s, "text.create", json!({"text": "One\nTwo\nThree", "x": 7, "y": 9, "parent": parent, "props": {"name": "Para"}})));
     set(s, t, json!({"fontFamily": family, "fontSize": 20, "lineHeight": line_height, "textAutoResize": "widthAndHeight"}));
     let style = match &s.doc().ok()?.node(t)?.kind {
         NodeKind::Text(td) => td.style.clone(),
         _ => return None,
     };
-    let face = figcraft_text::find_face(&style.font_family, &style.font_style)?;
+    let face = reissbrett_text::find_face(&style.font_family, &style.font_style)?;
     Some((t, (line_height - (face.ascent + face.descent) / face.upem * 20.0) / 2.0))
 }
 
@@ -874,8 +874,8 @@ fn a_font_that_is_not_installed_gets_no_shift_and_a_note() {
 #[test]
 fn path_data_writes_moves_lines_curves_and_closes_with_the_fill_rule() {
     use crate::codegen::path_data;
-    use figcraft_geom::BezPath;
-    use figcraft_render::FillRule;
+    use reissbrett_geom::BezPath;
+    use reissbrett_render::FillRule;
     let mut p = BezPath::new();
     p.move_to((0.0, 0.0));
     p.line_to((24.0, 0.0));
@@ -896,8 +896,8 @@ fn path_data_writes_moves_lines_curves_and_closes_with_the_fill_rule() {
 #[test]
 fn path_data_refuses_empty_non_finite_and_huge_outlines() {
     use crate::codegen::path_data;
-    use figcraft_geom::BezPath;
-    use figcraft_render::FillRule;
+    use reissbrett_geom::BezPath;
+    use reissbrett_render::FillRule;
     assert!(path_data(&BezPath::new(), FillRule::Winding).is_none());
     let mut bad = BezPath::new();
     bad.move_to((0.0, 0.0));

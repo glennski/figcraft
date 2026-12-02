@@ -5,8 +5,8 @@
 
 use std::sync::{Arc, Mutex};
 
-use figcraft_engine::figcraft_collab::message::ClientMsg;
-use figcraft_engine::live::{Access, Event as LiveEvent, HostOptions, LiveLink, Peer, Presence, Role, SessionInfo};
+use reissbrett_engine::live::{Access, Event as LiveEvent, HostOptions, LiveLink, Peer, Presence, Role, SessionInfo};
+use reissbrett_engine::reissbrett_collab::message::ClientMsg;
 use serde_json::{Value, json};
 
 use crate::live_tests::{Harness, has_text, text_center};

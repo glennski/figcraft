@@ -1,7 +1,7 @@
-//! FigCraft's tools for a command-line agent (Claude Code, Codex, OpenCode).
+//! Reißbrett's tools for a command-line agent (Claude Code, Codex, OpenCode).
 //!
 //! Those programs run their own loop and reach tools over MCP. This serves the same tool set the
-//! in-app loop uses ([`figcraft_mcp::Server`] over the [`Remote`](crate::bridge::Remote) bridge) on
+//! in-app loop uses ([`reissbrett_mcp::Server`] over the [`Remote`](crate::bridge::Remote) bridge) on
 //! a loopback HTTP endpoint for the length of the conversation: one JSON-RPC message per `POST`,
 //! answered as `application/json` (MCP's Streamable HTTP transport without server-sent events).
 //!
@@ -38,7 +38,7 @@ pub struct Gate {
     pub cancel: Arc<AtomicBool>,
     /// Set when a call changed the document, so the turn can end with a look at the canvas.
     pub edited: Arc<AtomicBool>,
-    /// The skills `load_skill` answers from (a tool this endpoint adds to FigCraft's own).
+    /// The skills `load_skill` answers from (a tool this endpoint adds to Reißbrett's own).
     pub skills: crate::skills::SkillBook,
 }
 
@@ -61,7 +61,7 @@ impl Drop for Endpoint {
 /// One JSON-RPC message on its way to the server thread, and where its answer goes.
 type Job = (Value, Sender<Option<Value>>);
 
-/// Start serving FigCraft's tools on a free loopback port.
+/// Start serving Reißbrett's tools on a free loopback port.
 pub fn start(remote: Remote, gate: Gate) -> std::io::Result<Endpoint> {
     let listener = TcpListener::bind(("127.0.0.1", 0))?;
     let port = listener.local_addr()?.port();
@@ -71,11 +71,11 @@ pub fn start(remote: Remote, gate: Gate) -> std::io::Result<Endpoint> {
     // The MCP server is not `Send` (its backend is a trait object), so it lives on one thread and
     // the connections hand it messages.
     let (jobs, inbox) = channel::<Job>();
-    std::thread::Builder::new().name("figcraft-agent-mcp".into()).spawn(move || serve_jobs(remote, gate, inbox))?;
+    std::thread::Builder::new().name("reissbrett-agent-mcp".into()).spawn(move || serve_jobs(remote, gate, inbox))?;
 
     let accept_stop = stop.clone();
     let accept_token = token.clone();
-    std::thread::Builder::new().name("figcraft-agent-mcp-accept".into()).spawn(move || {
+    std::thread::Builder::new().name("reissbrett-agent-mcp-accept".into()).spawn(move || {
         for stream in listener.incoming() {
             if accept_stop.load(Ordering::Relaxed) {
                 break;
@@ -83,7 +83,7 @@ pub fn start(remote: Remote, gate: Gate) -> std::io::Result<Endpoint> {
             let Ok(stream) = stream else { continue };
             let jobs = jobs.clone();
             let token = accept_token.clone();
-            let _ = std::thread::Builder::new().name("figcraft-agent-mcp-conn".into()).spawn(move || connection(stream, &token, &jobs));
+            let _ = std::thread::Builder::new().name("reissbrett-agent-mcp-conn".into()).spawn(move || connection(stream, &token, &jobs));
         }
     })?;
     Ok(Endpoint { url: format!("http://127.0.0.1:{port}/mcp"), token, stop, port })
@@ -91,7 +91,7 @@ pub fn start(remote: Remote, gate: Gate) -> std::io::Result<Endpoint> {
 
 fn serve_jobs(remote: Remote, gate: Gate, inbox: Receiver<Job>) {
     let mut own = remote.clone();
-    let mut server = figcraft_mcp::Server::new(Box::new(remote));
+    let mut server = reissbrett_mcp::Server::new(Box::new(remote));
     while let Ok((msg, reply)) = inbox.recv() {
         let answer = handle_gated(&mut server, &mut own, &gate, msg);
         let _ = reply.send(answer);
@@ -99,7 +99,7 @@ fn serve_jobs(remote: Remote, gate: Gate, inbox: Receiver<Job>) {
 }
 
 /// Run one message, with `tools/call` going through the Ask/Auto gate and reported to the panel.
-fn handle_gated(server: &mut figcraft_mcp::Server, own: &mut Remote, gate: &Gate, msg: Value) -> Option<Value> {
+fn handle_gated(server: &mut reissbrett_mcp::Server, own: &mut Remote, gate: &Gate, msg: Value) -> Option<Value> {
     match msg.get("method").and_then(Value::as_str) {
         Some("tools/call") => {}
         Some("tools/list") => {
@@ -120,7 +120,7 @@ fn handle_gated(server: &mut figcraft_mcp::Server, own: &mut Remote, gate: &Gate
     let refuse = |text: String| Some(json!({"jsonrpc": "2.0", "id": id, "result": {"content": [{"type": "text", "text": text}], "isError": true}}));
 
     (gate.sink)(ChatEvent::ToolStart { id: call_id.clone(), name: name.clone(), args: args.clone() });
-    // A call that arrives after Stop runs nothing, FigCraft's own tools included.
+    // A call that arrives after Stop runs nothing, Reißbrett's own tools included.
     if gate.cancel.load(Ordering::Relaxed) {
         (gate.sink)(ChatEvent::ToolEnd { id: call_id, name: name.clone(), ok: false, title: name, text: "Stopped by the user".into() });
         return refuse("Not run: the user stopped the agent".into());

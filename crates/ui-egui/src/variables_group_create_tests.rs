@@ -1,7 +1,7 @@
 //! Variables made and named with a group shown in the Local variables window: Create variable
 //! and Duplicate put the variable in that group, and renaming it in its row edits the part shown.
 use egui::{Event, Key, Modifiers, PointerButton, Pos2};
-use figcraft_engine::Session;
+use reissbrett_engine::Session;
 use serde_json::json;
 
 use crate::layers_drag_tests::Ui;

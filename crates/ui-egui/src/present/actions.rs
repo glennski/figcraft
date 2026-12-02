@@ -83,11 +83,11 @@ impl Presenter {
     /// Run the widget clicks the player took: each calls its plugin back on the player's copy (the
     /// prototype's own state of the widget), as on the canvas but without touching the file.
     /// Returns what went wrong, for a toast.
-    pub fn click_widgets(&mut self, s: &figcraft_engine::Session) -> Option<String> {
+    pub fn click_widgets(&mut self, s: &reissbrett_engine::Session) -> Option<String> {
         let mut error = None;
         for (id, target) in std::mem::take(&mut self.widget_clicks) {
             let Some(doc) = self.design.clone() else { break };
-            match figcraft_engine::widgets::click_on(s, doc, id, &target) {
+            match reissbrett_engine::widgets::click_on(s, doc, id, &target) {
                 Ok((d, _)) => {
                     self.design = Some(d);
                     self.relayout();
@@ -108,7 +108,7 @@ impl Presenter {
         let Some(doc) = self.doc.clone() else { return false };
         match a {
             Action::Navigate { dest, preserve_scroll } => {
-                let Some(top) = figcraft_engine::proto_run::navigate_target(&doc, *dest, &self.sections) else { return false };
+                let Some(top) = reissbrett_engine::proto_run::navigate_target(&doc, *dest, &self.sections) else { return false };
                 if !doc.contains(top) || (top == self.current && self.overlays.is_empty()) {
                     return false;
                 }
@@ -198,13 +198,13 @@ impl Presenter {
                 // The URL comes from the document and this action fires from whatever trigger the
                 // prototype sets, including a delay, so no click is implied: only a web or mail
                 // link is kept, as not the viewer's doing until `fire_from` says otherwise.
-                if figcraft_engine::doc_urls::openable(url) {
+                if reissbrett_engine::doc_urls::openable(url) {
                     self.urls.push((url.clone(), false, *new_tab));
                 }
                 true
             }
             Action::ChangeTo { dest } => {
-                let Some(inst) = figcraft_engine::proto_run::change_to_target(&doc, node, *dest) else { return false };
+                let Some(inst) = reissbrett_engine::proto_run::change_to_target(&doc, node, *dest) else { return false };
                 if !doc.contains(*dest) {
                     return false;
                 }
@@ -216,7 +216,7 @@ impl Presenter {
                 {
                     *component = *dest;
                 }
-                figcraft_engine::components::sync_instance(d, inst);
+                reissbrett_engine::components::sync_instance(d, inst);
                 self.settle(&before);
                 // The new variant's After delay interactions are fresh: they count from now.
                 self.delays_fired.retain(|(id, _)| !doc.is_ancestor(inst, *id));
@@ -226,7 +226,7 @@ impl Presenter {
             Action::SetVariable { variable, value, expr } => {
                 let Some(d) = self.design.as_mut() else { return false };
                 let before = d.clone();
-                let set = figcraft_engine::proto_run::set_variable(d, node, variable, value, expr.as_ref());
+                let set = reissbrett_engine::proto_run::set_variable(d, node, variable, value, expr.as_ref());
                 if set {
                     self.settle(&before);
                 }
@@ -235,19 +235,19 @@ impl Presenter {
             Action::SetVariableMode { collection, mode } => {
                 let Some(d) = self.design.as_mut() else { return false };
                 let before = d.clone();
-                let set = figcraft_engine::proto_run::set_mode_by_id(d, self.current, collection, mode);
+                let set = reissbrett_engine::proto_run::set_mode_by_id(d, self.current, collection, mode);
                 if set {
                     self.settle(&before);
                 }
                 set
             }
             Action::Conditional { blocks } => {
-                if depth >= figcraft_doc::proto::MAX_ACTION_DEPTH {
+                if depth >= reissbrett_doc::proto::MAX_ACTION_DEPTH {
                     return false;
                 }
                 // Evaluated now: earlier actions of the interaction may have changed variables.
                 let mut did = false;
-                for inner in figcraft_engine::proto_run::branch(&doc, node, blocks) {
+                for inner in reissbrett_engine::proto_run::branch(&doc, node, blocks) {
                     did |= self.perform_at(&inner, node, ActionTiming { depth: depth + 1, ..timing });
                 }
                 did
@@ -262,7 +262,7 @@ impl Presenter {
         // display frame before the time asked for, a little earlier still at times: ask that much
         // later, and count a frame due within a few milliseconds as due.
         let t = (now - self.arrived).max(0.0) + 0.005;
-        let clock = figcraft_render::images::animation_clock(doc, id, t);
+        let clock = reissbrett_render::images::animation_clock(doc, id, t);
         if let Some((_, next)) = clock {
             crate::repaint_in(ctx, next + f64::from(ctx.input(|i| i.predicted_dt)));
         }
@@ -280,8 +280,8 @@ impl Presenter {
         doc: &Document,
         id: NodeId,
         px: f64,
-        whole: figcraft_geom::Rect,
-        visible: figcraft_geom::Rect,
+        whole: reissbrett_geom::Rect,
+        visible: reissbrett_geom::Rect,
         moving: bool,
         now: f64,
     ) -> Option<FrameTex> {
@@ -291,7 +291,7 @@ impl Presenter {
         let visible = visible.intersect(whole);
         let (t, clock) = self.frame_clock(ctx, doc, id, now);
         let key = (self.rev, px.to_bits(), clock.map_or(0, |c| c.0));
-        let covers = |b: &figcraft_geom::Rect| b.x0 <= visible.x0 && b.y0 <= visible.y0 && b.x1 >= visible.x1 && b.y1 >= visible.y1;
+        let covers = |b: &reissbrett_geom::Rect| b.x0 <= visible.x0 && b.y0 <= visible.y0 && b.x1 >= visible.x1 && b.y1 >= visible.y1;
         if let Some((did, d)) = &self.detail
             && *did == id
             && d.key == key
@@ -304,7 +304,7 @@ impl Presenter {
         }
         let side = ctx.input(|i| i.max_texture_side) as f64 - 2.0;
         let rect = detail_plan(whole, visible, px, side)?;
-        let pix = figcraft_render::render_area_at(doc, &[id], rect, texture_scale_for(rect, px, side), t)?;
+        let pix = reissbrett_render::render_area_at(doc, &[id], rect, texture_scale_for(rect, px, side), t)?;
         let img = crate::render_worker::screen_image(&pix, doc.color_profile);
         let tex = ctx.load_texture(format!("present-detail-{}", id.0), img, egui::TextureOptions::LINEAR);
         let ft = FrameTex { key, tex, bounds: rect };
@@ -320,8 +320,8 @@ impl Presenter {
         {
             return Some(t.clone());
         }
-        let bounds = figcraft_render::export_bounds(doc, id)?;
-        let pix = figcraft_render::render_node_at(doc, id, texture_scale(ctx, bounds, px_scale), t)?;
+        let bounds = reissbrett_render::export_bounds(doc, id)?;
+        let pix = reissbrett_render::render_node_at(doc, id, texture_scale(ctx, bounds, px_scale), t)?;
         let img = crate::render_worker::screen_image(&pix, doc.color_profile);
         let tex = ctx.load_texture(format!("present-{}", id.0), img, egui::TextureOptions::LINEAR);
         let ft = FrameTex { key, tex, bounds };
@@ -336,12 +336,12 @@ const MAX_TEXTURE_PIXELS: f64 = 16_777_216.0;
 
 /// The pixel scale, at most `px`, at which `bounds` makes a texture the GPU takes (no side past
 /// its limit) of at most [`MAX_TEXTURE_PIXELS`].
-pub(super) fn texture_scale(ctx: &egui::Context, bounds: figcraft_geom::Rect, px: f64) -> f64 {
+pub(super) fn texture_scale(ctx: &egui::Context, bounds: reissbrett_geom::Rect, px: f64) -> f64 {
     texture_scale_for(bounds, px, ctx.input(|i| i.max_texture_side) as f64 - 2.0)
 }
 
 /// [`texture_scale`] for a GPU taking textures up to `side` pixels a side.
-pub(super) fn texture_scale_for(bounds: figcraft_geom::Rect, px: f64, side: f64) -> f64 {
+pub(super) fn texture_scale_for(bounds: reissbrett_geom::Rect, px: f64, side: f64) -> f64 {
     let (w, h) = (bounds.width().max(1.0), bounds.height().max(1.0));
     let s = px.min(side / w.max(h)).min((MAX_TEXTURE_PIXELS / (w * h)).sqrt());
     if s.is_finite() && s > 0.0 { s } else { 1e-3 }
@@ -352,7 +352,7 @@ pub(super) fn texture_scale_for(bounds: figcraft_geom::Rect, px: f64, side: f64)
 /// way, shrunk until the area makes a texture the GPU takes), inside `bounds`. `None` when the
 /// whole frame is already at `px`, or nothing of it is in view. When the view alone is past the
 /// caps it is returned all the same, and drawn at the scale [`texture_scale_for`] gives it.
-pub(super) fn detail_plan(bounds: figcraft_geom::Rect, visible: figcraft_geom::Rect, px: f64, side: f64) -> Option<figcraft_geom::Rect> {
+pub(super) fn detail_plan(bounds: reissbrett_geom::Rect, visible: reissbrett_geom::Rect, px: f64, side: f64) -> Option<reissbrett_geom::Rect> {
     if texture_scale_for(bounds, px, side) >= px || !(px.is_finite() && px > 0.0) {
         return None;
     }
@@ -360,7 +360,7 @@ pub(super) fn detail_plan(bounds: figcraft_geom::Rect, visible: figcraft_geom::R
     if !(view.width() > 0.0 && view.height() > 0.0 && view.width().is_finite() && view.height().is_finite()) {
         return None;
     }
-    let fits = |r: &figcraft_geom::Rect| r.width() * px <= side && r.height() * px <= side && r.area() * px * px <= MAX_TEXTURE_PIXELS;
+    let fits = |r: &reissbrett_geom::Rect| r.width() * px <= side && r.height() * px <= side && r.area() * px * px <= MAX_TEXTURE_PIXELS;
     let mut margin = 0.25;
     for _ in 0..8 {
         let r = view.inflate(view.width() * margin, view.height() * margin).intersect(bounds);

@@ -3,31 +3,31 @@
 //! `CRAFT_FONTS` is empty and native apps use system fonts. Required web releases enforce Inter
 //! Regular/SemiBold, Noto Sans Georgian Regular and Noto Sans Arabic Regular after filtering.
 //! Recipe: craft-fonts `docs/integration.md`.
-//! Noto Sans CJK only with `FIGCRAFT_EMBED_CJK` set (the web build's only way to show CJK UI text).
+//! Noto Sans CJK only with `REISSBRETT_EMBED_CJK` set (the web build's only way to show CJK UI text).
 //! Noto Sans Arabic is included by default so Persian and Arabic remain readable without local fonts
 //! (#1902). Other scripts' faces (Hebrew, Thai, Devanagari…) stay out of web builds unless
-//! `FIGCRAFT_EMBED_SCRIPTS` names their script tags (`Hebr,Thai,Deva`: one tag per script wanted,
+//! `REISSBRETT_EMBED_SCRIPTS` names their script tags (`Hebr,Thai,Deva`: one tag per script wanted,
 //! as the manifest's scripts column lists them).
-//! `FIGCRAFT_WEB_FONTS` (comma-separated families) adds manifest families to the web build.
+//! `REISSBRETT_WEB_FONTS` (comma-separated families) adds manifest families to the web build.
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
 /// Font build script: emit `craft_fonts.rs` from `input_fonts`, passing the
-/// `CRAFT_FONTS_DIR`, `CRAFT_FONTS_REQUIRED`, wasm target, `FIGCRAFT_EMBED_CJK`, `FIGCRAFT_EMBED_SCRIPTS` and
-/// `FIGCRAFT_WEB_FONTS` inputs;
+/// `CRAFT_FONTS_DIR`, `CRAFT_FONTS_REQUIRED`, wasm target, `REISSBRETT_EMBED_CJK`, `REISSBRETT_EMBED_SCRIPTS` and
+/// `REISSBRETT_WEB_FONTS` inputs;
 /// report generation and write failures with `cargo::error`.
 fn main() {
     println!("cargo::rerun-if-env-changed=CRAFT_FONTS_DIR");
     println!("cargo::rerun-if-env-changed=CRAFT_FONTS_REQUIRED");
-    println!("cargo::rerun-if-env-changed=FIGCRAFT_EMBED_CJK");
-    println!("cargo::rerun-if-env-changed=FIGCRAFT_EMBED_SCRIPTS");
-    println!("cargo::rerun-if-env-changed=FIGCRAFT_WEB_FONTS");
+    println!("cargo::rerun-if-env-changed=REISSBRETT_EMBED_CJK");
+    println!("cargo::rerun-if-env-changed=REISSBRETT_EMBED_SCRIPTS");
+    println!("cargo::rerun-if-env-changed=REISSBRETT_WEB_FONTS");
     let dir = std::env::var_os("CRAFT_FONTS_DIR").map(PathBuf::from);
     let required = std::env::var_os("CRAFT_FONTS_REQUIRED").is_some();
     let wasm = std::env::var("CARGO_CFG_TARGET_ARCH").is_ok_and(|a| a == "wasm32");
-    let embed_cjk = std::env::var_os("FIGCRAFT_EMBED_CJK").is_some();
-    let embed_scripts = scripts_from(std::env::var("FIGCRAFT_EMBED_SCRIPTS").ok().as_deref());
-    let web_fonts = web_fonts(&std::env::var("FIGCRAFT_WEB_FONTS").unwrap_or_default());
+    let embed_cjk = std::env::var_os("REISSBRETT_EMBED_CJK").is_some();
+    let embed_scripts = scripts_from(std::env::var("REISSBRETT_EMBED_SCRIPTS").ok().as_deref());
+    let web_fonts = web_fonts(&std::env::var("REISSBRETT_WEB_FONTS").unwrap_or_default());
     let out_dir = PathBuf::from(std::env::var_os("OUT_DIR").unwrap_or_default());
     let entries = match input_fonts(dir.as_deref(), wasm, required, embed_cjk, &embed_scripts, &web_fonts, wasm.then_some(out_dir.as_path())) {
         Ok(entries) => entries,
@@ -61,13 +61,13 @@ fn catalog_source(entries: &str, wasm: bool) -> String {
     src
 }
 
-/// The script tags `FIGCRAFT_EMBED_SCRIPTS` names (comma- or space-separated), trimmed; none when
+/// The script tags `REISSBRETT_EMBED_SCRIPTS` names (comma- or space-separated), trimmed; none when
 /// it is unset.
 fn scripts_from(var: Option<&str>) -> Vec<String> {
     var.unwrap_or_default().split([',', ' ']).map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned).collect()
 }
 
-/// The families `FIGCRAFT_WEB_FONTS` names: comma-separated, trimmed, empty names dropped.
+/// The families `REISSBRETT_WEB_FONTS` names: comma-separated, trimmed, empty names dropped.
 fn web_fonts(list: &str) -> Vec<String> {
     list.split(',').map(str::trim).filter(|f| !f.is_empty()).map(str::to_owned).collect()
 }
@@ -91,7 +91,7 @@ fn input_fonts(
 ) -> Result<String, String> {
     let Some(dir) = dir else {
         for family in web_fonts {
-            println!("cargo::warning=FIGCRAFT_WEB_FONTS: {family:?} isn't embedded: this build has no craft-fonts");
+            println!("cargo::warning=REISSBRETT_WEB_FONTS: {family:?} isn't embedded: this build has no craft-fonts");
         }
         return if required { Err("CRAFT_FONTS_REQUIRED is set but CRAFT_FONTS_DIR is missing".into()) } else { Ok(String::new()) };
     };
@@ -115,9 +115,9 @@ fn input_fonts(
         }
     }
     let why =
-        if loaded { "no manifest row was kept for it (misspelt? CJK also needs FIGCRAFT_EMBED_CJK)" } else { "no craft-fonts manifest was read" };
+        if loaded { "no manifest row was kept for it (misspelt? CJK also needs REISSBRETT_EMBED_CJK)" } else { "no craft-fonts manifest was read" };
     for family in not_embedded(web_fonts, &faces) {
-        println!("cargo::warning=FIGCRAFT_WEB_FONTS: {family:?} isn't embedded: {why}");
+        println!("cargo::warning=REISSBRETT_WEB_FONTS: {family:?} isn't embedded: {why}");
     }
     if required && wasm {
         for (family, style) in [("Inter", "Regular"), ("Inter", "SemiBold"), ("Noto Sans Georgian", "Regular"), ("Noto Sans Arabic", "Regular")] {
@@ -171,7 +171,7 @@ fn craft_fonts(
         let [family, style, file, scripts, ..] = f.as_slice() else {
             return Err(format!("malformed manifest line: {line}"));
         };
-        // FigCraft's asset policy excludes Adobe-authored visual assets on every target.
+        // Reißbrett's asset policy excludes Adobe-authored visual assets on every target.
         if matches!(*family, "Source Sans 3" | "Source Serif 4") {
             continue;
         }
@@ -183,8 +183,8 @@ fn craft_fonts(
         // Web builds have a size budget: Inter, Noto Sans Georgian (small, for the Georgian UI),
         // Noto Sans Arabic (Persian/Arabic would otherwise show boxes without local fonts, #1902),
         // only the SemiBold wordmark, optionally Noto Sans CJK (every CJK script, for CJK
-        // UI text), the faces of the scripts `FIGCRAFT_EMBED_SCRIPTS` names, and the
-        // families a distribution names in `FIGCRAFT_WEB_FONTS` (a Thai face for Thai text, say).
+        // UI text), the faces of the scripts `REISSBRETT_EMBED_SCRIPTS` names, and the
+        // families a distribution names in `REISSBRETT_WEB_FONTS` (a Thai face for Thai text, say).
         let wordmark = *family == "Archivo" && *style == "SemiBold";
         let asked = scripts.split(',').map(str::trim).any(|s| embed_scripts.iter().any(|e| e.eq_ignore_ascii_case(s)));
         let added = web_fonts.iter().any(|f| f == family);
@@ -399,7 +399,7 @@ mod tests {
         }
     }
 
-    /// Arabic is a default fallback; other scripts stay opt-in through `FIGCRAFT_EMBED_SCRIPTS`.
+    /// Arabic is a default fallback; other scripts stay opt-in through `REISSBRETT_EMBED_SCRIPTS`.
     /// Native builds keep every face, as before.
     #[test]
     fn web_embeds_other_scripts_faces_only_when_asked() {
@@ -425,7 +425,7 @@ mod tests {
         assert!(scripts_from(None).is_empty());
     }
 
-    /// Asserts `FIGCRAFT_WEB_FONTS` (split on commas, trimmed) adds the families it names to the web
+    /// Asserts `REISSBRETT_WEB_FONTS` (split on commas, trimmed) adds the families it names to the web
     /// catalog only, leaves native and unset builds as they were, and reports a family nothing
     /// embedded.
     #[test]

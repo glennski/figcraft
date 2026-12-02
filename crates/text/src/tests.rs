@@ -1,5 +1,5 @@
 use super::*;
-use figcraft_doc::{TextAlignH, TextData, TextDecoration};
+use reissbrett_doc::{TextAlignH, TextData, TextDecoration};
 
 fn have_fonts() -> bool {
     db().write().unwrap().default_face().is_some() || {
@@ -33,12 +33,12 @@ fn newline_and_wrap() {
         return;
     }
     let mut t = TextData::new("one two three four five six\nseven");
-    t.auto_resize = figcraft_doc::TextAutoResize::Height;
+    t.auto_resize = reissbrett_doc::TextAutoResize::Height;
     let l = layout(&t, Some(60.0), None);
     assert!(l.lines.len() >= 3, "{}", l.lines.len());
     assert!(l.lines.iter().all(|ln| ln.width <= 60.0 + 1e-6 || ln.glyph_end - ln.glyph_start <= 1));
     // Auto width ignores the box.
-    t.auto_resize = figcraft_doc::TextAutoResize::WidthAndHeight;
+    t.auto_resize = reissbrett_doc::TextAutoResize::WidthAndHeight;
     assert_eq!(layout(&t, Some(60.0), None).lines.len(), 2);
 }
 
@@ -48,7 +48,7 @@ fn alignment_and_decoration() {
         return;
     }
     let mut t = TextData::new("Hi");
-    t.auto_resize = figcraft_doc::TextAutoResize::None;
+    t.auto_resize = reissbrett_doc::TextAutoResize::None;
     t.align_h = TextAlignH::Right;
     t.style.decoration = TextDecoration::Underline;
     let l = layout(&t, Some(200.0), None);
@@ -71,10 +71,10 @@ fn empty_and_hostile_inputs() {
     t.style.font_size = f64::NAN;
     t.characters = "x".into();
     let _ = layout(&t, Some(f64::NAN), Some(-1.0));
-    t.runs.push(figcraft_doc::StyleRun { start: 5, end: 2, style: Default::default() });
+    t.runs.push(reissbrett_doc::StyleRun { start: 5, end: 2, style: Default::default() });
     let _ = layout(&t, None, None);
     let mut emoji = TextData::new("a😀b 漢字 ß");
-    emoji.style.case = figcraft_doc::TextCase::Upper;
+    emoji.style.case = reissbrett_doc::TextCase::Upper;
     let l = layout(&emoji, None, None);
     assert!(!l.glyphs.is_empty());
 }
@@ -85,7 +85,7 @@ fn truncate() {
         return;
     }
     let mut t = TextData::new("a very long line of text that will not fit at all");
-    t.auto_resize = figcraft_doc::TextAutoResize::Truncate;
+    t.auto_resize = reissbrett_doc::TextAutoResize::Truncate;
     let l = layout(&t, Some(80.0), Some(16.0));
     assert!(l.truncated);
     assert_eq!(l.lines.len(), 1);
@@ -96,7 +96,7 @@ fn glyph_paths_have_area() {
     if !have_fonts() {
         return;
     }
-    use figcraft_geom::Shape;
+    use reissbrett_geom::Shape;
     let t = TextData::new("O");
     let l = layout(&t, None, None);
     let p = l.to_path();
@@ -143,7 +143,7 @@ fn small_caps_native_or_synthesised() {
     let mut t = TextData::new("Ab");
     t.style.font_size = 20.0;
     let orig = layout(&t, None, None);
-    t.style.case = figcraft_doc::TextCase::SmallCaps;
+    t.style.case = reissbrett_doc::TextCase::SmallCaps;
     let sc = layout(&t, None, None);
     let b = |l: &TextLayout| l.glyphs.iter().find(|g| g.char_start == 1).cloned().unwrap();
     let (ob, sb) = (b(&orig), b(&sc));
@@ -186,7 +186,7 @@ fn superscript_native_or_synthesised_and_never_mixed() {
     // shaping saw (an X, not an x), so a face with a superscript 2 and no superscript X
     // synthesises both rather than mixing them.
     t.features.clear();
-    t.style.case = figcraft_doc::TextCase::Upper;
+    t.style.case = reissbrett_doc::TextCase::Upper;
     let plain_up = layout(&t, None, None);
     t.features.insert("sups".into(), true);
     let up = layout(&t, None, None);
@@ -206,7 +206,7 @@ fn title_case_across_runs() {
         return;
     }
     let mut t = TextData::new("hello world");
-    t.style.case = figcraft_doc::TextCase::Title;
+    t.style.case = reissbrett_doc::TextCase::Title;
     // "hel" bold, "lo world" regular: the word continues across the run boundary.
     t.restyle(0, 3, |s| s.font_style = "Bold".into());
     let l = layout(&t, None, None);
@@ -228,7 +228,7 @@ fn title_case_after_opening_apostrophe_on_canvas() {
     let expect = |s: &str, want: &str| {
         for split in [None, Some(1), Some(2)] {
             let mut t = TextData::new(s);
-            t.style.case = figcraft_doc::TextCase::Title;
+            t.style.case = reissbrett_doc::TextCase::Title;
             if let Some(n) = split {
                 t.restyle(0, n, |st| st.font_style = "Bold".into());
             }
@@ -248,8 +248,8 @@ fn lists_hang_and_number() {
         return;
     }
     let mut t = TextData::new("one two three four five six seven\nb");
-    t.auto_resize = figcraft_doc::TextAutoResize::Height;
-    t.list = figcraft_doc::ListStyle::Bulleted;
+    t.auto_resize = reissbrett_doc::TextAutoResize::Height;
+    t.list = reissbrett_doc::ListStyle::Bulleted;
     t.paragraph_indent = 30.0;
     let l = layout(&t, Some(90.0), None);
     assert!(l.lines.len() >= 3);
@@ -268,7 +268,7 @@ fn lists_hang_and_number() {
 
     // Numbered: ten paragraphs, the text column clears "10.".
     let mut n = TextData::new((1..=10).map(|i| format!("p{i}")).collect::<Vec<_>>().join("\n"));
-    n.list = figcraft_doc::ListStyle::Numbered;
+    n.list = reissbrett_doc::ListStyle::Numbered;
     let l = layout(&n, None, None);
     assert_eq!(l.lines.len(), 10);
     let last = &l.lines[9];
@@ -284,7 +284,7 @@ fn paragraph_indent_first_line_only() {
         return;
     }
     let mut t = TextData::new("aaa bbb ccc ddd eee fff ggg");
-    t.auto_resize = figcraft_doc::TextAutoResize::Height;
+    t.auto_resize = reissbrett_doc::TextAutoResize::Height;
     t.paragraph_indent = 20.0;
     let l = layout(&t, Some(70.0), None);
     assert!(l.lines.len() >= 2);
@@ -297,7 +297,7 @@ fn paragraph_indent_first_line_only() {
 fn truncate_max_lines_with_ellipsis() {
     let Some(face) = inter() else { return };
     let mut t = TextData::new("first line\nsecond line\nthird line");
-    t.auto_resize = figcraft_doc::TextAutoResize::Truncate;
+    t.auto_resize = reissbrett_doc::TextAutoResize::Truncate;
     t.max_lines = 2;
     let l = layout(&t, Some(300.0), Some(1000.0));
     assert!(l.truncated);
@@ -305,9 +305,9 @@ fn truncate_max_lines_with_ellipsis() {
     let last = l.glyphs.last().unwrap();
     assert_eq!(last.gid, face.glyph_for('…'));
     // Auto height truncates at max_lines too; a fixed box shows every line.
-    t.auto_resize = figcraft_doc::TextAutoResize::Height;
+    t.auto_resize = reissbrett_doc::TextAutoResize::Height;
     assert_eq!(layout(&t, Some(300.0), None).lines.len(), 2);
-    t.auto_resize = figcraft_doc::TextAutoResize::None;
+    t.auto_resize = reissbrett_doc::TextAutoResize::None;
     assert_eq!(layout(&t, Some(300.0), Some(1000.0)).lines.len(), 3);
 }
 
@@ -317,18 +317,18 @@ fn vertical_alignment_in_fixed_box() {
         return;
     }
     let mut t = TextData::new("Hi");
-    t.auto_resize = figcraft_doc::TextAutoResize::None;
-    t.align_v = figcraft_doc::TextAlignV::Bottom;
-    let mut n = figcraft_doc::Node::new(figcraft_doc::NodeId(1), figcraft_doc::NodeKind::Text(t.clone().into()), "t", 100.0, 100.0);
+    t.auto_resize = reissbrett_doc::TextAutoResize::None;
+    t.align_v = reissbrett_doc::TextAlignV::Bottom;
+    let mut n = reissbrett_doc::Node::new(reissbrett_doc::NodeId(1), reissbrett_doc::NodeKind::Text(t.clone().into()), "t", 100.0, 100.0);
     let (l, dy) = layout_node(&n).unwrap();
     assert!((dy + l.height - 100.0).abs() < 1e-6);
-    t.align_v = figcraft_doc::TextAlignV::Middle;
-    n.kind = figcraft_doc::NodeKind::Text(t.clone().into());
+    t.align_v = reissbrett_doc::TextAlignV::Middle;
+    n.kind = reissbrett_doc::NodeKind::Text(t.clone().into());
     let (l, dy) = layout_node(&n).unwrap();
     assert!((dy - (100.0 - l.height) / 2.0).abs() < 1e-6);
     // Auto height ignores vertical alignment.
-    t.auto_resize = figcraft_doc::TextAutoResize::Height;
-    n.kind = figcraft_doc::NodeKind::Text(t.into());
+    t.auto_resize = reissbrett_doc::TextAutoResize::Height;
+    n.kind = reissbrett_doc::NodeKind::Text(t.into());
     assert_eq!(layout_node(&n).unwrap().1, 0.0);
 }
 
@@ -396,7 +396,7 @@ fn static_fonts_have_no_axes() {
     if face.is_variable() {
         return;
     }
-    let mut st = figcraft_doc::TextStyle::default();
+    let mut st = reissbrett_doc::TextStyle::default();
     st.variations.insert("wght".into(), 900.0);
     assert!(face.axis_values(&st).is_empty());
     assert!(face.coords(&[700.0]).is_empty());
@@ -541,7 +541,7 @@ fn selection_through_text_end_stays_inside_auto_width_box() {
 }
 
 /// The selection rect drawn on line `li` of `l`, if any.
-fn rect_on(l: &TextLayout, rects: &[figcraft_geom::Rect], li: usize) -> Option<figcraft_geom::Rect> {
+fn rect_on(l: &TextLayout, rects: &[reissbrett_geom::Rect], li: usize) -> Option<reissbrett_geom::Rect> {
     let top = l.lines.get(li)?.top;
     rects.iter().find(|r| (r.y0 - top).abs() < 1e-6).copied()
 }
@@ -613,12 +613,12 @@ fn lower_case_writes_final_sigma() {
         return;
     }
     let mut t = TextData::new("ΟΔΟΣ ΑΣ");
-    t.style.case = figcraft_doc::TextCase::Lower;
+    t.style.case = reissbrett_doc::TextCase::Lower;
     assert_eq!(gids(&t), want, "one run");
     // The word split across two styled runs: the final form is still chosen from the whole text.
     let mut other = t.style.clone();
     other.font_size += 4.0;
-    t.runs.push(figcraft_doc::StyleRun { start: 3, end: 4, style: other });
+    t.runs.push(reissbrett_doc::StyleRun { start: 3, end: 4, style: other });
     assert_eq!(gids(&t).iter().map(|g| g.0).collect::<Vec<_>>(), want.iter().map(|g| g.0).collect::<Vec<_>>(), "split runs");
 }
 
@@ -635,7 +635,7 @@ fn justified_ideographs_spread_the_room_between_characters() {
         let mut t = TextData::new(s);
         t.style.font_size = 20.0;
         t.align_h = align;
-        t.auto_resize = figcraft_doc::TextAutoResize::Height;
+        t.auto_resize = reissbrett_doc::TextAutoResize::Height;
         layout(&t, w, None)
     };
     // Box width cut inside char `fit`, so the first line is chars 0..fit; how many gaps lie before
@@ -689,7 +689,7 @@ fn justified_lines_dont_widen_zero_width_spaces() {
         let mut t = TextData::new(s);
         t.style.font_size = 20.0;
         t.align_h = align;
-        t.auto_resize = figcraft_doc::TextAutoResize::Height;
+        t.auto_resize = reissbrett_doc::TextAutoResize::Height;
         layout(&t, w, None)
     };
     let chars_before = |s: &str, pat: &str| s.find(pat).map(|b| s[..b].chars().count()).unwrap();

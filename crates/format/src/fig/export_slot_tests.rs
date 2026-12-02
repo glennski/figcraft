@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use figcraft_doc::{Document, NodeId, NodeKind, PropDef, TextData};
+use reissbrett_doc::{Document, NodeId, NodeKind, PropDef, TextData};
 use serde_json::Value;
 
 use super::kiwi::Kv;
@@ -79,7 +79,7 @@ fn names(doc: &Document, id: NodeId) -> Vec<String> {
     doc.node(id).unwrap().children.iter().map(|c| doc.node(*c).unwrap().name.clone()).collect()
 }
 
-fn instance_slot(doc: &Document) -> &figcraft_doc::Node {
+fn instance_slot(doc: &Document) -> &reissbrett_doc::Node {
     let inst = doc.nodes().find(|n| matches!(n.kind, NodeKind::Instance { .. })).unwrap();
     inst.children.iter().filter_map(|c| doc.node(*c)).find(|n| n.name == "Content").unwrap()
 }

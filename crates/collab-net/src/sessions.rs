@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use figcraft_engine::live::{Event, SessionId};
+use reissbrett_engine::live::{Event, SessionId};
 
 use crate::inbox::{Inbox, Waker};
 

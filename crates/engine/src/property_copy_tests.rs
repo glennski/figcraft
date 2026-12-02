@@ -2,8 +2,8 @@
 //! it onto other layers (`fill.paste`, `stroke.paste`, `effect.paste`): the Design panel's row
 //! menus.
 
-use figcraft_color::{Color, Paint};
-use figcraft_doc::{Effect, EffectKind, NodeId};
+use reissbrett_color::{Color, Paint};
+use reissbrett_doc::{Effect, EffectKind, NodeId};
 use serde_json::{Value, json};
 
 use crate::Session;
@@ -20,7 +20,7 @@ fn rect(s: &mut Session) -> NodeId {
     id(ex(s, "shape.rectangle", json!({"x": 0, "y": 0, "width": 10, "height": 10})))
 }
 
-fn node(s: &Session, id: NodeId) -> figcraft_doc::Node {
+fn node(s: &Session, id: NodeId) -> reissbrett_doc::Node {
     s.doc().unwrap().node(id).unwrap().clone()
 }
 
@@ -57,7 +57,7 @@ fn a_copied_stroke_pastes_as_a_stroke_only() {
     ex(&mut s, "stroke.paste", json!({"ids": [b], "index": 0}));
     assert_eq!(node(&s, b).strokes, [blue]);
     assert_eq!(node(&s, b).stroke, node(&s, a).stroke, "the weight and alignment come with the paint");
-    assert_eq!((node(&s, b).stroke.weight, node(&s, b).stroke.align), (3.0, figcraft_doc::StrokeAlign::Outside));
+    assert_eq!((node(&s, b).stroke.weight, node(&s, b).stroke.align), (3.0, reissbrett_doc::StrokeAlign::Outside));
     // A copied fill doesn't paste as a stroke, and the target keeps its stroke.
     ex(&mut s, "fill.copy", json!({"id": a}));
     assert!(s.execute("stroke.paste", &json!({"ids": [b]})).is_err());
@@ -108,7 +108,7 @@ fn a_copied_image_fill_brings_its_image_to_another_file() {
     let mut s = Session::new();
     let a = rect(&mut s);
     ex(&mut s, "fill.add", json!({"ids": [a], "paint": {"type": "image", "image": "img-key"}}));
-    let data = figcraft_doc::ImageData::new(std::sync::Arc::new(vec![1, 2, 3]), 2, 2);
+    let data = reissbrett_doc::ImageData::new(std::sync::Arc::new(vec![1, 2, 3]), 2, 2);
     s.doc_mut().unwrap().images.insert("img-key".into(), data.clone());
     ex(&mut s, "fill.copy", json!({"id": a, "index": 1}));
     // Another file has no image under that key: the copy brings the data with it.
@@ -117,15 +117,15 @@ fn a_copied_image_fill_brings_its_image_to_another_file() {
     assert!(!s.doc().unwrap().images.contains_key("img-key"));
     ex(&mut s, "fill.paste", json!({"ids": [b], "index": 0}));
     assert_eq!(s.doc().unwrap().images.get("img-key"), Some(&data));
-    assert!(matches!(node(&s, b).fills[0].kind, figcraft_color::PaintKind::Image(_)));
+    assert!(matches!(node(&s, b).fills[0].kind, reissbrett_color::PaintKind::Image(_)));
 }
 
 #[test]
 fn a_copied_image_key_taken_in_another_file_gets_the_copied_data() {
     let mut s = Session::new();
     let a = rect(&mut s);
-    let copied = figcraft_doc::ImageData::new(std::sync::Arc::new(vec![1, 2, 3]), 2, 2);
-    let taken = figcraft_doc::ImageData::new(std::sync::Arc::new(vec![9, 9, 9]), 3, 3);
+    let copied = reissbrett_doc::ImageData::new(std::sync::Arc::new(vec![1, 2, 3]), 2, 2);
+    let taken = reissbrett_doc::ImageData::new(std::sync::Arc::new(vec![9, 9, 9]), 3, 3);
     ex(&mut s, "fill.add", json!({"ids": [a], "paint": {"type": "image", "image": "img-key"}}));
     s.doc_mut().unwrap().images.insert("img-key".into(), copied.clone());
     ex(&mut s, "fill.copy", json!({"id": a, "index": 1}));
@@ -137,7 +137,7 @@ fn a_copied_image_key_taken_in_another_file_gets_the_copied_data() {
     ex(&mut s, "fill.paste", json!({"ids": [b], "index": 0}));
     let doc = s.doc().unwrap();
     let fill = &doc.node(b).unwrap().fills[0];
-    let figcraft_color::PaintKind::Image(img) = &fill.kind else { panic!("the pasted fill is an image") };
+    let reissbrett_color::PaintKind::Image(img) = &fill.kind else { panic!("the pasted fill is an image") };
     assert_ne!(img.image, "img-key");
     assert_eq!(doc.images.get(&img.image), Some(&copied));
     assert_eq!(doc.images.get("img-key"), Some(&taken), "the destination's image stays");
@@ -148,11 +148,11 @@ fn a_copied_image_whose_hash_key_is_also_taken_gets_a_free_key() {
     let mut s = Session::new();
     let a = rect(&mut s);
     let bytes = vec![1, 2, 3];
-    let copied = figcraft_doc::ImageData::new(std::sync::Arc::new(bytes.clone()), 2, 2);
-    let taken = figcraft_doc::ImageData::new(std::sync::Arc::new(vec![9, 9, 9]), 3, 3);
+    let copied = reissbrett_doc::ImageData::new(std::sync::Arc::new(bytes.clone()), 2, 2);
+    let taken = reissbrett_doc::ImageData::new(std::sync::Arc::new(vec![9, 9, 9]), 3, 3);
     // Images are usually keyed by their content hash: here the copied key is that hash, and the
     // other file already uses it for other data, so the replacement key is taken as well.
-    let hash = figcraft_format::image_hash(&bytes);
+    let hash = reissbrett_format::image_hash(&bytes);
     ex(&mut s, "fill.add", json!({"ids": [a], "paint": {"type": "image", "image": hash}}));
     s.doc_mut().unwrap().images.insert(hash.clone(), copied.clone());
     ex(&mut s, "fill.copy", json!({"id": a, "index": 1}));
@@ -161,7 +161,7 @@ fn a_copied_image_whose_hash_key_is_also_taken_gets_a_free_key() {
     s.doc_mut().unwrap().images.insert(hash.clone(), taken.clone());
     ex(&mut s, "fill.paste", json!({"ids": [b], "index": 0}));
     let doc = s.doc().unwrap();
-    let figcraft_color::PaintKind::Image(img) = &doc.node(b).unwrap().fills[0].kind else { panic!("the pasted fill is an image") };
+    let reissbrett_color::PaintKind::Image(img) = &doc.node(b).unwrap().fills[0].kind else { panic!("the pasted fill is an image") };
     assert_ne!(img.image, hash, "the taken hash is not reused");
     assert_eq!(doc.images.get(&img.image), Some(&copied), "the pasted paint points at the copied data");
     assert_eq!(doc.images.get(&hash), Some(&taken), "the destination's image stays");
@@ -169,14 +169,14 @@ fn a_copied_image_whose_hash_key_is_also_taken_gets_a_free_key() {
     // An image key names an archive member, and only letters and digits are read back: the
     // numbered key must bring the copied image through a save and reopen.
     assert!(key.bytes().all(|b| b.is_ascii_alphanumeric()), "the key is archive-valid: {key}");
-    let dir = std::env::temp_dir().join(format!("figcraft-image-key-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("reissbrett-image-key-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("pasted.figcraft").to_string_lossy().to_string();
     ex(&mut s, "file.save", json!({"path": path}));
     let mut t = Session::empty();
     ex(&mut t, "file.open", json!({"path": path}));
     let saved = t.doc().unwrap();
-    let figcraft_color::PaintKind::Image(img) = &saved.node(b).unwrap().fills[0].kind else { panic!("the pasted fill is an image") };
+    let reissbrett_color::PaintKind::Image(img) = &saved.node(b).unwrap().fills[0].kind else { panic!("the pasted fill is an image") };
     assert_eq!(img.image, key, "the reloaded paint keeps its key");
     // A reopened image's size is read from its pixels on demand, so only its bytes are compared.
     assert_eq!(saved.images.get(&key).and_then(|i| i.bytes()), copied.bytes(), "the copied image survives the reload");

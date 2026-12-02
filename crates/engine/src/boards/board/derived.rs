@@ -1,4 +1,4 @@
-use figcraft_doc::RouteEnd;
+use reissbrett_doc::RouteEnd;
 
 use super::items::shape_padding;
 use super::{
@@ -231,7 +231,7 @@ fn route_mid(doc: &Document, id: NodeId) -> Option<Point> {
     let NodeKind::Vector { network } = &doc.node(id)?.kind else { return None };
     let w = doc.world_transform(id);
     let mut pts: Vec<Point> = Vec::new();
-    figcraft_geom::kurbo::flatten(network.stroke_path().iter(), 0.25, |el| {
+    reissbrett_geom::kurbo::flatten(network.stroke_path().iter(), 0.25, |el| {
         if let PathEl::MoveTo(p) | PathEl::LineTo(p) = el {
             pts.push(w * p);
         }
@@ -300,13 +300,13 @@ pub(super) fn place_route(doc: &mut Document, id: NodeId, pts: &[Point], routing
     }
 }
 
-/// The page points connector `c` runs through (see [`figcraft_doc::route_points`]): from the
+/// The page points connector `c` runs through (see [`reissbrett_doc::route_points`]): from the
 /// middle of the side of each attached layer facing the other end (or the side it names); an elbow
-/// goes around the objects in its way (#1707, [`figcraft_doc::route_around`]).
+/// goes around the objects in its way (#1707, [`reissbrett_doc::route_around`]).
 pub fn route(doc: &Document, c: &Connector) -> Option<Vec<Point>> {
     let (from, to) = route_ends(doc, c)?;
     let obstacles = if c.routing == Routing::Elbow && c.path.is_none() { obstacles(doc, c) } else { Vec::new() };
-    figcraft_doc::route_around(from, to, c.routing, c.path.as_ref(), &obstacles)
+    reissbrett_doc::route_around(from, to, c.routing, c.path.as_ref(), &obstacles)
 }
 
 /// What an elbow connector keeps out of besides its ends: an object on the page that takes room

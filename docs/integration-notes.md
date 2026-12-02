@@ -38,7 +38,7 @@ The design stays in [`server-accounts.md`](server-accounts.md); this lists decis
   - The server's `POST /api/v1/files` takes a document snapshot (up to the server's file limit, the one
     request over 1 MiB); the browser build doesn't use it, so importing a file from a computer is the
     desktop's alone.
-  - Not run by hand against a released server image; the tests run the real `figcraft-server` in
+  - Not run by hand against a released server image; the tests run the real `reissbrett-server` in
     process.
 - The server-rendered pages (sign-in, setup, consent, connected apps) have their own blue-on-black
   styling, not the gray/cyan theme of the editor.
@@ -46,11 +46,11 @@ The design stays in [`server-accounts.md`](server-accounts.md); this lists decis
   shows German beside them.
 - The Docker image, the release workflow and `trunk build` were not run here (no registry, no
   GitHub runner); `package-compose.sh`, `docker compose config`, actionlint and shellcheck were.
-  The release compose (service `figcraft-server`, profile `caddy`) and the source compose
-  (service `figcraft`, profile `tls`) differ in names by design of their branches; both are
+  The release compose (service `reissbrett-server`, profile `caddy`) and the source compose
+  (service `reissbrett`, profile `tls`) differ in names by design of their branches; both are
   documented in `server-accounts.md`.
 - `fig_font_names_tests::an_imported_file_finds_installed_families_by_their_other_names` fails in a
-  full `cargo test -p figcraft-engine` run (it passes alone) on the base commit too, with
+  full `cargo test -p reissbrett-engine` run (it passes alone) on the base commit too, with
   `craft-fonts` available.
 - Engine tests that need the font set (`board_code*`, `board_mindmap*`, `dev::codegen`,
   `fig_font_names`) fail without `craft-fonts` (13 to 14 failures reported before the fonts were

@@ -3,9 +3,9 @@
 //! areas get no shape; the original can be kept hidden; layers without an image are refused.
 
 use base64::Engine as _;
-use figcraft_color::PaintKind;
-use figcraft_doc::{NodeId, NodeKind};
-use figcraft_geom::Rect;
+use reissbrett_color::PaintKind;
+use reissbrett_doc::{NodeId, NodeKind};
+use reissbrett_geom::Rect;
 use serde_json::{Value, json};
 
 use crate::Session;
@@ -33,7 +33,7 @@ fn image_layer(s: &mut Session) -> NodeId {
 
 /// The colour drawn at page point (x, y) by `ids`.
 fn color_at(s: &Session, ids: &[NodeId], x: f64, y: f64) -> [u8; 4] {
-    let pix = figcraft_render::render_area(s.doc().unwrap(), ids, Rect::new(x, y, x + 1.0, y + 1.0), 1.0).unwrap();
+    let pix = reissbrett_render::render_area(s.doc().unwrap(), ids, Rect::new(x, y, x + 1.0, y + 1.0), 1.0).unwrap();
     let d = pix.data();
     [d[0], d[1], d[2], d[3]]
 }

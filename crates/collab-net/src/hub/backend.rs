@@ -98,13 +98,13 @@ pub trait Backend: Send + 'static {
     /// A request on a library connection to `file`, opened with a link of `access` (checked by
     /// [`admit`](Self::admit)).
     fn library(&mut self, _ip: IpAddr, _file: &str, _access: Access, _req: LibraryReq) -> LibraryReply {
-        LibraryReply::Failed { reason: "this session is hosted by an app: team libraries live on a figcraft-server".into() }
+        LibraryReply::Failed { reason: "this session is hosted by an app: team libraries live on a reissbrett-server".into() }
     }
 
     /// A request on a plugin directory connection; `publisher`: it was opened with the right key
     /// (checked by [`manage`](Self::manage)).
     fn plugins(&mut self, _ip: IpAddr, _publisher: bool, _req: PluginReq) -> PluginReply {
-        PluginReply::Failed { reason: "this session is hosted by an app: plugin directories live on a figcraft-server".into() }
+        PluginReply::Failed { reason: "this session is hosted by an app: plugin directories live on a reissbrett-server".into() }
     }
 
     /// A new connection from `ip` ([`ip_key`]): whether it may go on (why not is shown to the

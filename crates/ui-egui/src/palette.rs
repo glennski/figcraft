@@ -4,7 +4,7 @@
 //! (`src/public/colors.js` at tag v3.4.17), MIT licence, Copyright (c) Tailwind Labs, Inc.; see
 //! `ATTRIBUTION.md` and `NOTICE`. The steps ending in 25 or 75 (150, 250 … 850, 925, and 75) are
 //! the midpoint of the two neighbouring whole steps (and 675 that of 650 and 700), mixed in OKLab (the perceptual space of
-//! `figcraft_color::Oklch`) and rounded to sRGB; the tests below recompute them. Every colour of
+//! `reissbrett_color::Oklch`) and rounded to sRGB; the tests below recompute them. Every colour of
 //! [`crate::theme::Tokens`] that is not a status or component hue is one of these names.
 
 use egui::Color32;
@@ -32,7 +32,7 @@ pub const GRAY_900: Color32 = Color32::from_rgb(0x11, 0x18, 0x27);
 pub const GRAY_925: Color32 = Color32::from_rgb(0x09, 0x0f, 0x1c); // OKLab midpoint of its neighbours
 pub const GRAY_950: Color32 = Color32::from_rgb(0x03, 0x07, 0x12);
 
-/// Tailwind `cyan`, light to dark: FigCraft's signature colour.
+/// Tailwind `cyan`, light to dark: Reißbrett's signature colour.
 pub const CYAN_50: Color32 = Color32::from_rgb(0xec, 0xfe, 0xff);
 pub const CYAN_75: Color32 = Color32::from_rgb(0xde, 0xfc, 0xff); // OKLab midpoint of its neighbours
 pub const CYAN_100: Color32 = Color32::from_rgb(0xcf, 0xfa, 0xfe);
@@ -61,7 +61,7 @@ pub const CYAN_950: Color32 = Color32::from_rgb(0x08, 0x33, 0x44);
 #[cfg(test)]
 mod tests {
     use super::*;
-    use figcraft_color::{Color, Oklch, oklab_cones, srgb_from_oklab_cones};
+    use reissbrett_color::{Color, Oklch, oklab_cones, srgb_from_oklab_cones};
 
     macro_rules! scale {
         ($($step:literal => $c:ident),* $(,)?) => {

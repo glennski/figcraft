@@ -9,7 +9,7 @@ use crate::params::id_of;
 
 #[test]
 fn open_recent_lists_opens_prunes_and_clears() {
-    let dir = std::env::temp_dir().join(format!("figcraft-recent-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("reissbrett-recent-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let a = dir.join("a.figcraft").to_string_lossy().to_string();
     let b = dir.join("b.figcraft").to_string_lossy().to_string();
@@ -48,7 +48,7 @@ fn one_recent_file_is_forgotten_and_nothing_opens() {
 
 #[test]
 fn recent_files_are_capped() {
-    let dir = std::env::temp_dir().join(format!("figcraft-recent-cap-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("reissbrett-recent-cap-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let mut s = Session::new();
     for i in 0..MAX_RECENT + 3 {
@@ -75,9 +75,9 @@ fn outlined_layers_draw_as_outlines_and_the_rest_normally() {
     let a = id_of(&s.execute("shape.rectangle", &json!({"x": 0, "y": 0, "width": 40, "height": 40})).unwrap()["id"]).unwrap();
     s.execute("shape.rectangle", &json!({"x": 60, "y": 0, "width": 40, "height": 40})).unwrap();
     let ds = s.ds().unwrap();
-    let view = figcraft_render::View { origin: (0.0, 0.0), scale: 1.0, width: 120, height: 60 };
+    let view = reissbrett_render::View { origin: (0.0, 0.0), scale: 1.0, width: 120, height: 60 };
     let render =
-        |outlined| figcraft_render::render_view(&ds.doc, ds.page, &view, &figcraft_render::Options { outlined, ..Default::default() }).unwrap();
+        |outlined| reissbrett_render::render_view(&ds.doc, ds.page, &view, &reissbrett_render::Options { outlined, ..Default::default() }).unwrap();
     let (plain, outlined) = (render(vec![]), render(vec![a]));
     let empty = plain.pixel(110, 50).unwrap();
     assert_ne!(plain.pixel(20, 20).unwrap(), empty, "a filled rectangle");
@@ -87,7 +87,7 @@ fn outlined_layers_draw_as_outlines_and_the_rest_normally() {
 
 #[test]
 fn open_recent_rejects_negative_and_fractional_index() {
-    let dir = std::env::temp_dir().join(format!("figcraft-recent-bad-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("reissbrett-recent-bad-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let a = dir.join("a.figcraft").to_string_lossy().to_string();
     let b = dir.join("b.figcraft").to_string_lossy().to_string();

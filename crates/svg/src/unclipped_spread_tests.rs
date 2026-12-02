@@ -1,8 +1,8 @@
 //! A frame that doesn't clip its content exports its drop shadows without their spread, as the
 //! renderer draws them (#2777); one that clips keeps it.
 
-use figcraft_color::{Color, Paint};
-use figcraft_doc::{Document, Effect, EffectKind, NodeKind, Shadow};
+use reissbrett_color::{Color, Paint};
+use reissbrett_doc::{Document, Effect, EffectKind, NodeKind, Shadow};
 
 use crate::{SvgOptions, export_svg};
 

@@ -5,7 +5,7 @@ use serde_json::json;
 
 use crate::Session;
 use crate::tools::{PointerEvent, PointerKind};
-use figcraft_doc::NodeKind;
+use reissbrett_doc::NodeKind;
 
 fn ev(kind: PointerKind, x: f64, y: f64, shift: bool) -> PointerEvent {
     PointerEvent { shift, ..PointerEvent::at(kind, x, y, 1.0) }

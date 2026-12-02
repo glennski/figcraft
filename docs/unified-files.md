@@ -57,7 +57,7 @@ belong together:
    file.
 
 The *operations* are not stored: they are recomputed. The difference between `base` and `local` is
-exactly the app's unconfirmed work (`figcraft_collab::diff`), and the three-way merge turns it into one
+exactly the app's unconfirmed work (`reissbrett_collab::diff`), and the three-way merge turns it into one
 batch. What is lost against the in-memory queue is only the **grouping into undo steps** and the order
 of the individual batches; the result is the same document.
 

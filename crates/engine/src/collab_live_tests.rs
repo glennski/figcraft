@@ -7,10 +7,10 @@
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
-use figcraft_collab::sim::Rng;
-use figcraft_collab::{Client, ClientMsg, Limits, Outgoing, Server, ServerMsg};
-use figcraft_doc::{Document, NodeId};
-use figcraft_geom::Affine;
+use reissbrett_collab::sim::Rng;
+use reissbrett_collab::{Client, ClientMsg, Limits, Outgoing, Server, ServerMsg};
+use reissbrett_doc::{Document, NodeId};
+use reissbrett_geom::Affine;
 use serde_json::json;
 
 use crate::Session;
@@ -91,7 +91,7 @@ impl Room {
             let to: Vec<usize> = to.into_iter().filter(|i| self.people[*i].online).collect();
             for i in to {
                 // Through the binary encoding, like the network.
-                let m = figcraft_collab::message::decode(&figcraft_collab::message::encode(&msg).unwrap(), usize::MAX).unwrap();
+                let m = reissbrett_collab::message::decode(&reissbrett_collab::message::encode(&msg).unwrap(), usize::MAX).unwrap();
                 self.people[i].down.push_back(Event::Sync(m));
             }
         }
@@ -168,7 +168,7 @@ impl Room {
         for (i, p) in self.people.iter().enumerate() {
             let c = p.s.live().client().unwrap();
             assert_eq!(c.pending(), 0, "person {i}");
-            assert!(c.view() == self.server.replica(), "person {i}: {}", figcraft_collab::sim::describe(self.server.replica(), c.view()));
+            assert!(c.view() == self.server.replica(), "person {i}: {}", reissbrett_collab::sim::describe(self.server.replica(), c.view()));
             assert!(*p.s.doc().unwrap() == *self.server.document(), "person {i}: the canvas shows the session's document");
         }
     }
@@ -333,7 +333,7 @@ fn a_dropped_connection_keeps_editing_and_catches_up() {
 
 impl Room {
     /// Person `i` has been told to join again: the server takes them as `resume` says.
-    fn welcome_as(&mut self, i: usize, resume: Option<figcraft_collab::Resume>) {
+    fn welcome_as(&mut self, i: usize, resume: Option<reissbrett_collab::Resume>) {
         let ClientMsg::Hello(mut h) = Client::hello("f", "t", "Person", "") else { panic!("not a hello") };
         h.resume = resume;
         let (id, out) = self.server.join(h).unwrap();
@@ -488,7 +488,7 @@ fn a_session_out_of_step_joins_again_by_itself() {
     let joins = room.people[0].script.lock().unwrap().joined.len();
     let tabs = room.s(0).docs.len();
     // A batch from far in the future: it can't be applied.
-    room.event(0, Event::Sync(ServerMsg::Changes(figcraft_collab::Accepted { seq: 999, author: 42, batch_id: 1, changes: vec![] })));
+    room.event(0, Event::Sync(ServerMsg::Changes(reissbrett_collab::Accepted { seq: 999, author: 42, batch_id: 1, changes: vec![] })));
     assert_eq!(room.s(0).live().status, Status::Connecting);
     assert!(room.s(0).live().disconnected());
     assert_eq!(room.people[0].script.lock().unwrap().joined.len(), joins + 1);

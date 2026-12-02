@@ -4,7 +4,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use figcraft_doc::Document;
+use reissbrett_doc::Document;
 use serde_json::json;
 
 use crate::live::{AccountFile, Event, FilesReply, FilesReq, NetReply, NetRequest};
@@ -16,14 +16,14 @@ fn file(id: &str, name: &str) -> AccountFile {
     AccountFile { id: id.into(), name: name.into(), bytes: 10, updated: 1_800_000_000 }
 }
 
-/// The app connected to an account on `wss://figcraft.test/`, with a link that takes requests in the
+/// The app connected to an account on `wss://reissbrett.test/`, with a link that takes requests in the
 /// background and holds them until the test answers.
 fn connected() -> (Session, Arc<Mutex<Script>>) {
     let (mut s, script) = session();
     script.lock().unwrap().background = true;
-    s.sign_in_account("wss://figcraft.test/", "Ada", "ada@example.com");
+    s.sign_in_account("wss://reissbrett.test/", "Ada", "ada@example.com");
     if let Some(a) = s.live.account.as_mut() {
-        (a.desktop, a.origin, a.id) = (true, "https://figcraft.test".into(), "acct-ada".into());
+        (a.desktop, a.origin, a.id) = (true, "https://reissbrett.test".into(), "acct-ada".into());
     }
     s.install_replicas(MemoryReplicas::new());
     (s, script)
@@ -60,7 +60,7 @@ fn putting_the_open_file_in_the_account_opens_nothing_twice_and_sends_it_once() 
     let r = result.unwrap();
     assert_eq!((cmd.as_str(), r["id"].as_str()), ("account.files.import", Some("imp")), "{r}");
     assert_eq!(s.docs.len(), docs, "the tab goes on as the file: no second one");
-    assert_eq!(script.lock().unwrap().joined, ["figcraft://join?server=wss://figcraft.test/&file=imp&account=1"]);
+    assert_eq!(script.lock().unwrap().joined, ["figcraft://join?server=wss://reissbrett.test/&file=imp&account=1"]);
     assert!(s.account_doc(s.docs[s.active].uid));
     assert!(s.start_background("account.files.import", json!({"tab": true})).is_err(), "it is in the account already");
 }
@@ -68,7 +68,7 @@ fn putting_the_open_file_in_the_account_opens_nothing_twice_and_sends_it_once() 
 #[test]
 fn a_file_opened_by_a_path_is_opened_once_while_the_upload_waits() {
     let (mut s, script) = connected();
-    let dir = std::env::temp_dir().join(format!("figcraft-unified-import-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("reissbrett-unified-import-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("board.figcraft");
     let mut other = Session::new();
@@ -88,7 +88,7 @@ fn what_was_made_without_the_server_is_uploaded_once_when_it_is_back() {
     let (mut s, script) = connected();
     // Made while the server can't be reached: a file here.
     assert_eq!(s.start_background("account.files.create", json!({"name": "Sketch"})).unwrap(), None);
-    answer(&mut s, &script, |_| Err("couldn't reach figcraft.test: connection refused".into()));
+    answer(&mut s, &script, |_| Err("couldn't reach reissbrett.test: connection refused".into()));
     let r = s.take_background_done().unwrap().1.unwrap();
     assert_eq!(r["draft"], true, "{r}");
     let draft = r["id"].as_str().unwrap().to_string();

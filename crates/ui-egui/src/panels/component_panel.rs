@@ -12,9 +12,9 @@
 //!   (preferred ones first), select it, reset it to the main's default content.
 
 use egui::{Id, Sense, Ui, vec2};
-use figcraft_doc::{Document, Node, NodeId, NodeKind, PropDef, VariableType};
-use figcraft_engine::cmd::component::{can_add_variant, can_combine_variants};
-use figcraft_engine::components::{
+use reissbrett_doc::{Document, Node, NodeId, NodeKind, PropDef, VariableType};
+use reissbrett_engine::cmd::component::{can_add_variant, can_combine_variants};
+use reissbrett_engine::components::{
     PROP_BINDING, default_variant, inside_instance, instance_prop_list, owning_component, owning_instance, prop_list, slot_def, slot_edited,
     slots_of, variant_conflicts, variant_name, variant_options, variant_props, variant_set,
 };
@@ -771,7 +771,7 @@ fn slot_name_row(app: &mut FigApp, ui: &mut Ui, n: &Node) {
 /// Overridden property groups of a layer inside an instance, each with a reset button.
 fn overrides_ui(app: &mut FigApp, ui: &mut Ui, n: &Node) {
     let t = Tokens::get(ui.ctx());
-    let groups: Vec<String> = n.overrides.iter().filter(|g| figcraft_engine::components::OVERRIDE_GROUPS.contains(&g.as_str())).cloned().collect();
+    let groups: Vec<String> = n.overrides.iter().filter(|g| reissbrett_engine::components::OVERRIDE_GROUPS.contains(&g.as_str())).cloned().collect();
     if groups.is_empty() {
         return;
     }
@@ -913,7 +913,7 @@ fn instance_ui(app: &mut FigApp, ui: &mut Ui, doc: &Document, n: &Node) {
     instance_props(app, ui, doc, &[n.id], &comps);
     // Exposed nested instances: their properties, under their names.
     if !nested {
-        for c in figcraft_engine::components::exposed_copies(doc, id) {
+        for c in reissbrett_engine::components::exposed_copies(doc, id) {
             let Some(cn) = doc.node(c) else { continue };
             row(ui, 28.0, |ui| {
                 let (r, _) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
@@ -927,7 +927,7 @@ fn instance_ui(app: &mut FigApp, ui: &mut Ui, doc: &Document, n: &Node) {
 
 /// An instance placed inside a main component (not inside another instance).
 fn nested_in_main(doc: &Document, id: NodeId) -> bool {
-    !inside_instance(doc, id) && figcraft_engine::components::owning_component(doc, id).is_some_and(|c| c != id)
+    !inside_instance(doc, id) && reissbrett_engine::components::owning_component(doc, id).is_some_and(|c| c != id)
 }
 
 /// The Instance section for a selection of two or more instances: the properties they share. A
@@ -975,7 +975,7 @@ fn own_props(doc: &Document, id: NodeId) -> Option<(Vec<SharedVariantProp>, Vec<
     let others = instance_prop_list(doc, *component)
         .into_iter()
         .map(|(name, def)| {
-            let value = props.get(&name).cloned().unwrap_or_else(|| figcraft_engine::components::prop_default_value(&def));
+            let value = props.get(&name).cloned().unwrap_or_else(|| reissbrett_engine::components::prop_default_value(&def));
             SharedProp { name, def, value: Some(value) }
         })
         .collect();
@@ -1070,7 +1070,7 @@ fn instance_props(app: &mut FigApp, ui: &mut Ui, doc: &Document, ids: &[NodeId],
                     });
                 }
                 PropDef::InstanceSwap { preferred, .. } => {
-                    let cur = value.as_ref().and_then(figcraft_engine::params::id_of);
+                    let cur = value.as_ref().and_then(reissbrett_engine::params::id_of);
                     if let Some(c) = swap_dropdown(ui, doc, cur, value.is_none(), &preferred, comps, w, &k).1 {
                         app.run("instance.setProperties", json!({"ids": ids, "properties": {k.clone(): c.0}}));
                     }

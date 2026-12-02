@@ -2,7 +2,7 @@
 //! (and its library key) lands in its plugin data, on the main and on every layer in it, so
 //! instances pasted later can link to it. Built in code from synthetic payloads.
 
-use figcraft_doc::{Document, Node, NodeKind};
+use reissbrett_doc::{Document, Node, NodeKind};
 
 use super::kiwi::Kv;
 use super::tests::{arr, canvas, g, node, o, s, schema, xy};

@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use figcraft_doc::{Document, NodeKind};
+use reissbrett_doc::{Document, NodeKind};
 
 use super::*;
 
@@ -46,7 +46,7 @@ fn seekable_reader_matches_byte_reader_for_history_and_branch_archives() {
     assert!(from_bytes.doc.images.contains_key(&current_image));
     assert!(from_bytes.versions[0].images().contains_key(&old_image));
 
-    let path = std::env::temp_dir().join(format!("figcraft-stream-reader-{}.figcraft", std::process::id()));
+    let path = std::env::temp_dir().join(format!("reissbrett-stream-reader-{}.figcraft", std::process::id()));
     std::fs::write(&path, &bytes).unwrap();
     let from_file = load_file(&path).unwrap();
     let _ = std::fs::remove_file(&path);
@@ -56,7 +56,7 @@ fn seekable_reader_matches_byte_reader_for_history_and_branch_archives() {
 #[test]
 fn seekable_reader_keeps_newer_document_error_precedence() {
     let bytes = crate::zip_files([("document.json", br#"{"version":999,"document":["malformed"]}"#.as_slice())]).unwrap();
-    let path = std::env::temp_dir().join(format!("figcraft-stream-newer-{}.figcraft", std::process::id()));
+    let path = std::env::temp_dir().join(format!("reissbrett-stream-newer-{}.figcraft", std::process::id()));
     std::fs::write(&path, bytes).unwrap();
     let result = load_file(&path);
     let _ = std::fs::remove_file(&path);

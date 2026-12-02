@@ -6,7 +6,7 @@ use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::Arc;
 use std::time::Duration;
 
-use figcraft_collab::Server;
+use reissbrett_collab::Server;
 use tungstenite::Message;
 
 use super::{Admission, Backend, Closing, Hosting, HttpRequest, HttpResponse, HttpService};

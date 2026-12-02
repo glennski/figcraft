@@ -30,13 +30,13 @@ fn generated_export_paths_escape_device_components_and_preserve_other_names() {
     }
 }
 
-/// A fresh folder for one test: `<tmp>/figcraft-roots-<name>-<pid>`, holding `root/`, `root2/`
+/// A fresh folder for one test: `<tmp>/reissbrett-roots-<name>-<pid>`, holding `root/`, `root2/`
 /// (a sibling whose name starts like the root's) and `outside/`.
 struct Fixture(PathBuf);
 
 impl Fixture {
     fn new(name: &str) -> Self {
-        let d = std::env::temp_dir().join(format!("figcraft-roots-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("reissbrett-roots-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         for sub in ["root/sub", "root2", "outside"] {
             std::fs::create_dir_all(d.join(sub)).unwrap();
@@ -237,7 +237,7 @@ fn spellings_of_other_computers_and_devices_are_refused() {
     ];
     let network = [&on_the_share[..], &elsewhere[..]].concat();
     let device = [
-        r"\\.\pipe\figcraft",
+        r"\\.\pipe\reissbrett",
         r"\\?\GLOBALROOT\Device\Mup\192.0.2.1\share\x.png",
         r"\\.\C:\work\x.png",
         r"\\.\COM1",
@@ -303,7 +303,7 @@ fn links_on_the_way_are_followed_by_their_spelling_first() {
     use super::{Entry, MAX_LINKS, link_refused};
     use std::cell::RefCell;
     use std::collections::HashMap;
-    let base = std::env::temp_dir().join("figcraft-links");
+    let base = std::env::temp_dir().join("reissbrett-links");
     let at = |rel: &str| base.join(rel);
     let mut links: HashMap<PathBuf, Option<PathBuf>> = HashMap::from([
         // Relative to the link's folder, to a device name.
@@ -397,8 +397,8 @@ fn paths_are_classified_as_windows_opens_them() {
         PathBuf::from(OsString::from_wide(&wide))
     };
     assert_eq!(refused_unresolved(&odd(r"\\192.0.2.1\share\", ".png"), &[]), Some(Unresolved::Spelled(Network)));
-    assert_eq!(refused_unresolved(&odd(r"C:\figcraft-no-such-folder\", r"\nul"), &[]), Some(Unresolved::Spelled(Device)));
-    assert_eq!(refused_unresolved(&odd(r"C:\figcraft-no-such-folder\", ".png"), &[]), None);
+    assert_eq!(refused_unresolved(&odd(r"C:\reissbrett-no-such-folder\", r"\nul"), &[]), Some(Unresolved::Spelled(Device)));
+    assert_eq!(refused_unresolved(&odd(r"C:\reissbrett-no-such-folder\", ".png"), &[]), None);
     // A NUL can't be passed to Windows at all, so the path can't be made absolute.
     assert_eq!(refused_unresolved(Path::new("C:\\work\\a\0b.png"), &[]), Some(Unresolved::Linked));
 }
@@ -475,7 +475,7 @@ fn other_computers_and_devices_are_refused_before_anything_is_opened() {
         let e = refused(&read_only, p, Access::Write);
         assert!(e.ends_with("is on another computer, and no folder that may be written is on its share"), "{p}: {e}");
     }
-    for p in [r"\\.\pipe\figcraft-roots", r"\\?\GLOBALROOT\Device\Mup\192.0.2.1\share\x.png", &f.p(r"root\COM1\x.png"), "nul"] {
+    for p in [r"\\.\pipe\reissbrett-roots", r"\\?\GLOBALROOT\Device\Mup\192.0.2.1\share\x.png", &f.p(r"root\COM1\x.png"), "nul"] {
         for access in [Access::Read, Access::Write] {
             let e = refused(&r, p, access);
             assert!(e.ends_with("names a device, not a file"), "{p}: {e}");
@@ -504,7 +504,7 @@ fn links_to_other_computers_are_refused_before_they_are_followed() {
     }
     // Relative to the link's folder.
     assert!(symlink_dir(Path::new(r"..\remote"), &f.0.join("root/sub/up")));
-    assert!(symlink_file(Path::new(r"\\.\pipe\figcraft-roots"), &f.0.join("root/pipe")));
+    assert!(symlink_file(Path::new(r"\\.\pipe\reissbrett-roots"), &f.0.join("root/pipe")));
     let standard = |p: &str| format!("automation path rejected: {p} is outside the folders that may be");
     for p in [f.p("root/remote/x.png"), f.p("root/hop/x.png"), f.p("root/sub/up/x.png"), f.p("root/pipe")] {
         for access in [Access::Read, Access::Write] {

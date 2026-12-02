@@ -11,8 +11,8 @@
 
 use std::collections::BTreeMap;
 
-use figcraft_doc::{Document, NodeId};
-use figcraft_geom::Rect;
+use reissbrett_doc::{Document, NodeId};
+use reissbrett_geom::Rect;
 use web_time::Instant;
 
 /// How long a region stays on the list (seconds): the swarm has this long to get to it.

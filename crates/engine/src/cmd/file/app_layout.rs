@@ -13,7 +13,7 @@
 
 use std::collections::BTreeSet;
 
-use figcraft_doc::{Document, ExportFormat, ExportSetting, ExportSize, NodeId};
+use reissbrett_doc::{Document, ExportFormat, ExportSetting, ExportSize, NodeId};
 use serde_json::{Value, json};
 
 use super::export::ExportJob;
@@ -98,7 +98,7 @@ pub(super) fn layout_jobs(doc: &Document, ids: &[NodeId], layout: AppLayout, lim
         if layout == AppLayout::Ios {
             let images: Vec<Value> =
                 files.iter().map(|(k, f)| json!({"filename": f.rsplit('/').next(), "idiom": "universal", "scale": format!("{k}x")})).collect();
-            let contents = json!({"images": images, "info": {"author": "figcraft", "version": 1}});
+            let contents = json!({"images": images, "info": {"author": "reissbrett", "version": 1}});
             extra.push((format!("{name}.imageset/Contents.json"), serde_json::to_vec_pretty(&contents).unwrap_or_default()));
         }
         for (k, file) in files {

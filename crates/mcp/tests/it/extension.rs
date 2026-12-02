@@ -1,7 +1,7 @@
 //! A host's tools: added to the list, replacing a standard tool of the same name, hiding the ones
 //! that mean nothing there, and saying what it is in `initialize`.
 
-use figcraft_mcp::{Backend, Extension, Server, ToolResult};
+use reissbrett_mcp::{Backend, Extension, Server, ToolResult};
 use serde_json::{Value, json};
 
 struct Host;

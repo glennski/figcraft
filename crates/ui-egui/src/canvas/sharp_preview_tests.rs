@@ -3,7 +3,7 @@
 //! finer of the two, until the refined image of the new view comes; a zoom in far enough that the
 //! preview is the finer one, or a switch to another page, leaves it out.
 
-use figcraft_render::Retained;
+use reissbrett_render::Retained;
 
 use super::CanvasState;
 use super::zoom_preview_tests::{document, job, view_at};
