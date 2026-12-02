@@ -54,9 +54,9 @@ fn invite_links_join_instead_of_opening() {
     assert_eq!(a.join.as_deref(), Some(link));
     assert!(a.files.is_empty(), "a link is never opened as a file");
     // How browsers and shells pass it: any case, a slash after `join`, alongside files.
-    let a = parse(&args(&["design.figcraft", "REISSBRETT://join/?host=h:1&file=f&token=t"]));
+    let a = parse(&args(&["design.figcraft", "FIGCRAFT://join/?host=h:1&file=f&token=t"]));
     assert_eq!(a.files, args(&["design.figcraft"]));
-    assert_eq!(a.join.as_deref(), Some("REISSBRETT://join/?host=h:1&file=f&token=t"));
+    assert_eq!(a.join.as_deref(), Some("FIGCRAFT://join/?host=h:1&file=f&token=t"));
     assert!(is_invite("reissbrett:join") && !is_invite("reissbrett.svg") && !is_invite("fig") && !is_invite("ü€reissbrett:"));
 }
 
