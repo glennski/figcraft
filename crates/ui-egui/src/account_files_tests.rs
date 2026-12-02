@@ -67,6 +67,7 @@ impl LiveLink for Link {
                 s.files.retain(|f| f.id != id);
                 FilesReply::Done
             }
+            FilesReq::Import { .. } => return Err("not in this test".into()),
         })
     }
     fn background(&mut self, job: u64, req: NetRequest) -> bool {

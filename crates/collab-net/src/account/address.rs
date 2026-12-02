@@ -48,6 +48,15 @@ impl ServerUrl {
         format!("{}{path}", self.origin)
     }
 
+    /// `endpoint` (a `ws://` or `wss://` address) is this server: the same scheme (`ws` is `http`,
+    /// `wss` is `https`), host and port.
+    pub fn is_endpoint(&self, endpoint: &crate::invite::Endpoint) -> bool {
+        let default = if self.plain { ":80" } else { ":443" };
+        let mine = self.host().strip_suffix(default).unwrap_or(self.host());
+        let theirs = endpoint.host.strip_suffix(default).unwrap_or(&endpoint.host);
+        endpoint.secure != self.plain && mine.eq_ignore_ascii_case(theirs) && endpoint.cert.is_none()
+    }
+
     /// `host[:port]`, for messages.
     pub fn host(&self) -> &str {
         self.origin.split_once("://").map_or(&self.origin, |(_, h)| h)

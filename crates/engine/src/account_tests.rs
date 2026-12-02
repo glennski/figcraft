@@ -34,6 +34,7 @@ struct Link(Arc<Mutex<Wire>>);
 fn ada() -> AccountInfo {
     AccountInfo {
         server: "https://figcraft.example.com".into(),
+        id: "acct-ada".into(),
         name: "Ada".into(),
         email: "ada@example.com".into(),
         files: Some(3),

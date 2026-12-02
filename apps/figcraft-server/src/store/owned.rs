@@ -9,7 +9,7 @@
 
 use std::sync::Arc;
 
-use figcraft_collab::{Document, Replica};
+use figcraft_collab::{Change, Document, Replica};
 use serde::Serialize;
 
 use super::{Access, Admission, Store, clean_name, now};
@@ -86,8 +86,21 @@ impl Store {
         list
     }
 
+    /// The most a file may take on this server's disk (a document put in an account may not be
+    /// larger).
+    pub fn max_file_bytes(&self) -> u64 {
+        self.cfg.max_file_bytes
+    }
+
     /// A new, empty file for `account` (named `Untitled` when `name` has no characters to show).
     pub fn create_account_file(&mut self, account: &str, name: &str) -> Result<AccountFile, AccountError> {
+        self.create_account_file_from(account, name, None)
+    }
+
+    /// A new file for `account` that starts as `snapshot` (the changes that build a document, with
+    /// its ids as they are), or empty without one. It counts against the account's files and the
+    /// server's caps like any, and is checked as a file published to the server is.
+    pub fn create_account_file_from(&mut self, account: &str, name: &str, snapshot: Option<&[Change]>) -> Result<AccountFile, AccountError> {
         let have = self.files.values().filter(|e| e.meta.account.as_deref() == Some(account)).count();
         if have >= self.cfg.max_account_files {
             return Err(AccountError::Limit(format!(
@@ -99,8 +112,15 @@ impl Store {
             n if n.is_empty() => "Untitled".to_string(),
             n => n,
         };
-        let snapshot = Replica::new(Document::new(&name)).snapshot().map_err(|e| AccountError::Refused(e.to_string()))?;
-        let (info, ..) = self.keep(&name, &snapshot, None, Some(account), &|_| Ok(())).map_err(AccountError::Refused)?;
+        let empty;
+        let snapshot = match snapshot {
+            Some(s) => s,
+            None => {
+                empty = Replica::new(Document::new(&name)).snapshot().map_err(|e| AccountError::Refused(e.to_string()))?;
+                &empty
+            }
+        };
+        let (info, ..) = self.keep(&name, snapshot, None, Some(account), &|_| Ok(())).map_err(AccountError::Refused)?;
         self.account_file(&info.id).ok_or_else(|| AccountError::Refused("the file vanished".into()))
     }
 

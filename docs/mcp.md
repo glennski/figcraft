@@ -2058,15 +2058,31 @@ session (`figcraft-cli mcp`).
 - `account.status {refresh?}` → the same object (plus `signedIn`, the same as `connected`), without `requested`: what this computer knows;
   `refresh: true` asks the server (and renews an expired sign-in), which also fills `files` (how
   many files the account has). `problem` says why the last attempt failed, until one works.
-- `account.disconnect` → `{connected: false, …}`: ends the session on the server, forgets the
-  tokens here and gives up a browser sign-in that is still waiting.
+- `account.disconnect {removeLocalCopies?, confirm?, discardUnsent?}` → `{connected: false, …,
+  unsent, copiesKept}`: ends the session on the server, forgets the tokens here and gives up a
+  browser sign-in that is still waiting. The copies of the account's files stay on this computer
+  unless `removeLocalCopies: true` (needs `confirm: true`; refused while files hold changes the
+  server doesn't have, naming them, unless `discardUnsent: true`).
 
 The browser build, served by a `figcraft-server` with accounts, is signed in by its page's session
 instead (no `account.connect`): there `account.status` answers `{signedIn: true, connected: true,
 server (its WebSocket address), host, name, email, files (how many), problem}` and the
 `account.files.*` commands list, make, open, rename and delete the account's files
-([`server-accounts.md`](server-accounts.md)). On the desktop they are refused for now: the app's
-connection signs in and counts the files; "Your files" there is not built.
+([`server-accounts.md`](server-accounts.md)).
+
+On the desktop, once connected, the same `account.files.*` commands are the app's one list of files
+([`unified-files.md`](unified-files.md)): `account.files.list` answers `{files: [{id, name, bytes,
+updated, state: synced | syncing | offline | waiting | notUploaded, local, draft, synced, session,
+document}], online, listedAt, problem}` and, when the server can't be reached, the list kept from
+the last time with `online: false`. `account.files.open {id}` opens the tab from the copy on this
+computer when there is one (`fromCopy: true`; it works offline and sends what was done when the
+server is back), else from the server. `account.files.create {name?}` without the server makes a
+file here (`draft: true`) that `account.sync.run` uploads later. `account.files.import {path | data
++ name | tab: true, as?}` puts a file from this computer (or the open one) in the account; the file on
+disk is not changed. `account.sync.status {}` → `{connected, online, stale, listedAt, copies, files,
+unsent, unsentFiles, drafts}` asks nothing of the network. `file.saveCopy {path}` writes the shown file
+to a `.figcraft` file and changes nothing about the tab. With automation roots (`figcraft-cli mcp`)
+none of this reaches the network and no copies are kept.
 
 ### Plugins
 

@@ -361,6 +361,8 @@ const STATE: &str = "state.json";
 /// left, this run's recovery copies ([`Recovery::quit`](crate::recovery::Recovery::quit))
 /// and the live sessions' ends (one this app hosts tells everyone and stops; a joined one leaves).
 pub fn shutdown(app: &mut FigApp, dir: Option<&Path>, recovery: Option<crate::recovery::Recovery>) {
+    // What was done to the account's files and the server hasn't confirmed is on this computer first.
+    app.session.replica_flush();
     app.session.remember_open_files();
     app.session.remember_views();
     if let Some(dir) = dir {

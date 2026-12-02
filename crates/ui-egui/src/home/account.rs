@@ -7,7 +7,7 @@
 //! says so while it waits or when the server can't be reached.
 
 use egui::{Align2, CornerRadius, Rect, RichText, Sense, Ui, pos2, vec2};
-use figcraft_engine::live::utc_date;
+use figcraft_engine::live::{Row, Signed, SyncState, utc_date};
 use serde_json::{Value, json};
 
 use crate::FigApp;
@@ -61,6 +61,40 @@ fn detail(f: &Value) -> String {
     trf("{size} · Changed {date}", &[("size", &size(f["bytes"].as_u64().unwrap_or_default())), ("date", &day)])
 }
 
+/// How the file stands with the server, in words (the mark before the name is not the only sign).
+fn state_words(s: SyncState) -> &'static str {
+    match s {
+        SyncState::Synced => tr("Synced"),
+        SyncState::Syncing => tr("Syncing…"),
+        SyncState::Offline => tr("Offline"),
+        SyncState::Waiting => tr("Changes waiting to be sent"),
+        SyncState::NotUploaded => tr("Not uploaded yet"),
+    }
+}
+
+/// What a row of the app's own list says after the file's name: its size, when it changed and how
+/// it stands with the server; offline, when the server last had everything.
+fn detail_of(r: &Row) -> String {
+    let v = json!({"bytes": r.bytes, "updated": r.updated});
+    match r.state {
+        SyncState::NotUploaded => tr("Not uploaded yet: kept on this computer until you are back online").to_string(),
+        SyncState::Offline if r.synced > 0 => {
+            trf("{details} · Offline, last synced {when}", &[("details", &detail(&v)), ("when", &utc_date(r.synced))])
+        }
+        state => trf("{details} · {state}", &[("details", &detail(&v)), ("state", &state_words(state))]),
+    }
+}
+
+/// The mark before a file's name for how it stands with the server, and its colour.
+fn state_mark(s: SyncState, t: &Tokens) -> (Icon, egui::Color32) {
+    match s {
+        SyncState::Synced => (Icon::Check, t.success),
+        SyncState::Syncing | SyncState::Waiting => (Icon::Clock, t.text_secondary),
+        SyncState::Offline => (Icon::LiveDisconnected, t.warning),
+        SyncState::NotUploaded => (Icon::Page, t.icon_secondary),
+    }
+}
+
 /// The page is signed in to an account: its files are the section to show.
 pub fn available(app: &FigApp) -> bool {
     app.session.account().is_some()
@@ -76,7 +110,8 @@ fn refresh(app: &mut FigApp, ctx: &egui::Context) {
 /// Open the account's file `id`; its tab shows once the file arrives.
 fn open(app: &mut FigApp, id: &str) {
     let Some(r) = app.run(OPEN, json!({"id": id})) else { return };
-    if r["alreadyOpen"] == true && !r["document"].is_null() {
+    // Its tab is there already (it was open, opens from the copy kept here, or is a draft).
+    if (r["alreadyOpen"] == true || r["fromCopy"] == true || r["draft"] == true) && !r["document"].is_null() {
         app.ui.home = false;
     } else {
         app.ui.live.home_join = r["session"].as_u64();
@@ -85,6 +120,9 @@ fn open(app: &mut FigApp, id: &str) {
 
 /// A new, empty file: made on the server and opened.
 fn create(app: &mut FigApp, ctx: &egui::Context) {
+    if app.session.unified() {
+        return crate::unified::new_file(app, ctx);
+    }
     let done: crate::Done = Box::new(|app, _, r| {
         if let Some(session) = r["opened"]["session"].as_u64() {
             app.ui.live.home_join = Some(session);
@@ -108,24 +146,28 @@ pub fn section(app: &mut FigApp, ui: &mut Ui, main: Rect, t: &Tokens) {
         ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
         ui.spacing_mut().item_spacing.y = 6.0;
         let host = figcraft_engine::online::server_host(&who.server).to_string();
-        widgets::label(
-            ui,
-            &trf(
-                "Signed in as {name} on {server}. Your files are saved to your account as you work: there is nothing to save or download.",
-                &[("name", &who.name), ("server", &host)],
-            ),
-            t.text_secondary,
-        );
+        let args: [(&str, &dyn std::fmt::Display); 2] = [("name", &who.name), ("server", &host)];
+        let intro = if who.desktop {
+            trf("Signed in as {name} on {server}. Your files are saved to your account as you work, and each is kept on this computer too: they open without the server, and what you change is sent when it is back.", &args)
+        } else {
+            trf("Signed in as {name} on {server}. Your files are saved to your account as you work: there is nothing to save or download.", &args)
+        };
+        widgets::label(ui, &intro, t.text_secondary);
         let creating = app.session.waiting_for(CREATE);
-        if widgets::button(ui, tr("New file"), true, !creating).clicked() {
-            create(app, &ctx);
-        }
+        ui.horizontal(|ui| {
+            if widgets::button(ui, tr("New file"), true, !creating).clicked() {
+                create(app, &ctx);
+            }
+            if who.desktop && widgets::button(ui, tr("Import a file from this computer…"), false, true).clicked() {
+                app.import_to_account_dialog();
+            }
+        });
         status(app, ui, t);
         if let Some(session) = app.ui.live.home_join {
             crate::live::join_status(app, ui, t, session);
         }
-        let files = who.files.clone().unwrap_or_default();
-        if files.is_empty() && who.files.is_some() && who.problem.is_none() {
+        let rows = app.session.unified_rows();
+        if rows.is_empty() && who.files.is_some() && who.problem.is_none() {
             ui.add_space(8.0);
             widgets::label(ui, tr("No files in your account yet. Choose New file to make one."), t.text_secondary);
         }
@@ -133,9 +175,8 @@ pub fn section(app: &mut FigApp, ui: &mut Ui, main: Rect, t: &Tokens) {
         let busy = app.session.waiting_for(RENAME) || app.session.waiting_for(DELETE);
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
-            for f in &files {
-                let v = json!({"id": f.id, "name": f.name, "bytes": f.bytes, "updated": f.updated});
-                row(app, ui, t, &v, busy);
+            for r in &rows {
+                row(app, ui, t, r, &who, busy);
             }
         });
     });
@@ -148,6 +189,24 @@ fn status(app: &mut FigApp, ui: &mut Ui, t: &Tokens) {
     if let Some((_, text)) = working.iter().find(|(c, _)| app.session.waiting_for(c)) {
         let resp = ui.label(RichText::new(*text).font(regular(12.0)).color(t.text_secondary));
         return a11y::status(&resp, text, "");
+    }
+    // The desktop app can't reach the server: the list is the one kept, and what is done goes on.
+    if let Some(a) = app.session.account().filter(|a| a.desktop && a.offline) {
+        let last = a.listed.map(|at| trf("The files are as they were at {when}.", &[("when", &utc_date(at))]));
+        let mut again = false;
+        ui.horizontal_wrapped(|ui| {
+            let text = crate::unified::offline_text();
+            let resp = ui.label(RichText::new(text).font(regular(12.0)).color(t.warning));
+            a11y::live_status(&resp, text);
+            if let Some(last) = last {
+                ui.label(RichText::new(last).font(regular(12.0)).color(t.text_secondary));
+            }
+            again = widgets::button(ui, tr("Try again"), false, true).clicked();
+        });
+        if again {
+            refresh(app, &ui.ctx().clone());
+        }
+        return;
     }
     let Some(why) = app.session.account().and_then(|a| a.problem.clone()) else { return };
     let mut again = false;
@@ -163,16 +222,26 @@ fn status(app: &mut FigApp, ui: &mut Ui, t: &Tokens) {
 }
 
 /// One file: its name and details; a click opens it, the button at its end has its menu.
-fn row(app: &mut FigApp, ui: &mut Ui, t: &Tokens, f: &Value, busy: bool) {
-    let (id, name) = (f["id"].as_str().unwrap_or_default().to_string(), f["name"].as_str().unwrap_or_default().to_string());
+fn row(app: &mut FigApp, ui: &mut Ui, t: &Tokens, f: &Row, who: &Signed, busy: bool) {
+    let (id, name) = (f.id.clone(), f.name.clone());
     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::click());
     let more = Rect::from_center_size(pos2(r.max.x - 18.0, r.center().y), vec2(24.0, 24.0));
-    let details = detail(f);
+    // A file that was never opened here can't be opened while the server is away.
+    let out_of_reach = who.desktop && who.offline && !f.local && f.session.is_none();
+    let details = if who.desktop {
+        if out_of_reach { trf("{details} · Not on this computer yet", &[("details", &detail_of(f))]) } else { detail_of(f) }
+    } else {
+        detail(&json!({"bytes": f.bytes, "updated": f.updated}))
+    };
     a11y::button(&resp, &format!("{name}, {details}"));
     let open_already = app.session.live.iter().any(|l| l.account.as_deref() == Some(id.as_str()) && l.status.active());
-    let mark = if open_already { Icon::LiveShared } else { Icon::LivePrivate };
-    let tint = if open_already { t.success } else { t.icon_secondary };
-    let shown = FileRow { mark: Some((mark, tint)), name: &name, ink: t.text, detail: &details, detail_size: 11.0, detail_ink: t.text_secondary };
+    let (mark, tint) = match (who.desktop, open_already) {
+        (true, _) => state_mark(f.state, t),
+        (false, true) => (Icon::LiveShared, t.success),
+        (false, false) => (Icon::LivePrivate, t.icon_secondary),
+    };
+    let ink = if out_of_reach { t.text_tertiary } else { t.text };
+    let shown = FileRow { mark: Some((mark, tint)), name: &name, ink, detail: &details, detail_size: 11.0, detail_ink: t.text_secondary };
     file_row(ui, t, r.with_max_x(more.min.x - 4.0), &resp, &shown);
     crate::home::focus_ring(ui, t, r, &resp, 5);
     // The menu button takes its own clicks.
@@ -200,7 +269,11 @@ fn row(app: &mut FigApp, ui: &mut Ui, t: &Tokens, f: &Value, busy: bool) {
         }
     });
     if resp.clicked() {
-        open(app, &id);
+        if out_of_reach {
+            app.toast(tr("This file isn't on this computer yet: open it once while you are online"));
+        } else {
+            open(app, &id);
+        }
     }
 }
 
@@ -271,12 +344,13 @@ pub fn dialogs(app: &mut FigApp, ctx: &egui::Context) {
 /// The section's state for `ui.inspect`.
 pub fn inspect(app: &FigApp) -> Value {
     let Some(a) = app.session.account() else { return json!({"signedIn": false}) };
-    let files: Option<Vec<Value>> = a.files.as_ref().map(|files| {
-        files
+    let files: Option<Vec<Value>> = a.files.as_ref().map(|_| {
+        app.session
+            .unified_rows()
             .iter()
-            .map(|f| {
-                let v = json!({"id": f.id, "name": f.name, "bytes": f.bytes, "updated": f.updated});
-                json!({"id": f.id, "name": f.name, "detail": detail(&v)})
+            .map(|r| {
+                let details = if a.desktop { detail_of(r) } else { detail(&json!({"bytes": r.bytes, "updated": r.updated})) };
+                json!({"id": r.id, "name": r.name, "detail": details, "state": r.state.id(), "local": r.local})
             })
             .collect()
     });
@@ -286,6 +360,7 @@ pub fn inspect(app: &FigApp) -> Value {
         "name": a.name,
         "files": files,
         "problem": a.problem,
+        "offline": a.desktop && a.offline,
         "loading": app.session.waiting_for(LIST),
         "confirmDelete": app.ui.home_view.account.remove.as_ref().map(|r| &r.1),
         "rename": app.ui.home_view.account.rename.as_ref().map(|r| &r.1),

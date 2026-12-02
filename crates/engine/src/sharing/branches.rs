@@ -190,7 +190,7 @@ pub fn tabs(s: &Session, uid: u64) -> impl Iterator<Item = &DocState> {
 /// or one of its branch tabs (a branch tab's edits are saved with its main file, so the tab has no
 /// copy of its own).
 pub fn needs_copy(s: &Session, d: &DocState) -> bool {
-    d.branch_of.is_none() && (d.is_dirty() || tabs(s, d.uid).any(DocState::is_dirty))
+    d.branch_of.is_none() && !s.kept_as_copy(d.uid) && (d.is_dirty() || tabs(s, d.uid).any(DocState::is_dirty))
 }
 
 /// What a recovery copy of `d` holds: the document itself (not a version or live text preview

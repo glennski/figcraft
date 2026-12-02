@@ -12,6 +12,8 @@ use serde_json::{Value, json};
 pub struct Stored {
     pub server: String,
     pub refresh_token: String,
+    /// The account's id (empty in a sign-in saved before ids were kept).
+    pub id: String,
     pub name: String,
     pub email: String,
 }
@@ -40,6 +42,7 @@ impl Store {
         let s = Stored {
             server: text("server")?,
             refresh_token: text("refreshToken")?,
+            id: text("id").unwrap_or_default(),
             name: text("name").unwrap_or_default(),
             email: text("email").unwrap_or_default(),
         };
@@ -49,7 +52,7 @@ impl Store {
     /// Replace the saved sign-in: a temporary file renamed over the old one, so a crash leaves
     /// either whole.
     pub fn save(&self, s: &Stored) -> std::io::Result<()> {
-        let body = json!({"server": s.server, "refreshToken": s.refresh_token, "name": s.name, "email": s.email}).to_string();
+        let body = json!({"server": s.server, "refreshToken": s.refresh_token, "id": s.id, "name": s.name, "email": s.email}).to_string();
         let tmp = self.path.with_extension("json.tmp");
         if let Some(dir) = self.path.parent() {
             std::fs::create_dir_all(dir)?;

@@ -29,10 +29,22 @@ pub struct Signed {
     pub files: Option<Vec<AccountFile>>,
     /// Why the server couldn't be asked (or refused) last time.
     pub problem: Option<String>,
+    /// The desktop app is connected to this account (`account.connect`): its files are the app's
+    /// only list, each with a copy on this computer ([`Session::unified`]). Otherwise the page is
+    /// signed in to it.
+    pub desktop: bool,
+    /// The server's address as the desktop's sign-in has it (`https://host[:port]`).
+    pub origin: String,
+    /// The account's id on the server (empty: not known yet).
+    pub id: String,
+    /// When the list was last asked of the server (seconds since 1970).
+    pub listed: Option<u64>,
+    /// The server couldn't be reached at the last request: `files` is the list kept from earlier.
+    pub offline: bool,
 }
 
 /// A file id as servers make them (and nothing a link could be bent with).
-fn valid_id(s: &str) -> bool {
+pub(super) fn valid_id(s: &str) -> bool {
     (1..=64).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
@@ -46,7 +58,18 @@ impl Session {
     /// `ws://host/` or `wss://host/`).
     pub fn sign_in_account(&mut self, server: &str, name: &str, email: &str) {
         let (name, email) = (clean_name(name), clean_name(email));
-        self.live.account = Some(Signed { server: server.trim().to_string(), name, email, files: None, problem: None });
+        self.live.account = Some(Signed {
+            server: server.trim().to_string(),
+            name,
+            email,
+            files: None,
+            problem: None,
+            desktop: false,
+            origin: String::new(),
+            id: String::new(),
+            listed: None,
+            offline: false,
+        });
     }
 
     /// The page is no longer signed in (its sessions on the account's files end).
@@ -82,17 +105,20 @@ impl Session {
     }
 
     /// Ask the server `req` about the account's files for command `cmd`.
-    fn account_ask(&mut self, req: FilesReq) -> Result<FilesReply> {
+    pub(super) fn account_ask(&mut self, req: FilesReq) -> Result<FilesReply> {
         match self.net(NetRequest::AccountFiles(req))?.0 {
             NetReply::AccountFiles(Ok(reply)) => {
                 if let Some(a) = self.live.account.as_mut() {
                     a.problem = None;
+                    a.offline = false;
                 }
                 Ok(reply)
             }
             NetReply::AccountFiles(Err(why)) => {
                 if let Some(a) = self.live.account.as_mut() {
                     a.problem = Some(why.clone());
+                    // What the server turned down isn't it being out of reach.
+                    a.offline = a.desktop && super::is_offline(&why);
                 }
                 Err(EngineError::Other(why))
             }
@@ -103,32 +129,29 @@ impl Session {
     /// The list as `account.files.list` gives it.
     fn account_json(&self) -> Value {
         let Some(a) = &self.live.account else { return Value::Null };
-        let files = a.files.as_ref().map(|files| {
-            files
-                .iter()
-                .map(|f| {
-                    let session = self.account_session(&f.id);
-                    json!({
-                        "id": f.id,
-                        "name": f.name,
-                        "bytes": f.bytes,
-                        "updated": f.updated,
-                        "session": session.map(|l| l.id),
-                        "document": session.and_then(|l| l.doc_uid).and_then(|u| self.docs.iter().position(|d| d.uid == u)),
-                    })
-                })
-                .collect::<Vec<_>>()
-        });
-        json!({"server": a.server, "host": server_host(&a.server), "name": a.name, "email": a.email, "files": files, "problem": a.problem})
+        // Not asked yet (nothing to show, not even a list kept from earlier): null, not empty.
+        let files = a.files.as_ref().map(|_| self.unified_rows().into_iter().map(|r| json!(r)).collect::<Vec<_>>());
+        json!({
+            "server": a.server,
+            "host": server_host(&a.server),
+            "name": a.name,
+            "email": a.email,
+            "files": files,
+            "problem": a.problem,
+            "desktop": a.desktop,
+            "online": !a.offline,
+            "listedAt": a.listed,
+        })
     }
 
     /// After a server's answer: the file `file` (as it is now) leads the list.
-    fn account_listed(&mut self, file: AccountFile) {
+    pub(super) fn account_listed(&mut self, file: AccountFile) {
         if let Some(a) = self.live.account.as_mut() {
             let files = a.files.get_or_insert_with(Vec::new);
             files.retain(|f| f.id != file.id);
             files.insert(0, file);
         }
+        self.unified_list_changed();
     }
 
     /// Session `id` is a file of the account and the server has everything it sent: it has
@@ -148,7 +171,8 @@ impl Session {
 
 /// `account.status` when the page is signed in to an account (`None`: it isn't).
 pub(crate) fn page_status(s: &Session) -> Option<Value> {
-    s.account()?;
+    // The desktop app's sign-in answers as it always did (`account.status` of the app).
+    s.account().filter(|a| !a.desktop)?;
     let mut v = s.account_json();
     if let Some(o) = v.as_object_mut() {
         o.insert("signedIn".into(), json!(true));
@@ -170,11 +194,31 @@ fn list(s: &mut Session, p: &Value) -> Result<Value> {
     if !refresh {
         return Ok(s.account_json());
     }
-    if let FilesReply::Files(files) = s.account_ask(FilesReq::List)? {
-        let files = files.into_iter().filter(|f| valid_id(&f.id)).map(|f| AccountFile { name: clean_name(&f.name), ..f }).collect();
-        if let Some(a) = s.live.account.as_mut() {
-            a.files = Some(files);
+    match s.account_ask(FilesReq::List) {
+        Ok(FilesReply::Files(files)) => {
+            let files: Vec<AccountFile> =
+                files.into_iter().filter(|f| valid_id(&f.id)).map(|f| AccountFile { name: clean_name(&f.name), ..f }).collect();
+            if s.unified() {
+                // The sign-in may have just learned the account's id (the copies are its own).
+                crate::account::refresh_info(s);
+                s.sync_signed_in();
+                s.unified_listed(&files);
+            }
+            if let Some(a) = s.live.account.as_mut() {
+                a.files = Some(files);
+            }
         }
+        // The server can't be reached: the list kept from earlier is what there is, and says so.
+        Err(_) if s.account().is_some_and(|a| a.desktop && a.offline) => {}
+        Err(e) => {
+            // The server ended the sign-in (revoked, expired): the app isn't connected any more.
+            if s.unified() && (e.to_string().contains("connect again") || e.to_string().contains("not connected")) {
+                crate::account::refresh_info(s);
+                s.sync_signed_in();
+            }
+            return Err(e);
+        }
+        Ok(_) => {}
     }
     Ok(s.account_json())
 }
@@ -195,7 +239,17 @@ fn join(s: &mut Session, cmd: &str, id: &str) -> Result<Value> {
         }
         return Ok(json!({"session": session, "status": status, "document": document, "alreadyOpen": true, "id": id, "name": name}));
     }
+    // A file made without the server is open from its copy; any other opens from its copy when
+    // there is one (and works from it until the server answers), else from the server.
+    if signed.desktop && s.live.unified.is_draft(id) {
+        return s.unified_open_draft(id);
+    }
     let link = format!("figcraft://join?server={}&file={id}&account=1", signed.server);
+    if signed.desktop
+        && let Some(opened) = s.unified_open(cmd, id, &link)?
+    {
+        return Ok(opened);
+    }
     let session = start_join(s, cmd, &link, None, None, None)?;
     if let Some(l) = s.live.sessions.get_mut(&session) {
         l.account = Some(id.to_string());
@@ -217,8 +271,15 @@ fn create(s: &mut Session, p: &Value) -> Result<Value> {
         Some(v) => v.as_bool().ok_or_else(|| bad(CMD, "`open` must be true or false"))?,
     };
     let name = string(p, "name").map(|n| clean_name(&n)).filter(|n| !n.is_empty()).unwrap_or_else(|| "Untitled".to_string());
-    let FilesReply::File(file) = s.account_ask(FilesReq::Create { name })? else {
-        return Err(EngineError::Other("the server answered something else".into()));
+    let file = match s.account_ask(FilesReq::Create { name: name.clone() }) {
+        Ok(FilesReply::File(file)) => file,
+        Ok(_) => return Err(EngineError::Other("the server answered something else".into())),
+        // The server can't be reached: the file is made here and goes up when it can.
+        Err(EngineError::Other(why)) if s.unified() && super::is_offline(&why) => {
+            let made = s.unified_draft(&name)?;
+            return Ok(json!({"id": made["id"], "draft": true, "document": made["document"], "opened": null}));
+        }
+        Err(e) => return Err(e),
     };
     let file = AccountFile { name: clean_name(&file.name), ..file };
     if !valid_id(&file.id) {
@@ -238,6 +299,11 @@ fn rename(s: &mut Session, p: &Value) -> Result<Value> {
     if !valid_id(&id) || name.is_empty() {
         return Err(bad(CMD, "give the file's `id` and its new `name`"));
     }
+    // A file that isn't on the server yet is renamed here.
+    if s.unified() && s.live.unified.is_draft(&id) {
+        s.unified_rename_draft(&id, &name);
+        return Ok(json!({"id": id, "name": name, "draft": true}));
+    }
     let FilesReply::File(file) = s.account_ask(FilesReq::Rename { id: id.clone(), name })? else {
         return Err(EngineError::Other("the server answered something else".into()));
     };
@@ -247,6 +313,7 @@ fn rename(s: &mut Session, p: &Value) -> Result<Value> {
         f.name = clean_name(&file.name);
         f.updated = file.updated;
     }
+    s.unified_list_changed();
     Ok(json!({"id": id, "name": clean_name(&file.name)}))
 }
 
@@ -257,7 +324,16 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
     if !valid_id(&id) {
         return Err(bad(CMD, "`id` must be the id of one of your files (`account.files.list`)"));
     }
+    // A file that isn't on the server yet is only here.
+    if s.unified() && s.live.unified.is_draft(&id) {
+        s.unified_forget(&id);
+        return Ok(json!({"id": id, "removed": true, "draft": true}));
+    }
     s.account_ask(FilesReq::Remove { id: id.clone() })?;
+    // Its copy on this computer goes with it.
+    if s.unified() {
+        s.unified_forget(&id);
+    }
     // The sessions open on it end here (their copies stay open), before the server's goodbye
     // reads as a failure.
     let open: Vec<SessionId> = s.live.iter().filter(|l| l.account.as_deref() == Some(id.as_str())).map(|l| l.id).collect();
@@ -269,11 +345,18 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
     {
         files.retain(|f| f.id != id);
     }
+    s.unified_list_changed();
     Ok(json!({"id": id, "removed": true}))
 }
 
 /// The account commands (`account.*`).
 pub fn specs() -> Vec<CommandSpec> {
+    let mut list = files_specs();
+    list.extend(super::unified::specs());
+    list
+}
+
+fn files_specs() -> Vec<CommandSpec> {
     vec![
         spec!(
             "account.files.list",

@@ -323,7 +323,12 @@ The server account (Preferences ▸ Server account, [connect-account.md](connect
 ([mcp.md](mcp.md#server-account)). The browser sign-in waits for a person, so it is the Connect
 button's alone: `account.connect {url}` here only answers `requested: "ui"` (the control channel
 drops the request to open the window, as with every dialog), while `account.connect {url, email,
-password}` signs in at once. Results carry no token or password.
+password}` signs in at once. Results carry no token or password. Connected, the account's files are
+the app's one list: `account.files.list | create | open | rename | delete | import`,
+`account.sync.status` and `account.sync.run` do what the home screen does (their requests to the
+server run without waiting in the window; through the control channel they wait for the answer), and
+`ui.inspect` has `account.files[].state` (`synced`, `syncing`, `offline`, `waiting`, `notUploaded`) and
+`account.offline` ([unified-files.md](unified-files.md)).
 
 ### `ui.pointer {kind, x, y | sx, sy, to?, steps?, shift?, alt?, cmd?, ctrl?, pressure?, pressureTo?}`
 

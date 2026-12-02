@@ -409,6 +409,11 @@ fn main() -> eframe::Result {
         Some(Arc::new(|url: &str| webbrowser::open(url).is_ok())),
     );
     session.live.install(Box::new(figcraft_collab_net::NetLink::new(Arc::new(wake(&ctx_slot))).with_accounts(accounts)));
+    // Connected to a server account the app keeps a copy of each of its files in the settings folder,
+    // so they open without the server and what is done meanwhile is sent when it is back.
+    if let Some(dir) = services::config_dir() {
+        session.install_replicas(Arc::new(figcraft_collab_net::replicas::FileReplicas::new(dir.join("replicas"))));
+    }
     // A sign-in from an earlier run shows in Preferences from the start (nothing is asked of a server).
     if let Err(e) = session.execute("account.status", &serde_json::json!({})) {
         log::warn!("server account: {e}");

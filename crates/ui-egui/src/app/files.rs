@@ -90,9 +90,13 @@ impl FigApp {
     pub fn save(&mut self) {
         // A branch tab saves its main file.
         let tab = figcraft_engine::branches::file_tab(&self.session);
-        // A file of your account is saved on the server as you edit: nothing to save or download.
-        if self.session.docs.get(tab).is_some_and(|d| self.session.account_doc(d.uid)) {
-            self.toast(i18n::tr("Saved to your account as you work"));
+        // A file of your account is saved on the server as you edit (one made without the server, on
+        // this computer): nothing to save or download.
+        if let Some(words) = self.session.docs.get(tab).and_then(|d| crate::unified::save_words(self, d.uid)) {
+            // What isn't on the server yet is on this computer: written now, and the tab has nothing unsaved.
+            self.session.replica_flush();
+            self.run("file.markSaved", json!({}));
+            self.toast(words);
             return;
         }
         // A path ending in .fig is never saved over silently: a .fig destination is an export copy.
@@ -112,6 +116,31 @@ impl FigApp {
         } else {
             self.save_as_dialog();
         }
+    }
+
+    /// File ▸ Open while connected to a server account: a file from this computer is put in the account
+    /// (the app has one list of files, the account's), and the file on disk is left as it is.
+    pub fn import_to_account_dialog(&mut self) {
+        self.pick_file(i18n::tr("Import a file from this computer"), &super::open_extensions(), false, |app, file| {
+            if let Some(ctx) = app.ui_context.clone() {
+                crate::unified::import(app, &ctx, file);
+            }
+        });
+    }
+
+    /// Save a copy: the open file written to a file of its own on this computer, as it is now, without
+    /// changing the tab (a file of your account is saved on the server as you edit).
+    pub fn save_copy_dialog(&mut self) {
+        if self.services.downloads() {
+            return self.save_as_dialog();
+        }
+        let Ok(name) = self.session.doc().map(|d| d.name.clone()) else { return };
+        self.pick_save(i18n::tr("Save a copy"), &format!("{name}.figcraft"), &["figcraft", "fig"], |app, p| {
+            if let Some(r) = app.run("file.saveCopy", json!({"path": p.to_string_lossy()})) {
+                let path = r["path"].as_str().unwrap_or_default().to_string();
+                app.toast(i18n::trf("Saved a copy to {path}", &[("path", &path)]));
+            }
+        });
     }
 
     pub fn open_dialog(&mut self) {

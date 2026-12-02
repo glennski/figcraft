@@ -95,6 +95,7 @@ pub use sharing::collab;
 pub use sharing::invite_links;
 pub use sharing::live;
 pub use sharing::online;
+pub use sharing::replica;
 pub use sharing::team;
 
 pub use batch::{BatchScope, BatchStep};
@@ -745,6 +746,10 @@ mod tidy_tests;
 mod tiff_tests;
 #[cfg(test)]
 mod transform_behaviour_tests;
+#[cfg(test)]
+mod unified_background_tests;
+#[cfg(test)]
+mod unified_tests;
 #[cfg(test)]
 mod unknown_params_tests;
 #[cfg(test)]

@@ -399,7 +399,7 @@ fn a_password_sign_in_names_the_account_keeps_only_the_refresh_token_and_forgets
     assert_eq!(kept_json["refreshToken"], format!("fcr_refresh{issued}"));
     assert!(!kept.contains("fct_"), "an access token reached the disk: {kept}");
     assert!(!kept.contains(PASSWORD), "the password reached the disk");
-    assert_eq!(kept_json.as_object().unwrap().len(), 4, "server, refresh token, name, email and nothing else: {kept}");
+    assert_eq!(kept_json.as_object().unwrap().len(), 5, "server, refresh token, the account's id, name, email and nothing else: {kept}");
     let leftovers =
         std::fs::read_dir(path.parent().unwrap()).unwrap().filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().ends_with(".tmp")).count();
     assert_eq!(leftovers, 0, "no temporary file is left");
@@ -630,6 +630,41 @@ fn a_damaged_or_unfinished_file_means_signed_out() {
     }
 }
 
+// --- opening the account's files --------------------------------------------------------
+
+#[test]
+fn a_server_is_an_endpoint_by_scheme_host_and_port() {
+    use crate::invite::Endpoint;
+    let is = |server: &str, endpoint: &str| ServerUrl::parse(server).unwrap().is_endpoint(&Endpoint::parse(endpoint).unwrap().0);
+    assert!(is("https://figcraft.example.com", "wss://figcraft.example.com/"));
+    assert!(is("https://figcraft.example.com:443", "wss://Figcraft.Example.com:443/"));
+    assert!(is("http://127.0.0.1:47900", "ws://127.0.0.1:47900/"));
+    assert!(!is("http://127.0.0.1:47900", "wss://127.0.0.1:47900/"), "plain and secure are not one server");
+    assert!(!is("https://figcraft.example.com", "wss://figcraft.example.com:8443/"));
+    assert!(!is("https://figcraft.example.com", "wss://other.example.com/"));
+}
+
+#[test]
+fn the_hello_token_is_the_access_token_made_for_each_connection_and_only_for_the_server_it_is_from() {
+    use crate::invite::Endpoint;
+    use crate::join::TokenFailure;
+    let server = Server::start();
+    let accounts = Accounts::new(None, None);
+    accounts.handle(password(&server.url(), PASSWORD)).unwrap();
+    let (here, _) = Endpoint::parse(&server.url().replace("http://", "ws://")).unwrap();
+    let source = accounts.token_source(&here).unwrap();
+    assert!(source().unwrap().starts_with("fct_"));
+    // Another server never gets this app's token, whatever a link says.
+    for other in ["ws://127.0.0.1:1/", "wss://127.0.0.1:1/"] {
+        let err = accounts.token_source(&Endpoint::parse(other).unwrap().0).err().expect("refused");
+        assert!(err.contains("another server"), "{err}");
+    }
+    // Signed out meanwhile: no connection will do, and the join ends instead of trying again.
+    accounts.disconnect();
+    assert!(matches!(source(), Err(TokenFailure::Final(_))));
+    assert!(accounts.token_source(&here).is_err());
+}
+
 // --- signing out ------------------------------------------------------------------------------
 
 #[test]
@@ -674,7 +709,13 @@ fn signing_in_again_ends_the_earlier_session() {
 fn no_debug_output_of_a_request_or_the_saved_state_carries_a_secret() {
     let req = password("https://x.test", PASSWORD);
     assert!(!format!("{req:?}").contains(PASSWORD));
-    let stored = super::Stored { server: "https://x.test".into(), refresh_token: "fcr_secret".into(), name: "Ada".into(), email: EMAIL.into() };
+    let stored = super::Stored {
+        server: "https://x.test".into(),
+        refresh_token: "fcr_secret".into(),
+        id: "acct-ada".into(),
+        name: "Ada".into(),
+        email: EMAIL.into(),
+    };
     assert!(!format!("{stored:?}").contains("fcr_secret"));
 }
 

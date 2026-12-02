@@ -11,7 +11,7 @@ use serde_json::json;
 
 use crate::FigApp;
 use crate::a11y;
-use crate::i18n::{tr, tr_noop, trf};
+use crate::i18n::{tr, tr_noop, trf, trn};
 use crate::theme::Tokens;
 use crate::widgets;
 
@@ -28,6 +28,17 @@ pub struct AccountForm {
     pub(crate) password_open: bool,
     /// The sign-in that is waiting was started in the browser (not with a password).
     browser: bool,
+    /// What the person is being asked before the app signs out.
+    pub(crate) confirm: Option<SignOut>,
+}
+
+/// What signing out is asked about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SignOut {
+    /// Disconnect, with files that hold changes the server doesn't have.
+    Disconnect,
+    /// Disconnect and remove the copies of the account's files from this computer.
+    RemoveCopies,
 }
 
 impl std::fmt::Debug for AccountForm {
@@ -82,9 +93,7 @@ pub fn section(app: &mut FigApp, ui: &mut Ui) {
         if info.plain_http {
             widgets::label(ui, tr(PLAIN_HTTP), t.warning);
         }
-        if widgets::button(ui, tr("Disconnect"), false, true).clicked() {
-            app.run_background(&ctx, "account.disconnect", json!({}), Box::new(|_, _, _| {}));
-        }
+        sign_out(app, ui, &ctx, &t);
         return;
     }
 
@@ -145,4 +154,83 @@ fn sign_in(app: &mut FigApp, ctx: &Context) {
     form.browser = false;
     let params = json!({"url": form.url, "email": form.email, "password": std::mem::take(&mut form.password)});
     app.run_background(ctx, CONNECT, params, Box::new(|_, _, _| {}));
+}
+
+/// Disconnect, and what comes with it. The account's files stay on this computer as copies (what
+/// was done to them and not sent yet is sent when you sign in to the account again); removing the
+/// copies is a second, explicit step, and one that would lose changes the server doesn't have says
+/// which files, and asks for another yes.
+fn sign_out(app: &mut FigApp, ui: &mut Ui, ctx: &Context, t: &Tokens) {
+    let unified = app.session.unified();
+    let unsent = if unified { app.session.unified_unsent() } else { Vec::new() };
+    let names = unsent.join(", ");
+    let disconnect = |app: &mut FigApp, remove: bool, discard: bool| {
+        let params = if remove { json!({"removeLocalCopies": true, "confirm": true, "discardUnsent": discard}) } else { json!({}) };
+        let done: crate::Done = Box::new(move |app, _, r| {
+            let kept = r["unsent"].as_u64().unwrap_or(0) as usize;
+            if remove {
+                app.toast(tr("Signed out. The copies of your files were removed from this computer"));
+            } else if kept > 0 {
+                app.toast(trn("{n} files still have changes that haven't reached your account: they stay on this computer", kept, &[]));
+            }
+        });
+        app.ui.account.confirm = None;
+        app.run_background(ctx, "account.disconnect", params, done);
+    };
+    match app.ui.account.confirm {
+        None => {
+            ui.horizontal(|ui| {
+                if widgets::button(ui, tr("Disconnect"), false, true).clicked() {
+                    if unsent.is_empty() {
+                        disconnect(app, false, false);
+                    } else {
+                        app.ui.account.confirm = Some(SignOut::Disconnect);
+                    }
+                }
+                if unified && widgets::button(ui, tr("Sign out and remove local copies…"), false, true).clicked() {
+                    app.ui.account.confirm = Some(SignOut::RemoveCopies);
+                }
+            });
+        }
+        Some(SignOut::Disconnect) => {
+            widgets::label(
+                ui,
+                &trn(
+                    "{n} files have changes that haven't reached your account. They stay on this computer and are sent when you open them signed in to this account again",
+                    unsent.len(),
+                    &[],
+                ),
+                t.warning,
+            );
+            widgets::label(ui, &names, t.text_secondary);
+            ui.horizontal(|ui| {
+                if widgets::button(ui, tr("Disconnect anyway"), true, true).clicked() {
+                    disconnect(app, false, false);
+                }
+                if widgets::button(ui, tr("Cancel"), false, true).clicked() {
+                    app.ui.account.confirm = None;
+                }
+            });
+        }
+        Some(SignOut::RemoveCopies) => {
+            widgets::label(
+                ui,
+                tr("This removes the copies of your account's files from this computer. The files stay in your account. It can't be undone."),
+                t.text,
+            );
+            if !unsent.is_empty() {
+                widgets::label(ui, &trn("{n} files have changes that haven't reached your account, and would be lost", unsent.len(), &[]), t.danger);
+                widgets::label(ui, &names, t.text_secondary);
+            }
+            ui.horizontal(|ui| {
+                let label = if unsent.is_empty() { tr("Remove copies") } else { tr("Remove copies and lose these changes") };
+                if widgets::button(ui, label, true, true).clicked() {
+                    disconnect(app, true, !unsent.is_empty());
+                }
+                if widgets::button(ui, tr("Cancel"), false, true).clicked() {
+                    app.ui.account.confirm = None;
+                }
+            });
+        }
+    }
 }

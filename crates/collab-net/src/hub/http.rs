@@ -88,6 +88,12 @@ pub trait HttpService: Send + Sync + 'static {
         1 << 20
     }
 
+    /// [`max_body`](Self::max_body) for a request with this `method` and `path` (no query): a
+    /// service that takes a file in one request says so for that request only.
+    fn max_body_for(&self, _method: &str, _path: &str) -> usize {
+        self.max_body()
+    }
+
     /// Answer `req`. Runs on the connection's own thread, so it may block (briefly).
     fn handle(&self, req: HttpRequest) -> HttpResponse;
 }
@@ -277,7 +283,7 @@ pub(super) fn serve(stream: &mut TcpStream, service: &Arc<dyn HttpService>, acti
             return true;
         }
     };
-    if length > service.max_body() {
+    if length > service.max_body_for(&method, target.split('?').next().unwrap_or_default()) {
         reply(stream, 413, "too large\n");
         return true;
     }

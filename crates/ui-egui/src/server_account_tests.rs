@@ -52,7 +52,7 @@ impl LiveLink for Link {
 
 fn ada(plain_http: bool) -> AccountInfo {
     let server = if plain_http { "http://nas.local:47900" } else { "https://figcraft.example.com" };
-    AccountInfo { server: server.into(), name: "Ada".into(), email: "ada@example.com".into(), files: Some(2), plain_http }
+    AccountInfo { server: server.into(), id: "acct-ada".into(), name: "Ada".into(), email: "ada@example.com".into(), files: Some(2), plain_http }
 }
 
 fn wire() -> (Session, Arc<Mutex<Wire>>) {

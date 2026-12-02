@@ -450,7 +450,18 @@ pub fn connection_banner(app: &mut FigApp, ctx: &egui::Context, canvas: Rect) ->
     if !app.session.docs.get(app.session.active).is_some_and(|d| crate::tabs::live_lost(app, d.uid)) {
         return 0.0;
     }
+    let account = live.account.is_some();
     let (text, retry, gone) = match &live.status {
+        Status::Failed { reason } if account => (
+            trf(
+                "Not connected: {reason}. Your work is in this tab and kept on this computer: it is sent when you open the file again.",
+                &[("reason", &failure_text(reason))],
+            ),
+            Some(tr("Try again")),
+            false,
+        ),
+        // A file of your account keeps working from its copy here until the server is back.
+        Status::Reconnecting { .. } if account => (crate::unified::offline_text().to_string(), Some(tr("Retry now")), false),
         Status::Failed { reason } => {
             (trf("Not connected: {reason}. Your work is still in this tab.", &[("reason", &failure_text(reason))]), Some(tr("Try again")), true)
         }
@@ -487,7 +498,9 @@ pub fn connection_banner(app: &mut FigApp, ctx: &egui::Context, canvas: Rect) ->
                 try_now = button(ui, label);
             }
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                ui.add(egui::Label::new(egui::RichText::new(text).font(regular(11.0)).color(ink)).truncate());
+                // Read out when it appears or changes, wherever the keyboard is.
+                let resp = ui.add(egui::Label::new(egui::RichText::new(&text).font(regular(11.0)).color(ink)).truncate());
+                a11y::live_status(&resp, &text);
             });
         });
     });
