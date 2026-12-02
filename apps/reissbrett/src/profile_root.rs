@@ -7,7 +7,7 @@ use craft_nightly::AppProfileSpec;
 
 pub const APP_ID: &str = "reissbrett";
 pub const DISPLAY_NAME: &str = "Reißbrett";
-pub const STABLE_DIR_NAMES: &[&str] = &["Reissbrett", "reissbrett"];
+pub const STABLE_DIR_NAMES: &[&str] = &["Reißbrett", "reissbrett"];
 pub const STABLE_PACKAGE_ID: &str = "de.glennski.reissbrett";
 pub const NIGHTLY_PACKAGE_ID: &str = "de.glennski.reissbrett.nightly";
 pub const FORBIDDEN_ENV_VARS: &[&str] = &["REISSBRETT_CONFIG_DIR"];
