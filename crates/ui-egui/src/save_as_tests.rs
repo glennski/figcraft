@@ -116,7 +116,7 @@ fn a_pathless_engine_request_uses_the_same_platform_picker() {
 #[test]
 fn native_paths_and_an_extensionless_default_save_native_files_and_show_the_written_name() {
     let temp = Temp::new();
-    for (chosen, written) in [("native", "native.figcraft"), ("saved.figcraft", "saved.figcraft"), ("upper.REISSBRETT", "upper.REISSBRETT")] {
+    for (chosen, written) in [("native", "native.figcraft"), ("saved.figcraft", "saved.figcraft"), ("upper.FIGCRAFT", "upper.FIGCRAFT")] {
         let (mut app, picks) = app(Some(temp.path(chosen)));
         app.save_as_dialog();
         app.poll_dialog(&egui::Context::default());

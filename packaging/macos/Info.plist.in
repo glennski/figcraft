@@ -101,7 +101,7 @@
       <key>CFBundleTypeRole</key>
       <string>Editor</string>
       <key>CFBundleURLSchemes</key>
-      <array><string>reissbrett</string></array>
+      <array><string>figcraft</string></array>
     </dict>
   </array>
 

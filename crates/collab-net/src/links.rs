@@ -1,9 +1,9 @@
 //! Making the desktop app the opener of `figcraft://` invite links (the engine's
 //! [`LinkRegistrar`]). On Windows that's a per-user URL scheme under
-//! `HKEY_CURRENT_USER\Software\Classes\reissbrett` (no administrator rights; uninstalling the user's
+//! `HKEY_CURRENT_USER\Software\Classes\figcraft` (no administrator rights; uninstalling the user's
 //! registration removes nothing else); the shell then starts `reissbrett.exe "<link>"`, and the app
 //! joins the session it names. macOS and Linux declare the scheme in their packages
-//! (`CFBundleURLTypes`, the desktop entry's `x-scheme-handler/reissbrett`), so there is nothing to
+//! (`CFBundleURLTypes`, the desktop entry's `x-scheme-handler/figcraft`), so there is nothing to
 //! register at run time.
 //!
 //! The registry sits behind [`Registry`] so tests use a fake: nothing here touches the real
@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use reissbrett_engine::invite_links::LinkRegistrar;
 
 /// The scheme's key under the current user's hive.
-pub const KEY: &str = r"Software\Classes\reissbrett";
+pub const KEY: &str = r"Software\Classes\figcraft";
 
 /// String values in a registry hive (the current user's).
 pub trait Registry: Send {

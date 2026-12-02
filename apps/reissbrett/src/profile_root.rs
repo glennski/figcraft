@@ -7,7 +7,7 @@ use craft_nightly::AppProfileSpec;
 
 pub const APP_ID: &str = "reissbrett";
 pub const DISPLAY_NAME: &str = "Reißbrett";
-pub const STABLE_DIR_NAMES: &[&str] = &["Reissbrett", "reissbrett"];
+pub const STABLE_DIR_NAMES: &[&str] = &["Reißbrett", "reissbrett"];
 pub const STABLE_PACKAGE_ID: &str = "de.glennski.reissbrett";
 pub const NIGHTLY_PACKAGE_ID: &str = "de.glennski.reissbrett.nightly";
 pub const FORBIDDEN_ENV_VARS: &[&str] = &["REISSBRETT_CONFIG_DIR"];
@@ -69,11 +69,11 @@ fn extra_forbidden_roots(env: &impl Fn(&str) -> Option<OsString>) -> Vec<PathBuf
         let mut roots = Vec::new();
         // The MSI's per-user folder (reissbrett.wxs installs under ArtCraft).
         if let Some(local) = non_empty_abs(env, "LOCALAPPDATA") {
-            roots.push(local.join("Programs").join("ArtCraft").join("Reißbrett"));
+            roots.push(local.join("Programs").join("ArtCraft").join("Reissbrett"));
         }
         for key in ["ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"] {
             if let Some(base) = non_empty_abs(env, key) {
-                roots.push(base.join("ArtCraft").join("Reißbrett"));
+                roots.push(base.join("ArtCraft").join("Reissbrett"));
             }
         }
         roots
@@ -232,9 +232,9 @@ mod tests {
         .collect();
         let spec = spec_with(|k| env.get(k).cloned());
         for expected in [
-            r"C:\Users\tester\AppData\Local\Programs\ArtCraft\Reißbrett",
-            r"C:\Program Files\ArtCraft\Reißbrett",
-            r"C:\Program Files (x86)\ArtCraft\Reißbrett",
+            r"C:\Users\tester\AppData\Local\Programs\ArtCraft\Reissbrett",
+            r"C:\Program Files\ArtCraft\Reissbrett",
+            r"C:\Program Files (x86)\ArtCraft\Reissbrett",
         ] {
             assert!(spec.extra_forbidden_roots.contains(&PathBuf::from(expected)), "missing {expected}");
         }

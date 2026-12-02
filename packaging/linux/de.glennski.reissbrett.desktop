@@ -15,4 +15,4 @@ StartupWMClass=de.glennski.reissbrett
 Categories=Graphics;2DGraphics;VectorGraphics;X-Design;
 Keywords=design;interface;ui;ux;prototype;wireframe;mockup;vector;layout;components;
 Keywords[ru]=дизайн;интерфейс;ui;ux;прототип;вайрфрейм;макет;вектор;вёрстка;верстка;компоненты;
-MimeType=application/x-reissbrett;image/svg+xml;image/png;image/jpeg;application/x-sketch;x-scheme-handler/reissbrett;
+MimeType=application/x-reissbrett;image/svg+xml;image/png;image/jpeg;application/x-sketch;x-scheme-handler/figcraft;

@@ -937,7 +937,7 @@ installing: [`plugins.md`](plugins.md#plugin-directories)):
   the window is up it joins (`collab.join`); a link it can't use opens the Join dialog with the
   link and the reason. Other arguments are files, as paths or `file://` URLs.
 - **Windows**: the app registers itself per user as the opener of `figcraft://` under
-  `HKEY_CURRENT_USER\Software\Classes\reissbrett` (no administrator rights): the scheme, its icon
+  `HKEY_CURRENT_USER\Software\Classes\figcraft` (no administrator rights): the scheme, its icon
   and `"<reissbrett.exe>" "%1"`. Preferences ▸ **Open invite links in Reißbrett** (and
   `collab.registerLinks {on?}`) turns it on or off; it defaults to on for installed builds, which
   register on first run, and off for builds from source (inside a Cargo build directory, or debug
@@ -946,7 +946,7 @@ installing: [`plugins.md`](plugins.md#plugin-directories)):
 - **macOS**: the bundle declares the scheme (`CFBundleURLTypes`), so links open Reißbrett; the
   link itself arrives as an Apple Event, which the windowing layer doesn't pass on yet, so the app
   opens without joining (paste the link) until it does.
-- **Linux and FreeBSD**: the desktop entry declares `x-scheme-handler/reissbrett` and passes URLs
+- **Linux and FreeBSD**: the desktop entry declares `x-scheme-handler/figcraft` and passes URLs
   (`%U`); the app joins from its command line.
 - An app that is already running doesn't receive the link: a second window starts and joins.
 

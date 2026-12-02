@@ -244,7 +244,7 @@ fn the_apps_online_files_list_the_team_list_and_open_its_files() {
     assert_eq!(
         t["files"][0]["webLink"],
         json!(format!(
-            "https://reissbrett.example.com/app/#join=reissbrett%3A%2F%2Fjoin%3Fserver%3Dws%3A%2F%2F{}%2F%26file%3D{file}%26team%3D1",
+            "https://reissbrett.example.com/app/#join=figcraft%3A%2F%2Fjoin%3Fserver%3Dws%3A%2F%2F{}%2F%26file%3D{file}%26team%3D1",
             addr.to_string().replace(':', "%3A")
         ))
     );
