@@ -1,27 +1,30 @@
 name: CI
 
-# Quality gates for every push to main and every pull request (`cargo xtask ci`), through the
-# suite's shared gate workflow in craft-common-actions.
+# Quality gates for every push to main and to a version branch (X.Y.Z, docs/branching.md) and for
+# every pull request (`cargo xtask ci`), through the suite's shared gate workflow in
+# craft-common-actions.
 on:
   push:
-    branches: [main]
+    branches: [main, '[0-9]*.[0-9]*.[0-9]*']
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# A newer push to a PR branch cancels its older run; every push to main runs to the end.
+# A newer push to a PR or version branch cancels its older run; every push to main runs to the end.
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ !(github.ref == 'refs/heads/main' && github.event_name != 'pull_request') }}
 
 jobs:
   gate:
     # Tracks @main so suite-wide CI fixes reach every app without a PR in each repository.
     uses: storytold/craft-common-actions/.github/workflows/gate.yml@main
     with:
-      os: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && '["artcraft-k8s-main"]' || '["ubuntu-24.04"]' }}
+      # GitHub-hosted: the upstream k8s runner this used on main does not exist in this fork, so
+      # every push to main sat in the queue for good.
+      os: '["ubuntu-24.04"]'
       # Combined Latin presentation and core UI catalog. Required web builds enforce
       # Inter Regular/SemiBold and Noto Sans Georgian Regular after asset-policy filtering.
       craft-fonts-ref: 37827adc41fd165f9a9234ac40f94dbad353aa69

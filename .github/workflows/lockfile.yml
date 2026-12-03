@@ -6,7 +6,7 @@ name: Lockfile
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, '[0-9]*.[0-9]*.[0-9]*']
   workflow_dispatch:
 
 permissions:
