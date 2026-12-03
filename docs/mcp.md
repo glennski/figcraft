@@ -16,6 +16,7 @@ The server lives in `crates/mcp` (`reissbrett-mcp`) and is started by the CLI:
 |---|---|
 | `reissbrett-cli mcp` | **The open app, through the ArtCraft Launcher**: while the launcher's *Settings › AI agents › Let AI agents use Craft apps* names Reißbrett, each call goes to the open Reißbrett window (it is started when closed), otherwise headless. Without the switch: headless. |
 | `reissbrett-cli mcp --headless` | **Headless**: an in-process engine session with one untitled document. No window; renders with the CPU renderer. |
+| `reissbrett-cli mcp --server` | **A server account**: a bridge from stdio to the server's [`/mcp`](#mcp-over-http-on-the-server) as the account `reissbrett-cli login` signed in to, for clients that don't speak MCP over HTTP. The files are the account's; nothing on this computer is reachable, so there are no automation roots. |
 | `reissbrett-cli mcp --attach <port>` | **Attached**: drives a running Reißbrett app through its control channel (`reissbrett --control <port>`). The user sees every change live. |
 
 **Through the ArtCraft Launcher.** The launcher's switch is the one place a person lets agents use

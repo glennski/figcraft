@@ -34,7 +34,7 @@ mod perf;
 use std::ffi::OsString;
 use std::io::Write;
 
-use args::{Cli, Command, ConnectCommand, McpArgs, PluginCommand, RootArgs};
+use args::{Cli, Command, ConnectCommand, FilesCommand, McpArgs, PluginCommand, RootArgs};
 use serde_json::{Value, json};
 
 /// The automation roots a file subcommand was given, if any. Omitting both leaves the run
@@ -187,12 +187,17 @@ enum McpPlan {
     Headless(reissbrett_engine::file_access::Roots),
     /// The open window while the launcher's switch lets agents in, otherwise headless (#2740).
     Live(live::Options),
+    /// `--server`: the server account's MCP, carried over stdio.
+    Server,
 }
 
 /// What `a` asks for. `allowed` reads the launcher's switch; it is asked only when it decides
 /// (no `--attach`, no `--headless`).
 fn mcp_plan(a: &McpArgs, allowed: &dyn Fn() -> bool) -> CliResult<McpPlan> {
     let timeout = a.timeout.map(std::time::Duration::from_secs);
+    if a.server {
+        return Ok(McpPlan::Server);
+    }
     if let Some(addr) = &a.attach {
         return Ok(McpPlan::Attach { addr: addr.clone(), timeout });
     }
@@ -233,6 +238,7 @@ fn mcp(plan: McpPlan, io: &mut Io) -> CliResult<i32> {
         McpPlan::Headless(roots) => (Box::new(reissbrett_mcp::Headless::new()), Some(roots)),
         // Each route confines itself: the window by the app's own roots, a headless session by its folders.
         McpPlan::Live(options) => (Box::new(live::LiveBackend::new(options)), None),
+        McpPlan::Server => return account::mcp_bridge(io),
     };
     errln!(io, "reissbrett MCP server ({}) on stdio", backend.describe());
     if let Some(r) = &roots {
@@ -314,6 +320,12 @@ fn check(command: &Command) -> CliResult<()> {
         Command::Run(a) if a.strict && !a.out.as_deref().is_some_and(files::save_reports_losses) => {
             return unchecked(&format!("--out {}", a.out.as_deref().unwrap_or("")), ".fig, .penpot and .figcraft output");
         }
+        Command::Files { command: FilesCommand::Export(a) } if a.strict && !files::export_reports_losses(a.format.as_deref(), &a.out) => {
+            return unchecked(&format!("--out {}", a.out), "fig, penpot and xml exports");
+        }
+        Command::Files { command: FilesCommand::Run(a) } if a.strict && !a.out.as_deref().is_some_and(files::save_reports_losses) => {
+            return unchecked(&format!("--out {}", a.out.as_deref().unwrap_or("")), ".fig, .penpot and .figcraft output");
+        }
         _ => {}
     }
     match command {
@@ -391,6 +403,7 @@ mod mcp_roots_tests {
         McpArgs {
             attach: attach.map(str::to_string),
             headless,
+            server: false,
             timeout: None,
             automation_allow_servers: Vec::new(),
             roots: RootArgs { automation_read_root: own(read), automation_write_root: own(write) },

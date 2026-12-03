@@ -208,7 +208,7 @@ workspace, on a thread of its own: one for each account and OAuth client, not fo
 the agent's edits live. The server's MCP has **no** file-system access: its session runs with an
 empty set of automation roots (every path is refused, every network is off) and the one server it
 may join is this one; `open_file` takes a file id, `save_file` and `sync_mappings` don't exist, and
-exports come back as data. (`reissbrett-cli mcp` keeps requiring both automation roots.)
+exports come back as data. (`reissbrett-cli mcp` keeps requiring both automation roots; `reissbrett-cli mcp --server` is a stdio bridge to this endpoint with the CLI's own sign-in, see [cli.md](cli.md), and `reissbrett-cli files render|export|run` work on a file of the account through the same live join.)
 Limits: 1 MiB a request, 24 MiB an answer, 240 requests a minute per token, four workspaces per
 account (the least recently used makes room), 64 in all, 30 idle minutes, 120 seconds to answer.
 `Mcp-Session-Id` is made by `initialize` and repeated on answers, but never required: a request

@@ -351,6 +351,21 @@ impl Accounts {
         Ok(list.iter().filter_map(remote_file).collect())
     }
 
+    /// One MCP message (a request, a notification or a batch) to the server's `/mcp`, as the signed-in
+    /// account: its answer, or `None` when the server only took it (a notification). A call may
+    /// take long (a render), so it is given five minutes.
+    pub fn mcp_request(&self, message: &Value) -> Result<Option<Value>, String> {
+        let bytes = message.to_string().into_bytes();
+        let reply = self
+            .authed(|http, server, token| http.post_bytes(&server.url("/mcp"), Some(token), "application/json", &bytes, Duration::from_secs(300)))?;
+        match reply.status {
+            202 | 204 => Ok(None),
+            _ if reply.ok() => Ok(Some(reply.body)),
+            401 | 403 => Err("the server doesn't let this sign-in use MCP: run `reissbrett-cli login SERVER` again".into()),
+            _ => Err(reply.problem()),
+        }
+    }
+
     /// An access token for the account's server (renewed when it ran out), with the server's
     /// address: what opening the account's files over the live protocol needs.
     pub fn access_token(&self) -> Result<(ServerUrl, String), String> {

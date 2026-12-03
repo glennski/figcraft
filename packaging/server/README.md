@@ -79,6 +79,10 @@ docker exec -it -e REISSBRETT_CLI_ACCOUNT_FILE=/data/cli-account.json reissbrett
 docker exec -e REISSBRETT_CLI_ACCOUNT_FILE=/data/cli-account.json reissbrett reissbrett-cli files list
 ```
 
+With the sign-in the container's CLI works on the files of the account without a window: `files list|create`,
+`files render|export FILE --out …` (written inside the container: mount a folder or use `docker cp`) and
+`files run FILE SCRIPT`, which edits the file live on the server, so the browser shows it at once.
+
 Open the address it prints in your browser, sign in, check the code and press *Allow*. The app is
 listed under *Connected apps* in your account, where you can end it. The sign-in is kept in the
 `/data` volume (the container's user can't write elsewhere); see [`docs/cli.md`](../../docs/cli.md).
