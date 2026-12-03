@@ -5,8 +5,9 @@ name: Lockfile
 # Docs: https://gh.io/actions-lockfile
 on:
   pull_request:
+    branches: [main]
   push:
-    branches: [main, '[0-9]*.[0-9]*.[0-9]*']
+    branches: [main]
   workflow_dispatch:
 
 permissions:

@@ -192,3 +192,116 @@ fn disconnecting_ends_the_session_at_the_server_and_revoking_it_there_ends_the_a
     assert!(err.contains("connect again"), "{err}");
     assert!(app.info().is_none() && !store.exists(), "a sign-in the server ended is forgotten");
 }
+
+/// What a person does with the code a program shows: signs in on the server's page and answers.
+fn person_answers(addr: SocketAddr, decision: &str, code: &reissbrett_collab_net::account::DeviceCode) {
+    let mut b = Browser::new(addr);
+    assert_eq!(b.sign_in("ada@example.com", PASSWORD, "").status, 303);
+    let page = b.get(&format!("/oauth/device?user_code={}", code.user_code));
+    assert_eq!(page.status, 200, "{}", page.text());
+    let mut fields = hidden_fields(&page.text());
+    fields.push(("decision".into(), decision.into()));
+    let refs: Vec<(&str, &str)> = fields.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+    assert_eq!(b.post("/oauth/device", &refs).status, 200);
+}
+
+#[test]
+fn a_program_with_no_browser_signs_in_with_a_code_and_keeps_the_sign_in() {
+    let dir = TempDir::new("desktop-device");
+    let (_server, addr) = serve(&dir);
+    let store = dir.path().join("cli-account.json");
+    let cli = Accounts::new(Some(store.clone()), None);
+    let shown = std::sync::Mutex::new(None);
+    let info = cli
+        .sign_in_device(
+            &format!("http://{addr}"),
+            &|code| {
+                // The code is what the person is told; they answer on another device.
+                assert!(code.verification_uri.ends_with("/oauth/device") && code.user_code.len() == 9, "{code:?}");
+                *shown.lock().unwrap() = Some(code.clone());
+                person_answers(addr, "allow", code);
+            },
+            &|| false,
+            Some(std::time::Duration::from_millis(50)),
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!((info.email.as_str(), info.name.as_str()), ("ada@example.com", "Ada"));
+    // It works like any other sign-in: the account's files, and a sign-in that survives a restart.
+    assert!(cli.files().unwrap().is_empty());
+    let again = Accounts::new(Some(store.clone()), None);
+    assert_eq!(again.info().map(|i| i.email), Some("ada@example.com".to_string()));
+    assert!(again.files().is_ok());
+    // The token the server gave is good at the server, and signing out forgets it here.
+    let (_, access) = again.access_token().unwrap();
+    assert_eq!(request(addr, "GET", "/api/v1/me", &[("Authorization", &format!("Bearer {access}"))], b"").status, 200);
+    again.disconnect();
+    assert!(!store.exists());
+}
+
+#[test]
+fn a_sign_in_with_a_code_the_person_denies_or_the_program_gives_up_keeps_nothing() {
+    let dir = TempDir::new("desktop-device-denied");
+    let (_server, addr) = serve(&dir);
+    let store = dir.path().join("cli-account.json");
+    let cli = Accounts::new(Some(store.clone()), None);
+    let pace = Some(std::time::Duration::from_millis(50));
+    let denied = cli.sign_in_device(&format!("http://{addr}"), &|code| person_answers(addr, "deny", code), &|| false, pace).unwrap_err();
+    assert!(denied.contains("denied"), "{denied}");
+    let gave_up = cli.sign_in_device(&format!("http://{addr}"), &|_| {}, &|| true, pace).unwrap_err();
+    assert!(gave_up.contains("cancelled"), "{gave_up}");
+    assert!(cli.info().is_none() && !store.exists());
+    // A server that isn't one with accounts says so, not "denied".
+    let nothing = cli.sign_in_device("http://127.0.0.1:9", &|_| {}, &|| false, pace).unwrap_err();
+    assert!(nothing.contains("couldn't reach"), "{nothing}");
+}
+
+#[test]
+fn a_file_of_the_account_is_edited_live_from_a_program_with_no_window_and_the_edit_stays_on_the_server() {
+    use reissbrett_collab_net::remote::Remote;
+    let dir = TempDir::new("desktop-remote");
+    let (_server, addr) = serve(&dir);
+    let store = dir.path().join("cli-account.json");
+    let first = Accounts::new(Some(store.clone()), None);
+    first.handle(password(addr, "ada@example.com", PASSWORD)).unwrap();
+    let made = first.files_request(reissbrett_engine::live::FilesReq::Create { name: "Landing".into() }).unwrap();
+    let reissbrett_engine::live::FilesReply::File(file) = made else { panic!("a file") };
+
+    // One program run edits the file by its name and ends.
+    let mut remote = Remote::open(first, "Landing").unwrap();
+    assert_eq!(remote.id, file.id);
+    remote.session.execute("shape.rectangle", &json!({"x": 0, "y": 0, "width": 30, "height": 20, "name": "FromTheCli"})).unwrap();
+    remote.settle();
+    drop(remote);
+
+    // The next run is a new program with only the kept sign-in: it finds the edit, by id this time.
+    let again = Accounts::new(Some(store), None);
+    let remote = Remote::open(again, &file.id).unwrap();
+    assert!(remote.doc().unwrap().nodes().any(|n| n.name == "FromTheCli"));
+
+    // A name nobody has, and a file that isn't there, are told apart from a server that can't be reached.
+    let nobody = Remote::open(Accounts::new(Some(dir.path().join("cli-account.json")), None), "Nothing here").err().unwrap();
+    assert!(nobody.contains("no file"), "{nobody}");
+}
+
+#[test]
+fn the_sign_in_of_a_program_with_a_code_reaches_the_servers_mcp() {
+    let dir = TempDir::new("desktop-mcp-bridge");
+    let (_server, addr) = serve(&dir);
+    let cli = Accounts::new(Some(dir.path().join("cli-account.json")), None);
+    cli.sign_in_device(&format!("http://{addr}"), &|code| person_answers(addr, "allow", code), &|| false, Some(std::time::Duration::from_millis(50)))
+        .unwrap();
+    cli.files_request(reissbrett_engine::live::FilesReq::Create { name: "Landing".into() }).unwrap();
+
+    let init = json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}});
+    let answer = cli.mcp_request(&init).unwrap().unwrap();
+    assert!(answer["result"]["protocolVersion"].is_string(), "{answer}");
+    // A notification is only taken.
+    assert!(cli.mcp_request(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"})).unwrap().is_none());
+    // The account's files are there, with no session id kept from call to call.
+    let listed = cli
+        .mcp_request(&json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "list_files", "arguments": {}}}))
+        .unwrap()
+        .unwrap();
+    assert!(listed.to_string().contains("Landing"), "{listed}");
+}

@@ -182,7 +182,9 @@ is. A client can't make the server put another site's name in a document or a ch
 | `GET /.well-known/oauth-protected-resource` (also `…/mcp`) | RFC 9728 metadata: `resource` is `<base>/mcp`, `authorization_servers`, `scopes_supported` `["mcp"]`, bearer in the header |
 | `POST /oauth/register` | RFC 7591, JSON, **public clients only** (`token_endpoint_auth_method` absent or `none`). One to five redirect URIs (at most 512 bytes each): `https`, or `http` to `localhost`, `127.0.0.1` or `[::1]`; no user information, no fragment. A name (100 characters, whitespace collapsed), scopes, grant and response types it can have. 10 registrations per address per 15 minutes (only kept ones count); at most 500 clients are kept in `oauth-clients.json` (the oldest client nobody holds a credential for makes room, else `503`) |
 | `GET/POST /oauth/authorize` | needs the web session, else `303 /login?next=<the whole request>`. Checks the client, the redirect URI (exact; a loopback URI matches on host, path and query, any port), `response_type=code`, `code_challenge` with `S256` only, scopes the client may have (none asked: all of them), `resource` (when sent: this server's `/mcp` or base). A client or redirect that doesn't check out is told to the person on a page, never redirected to; any other error goes to the client (`error`, `state`, `iss`). The consent page names the client, the account, what each scope means and where the browser goes back to; *Allow*/*Deny* post the same fields with the session's CSRF value. Its CSP lets the form end only at `self` and the client's own origin (a redirect after a form is checked against `form-action`), and it can't be framed |
-| `POST /oauth/token` | form-encoded, errors as RFC 6749 JSON. `authorization_code`: code, `client_id`, `redirect_uri` (as authorized), `code_verifier` (43 to 128 characters). `refresh_token`: the token, `client_id` (the one it was made for), optionally the same `scope`. Any client secret or `Authorization` header is `invalid_client`. 30 failures per address per 15 minutes, then `429` |
+| `POST /oauth/device_authorization` | RFC 8628, form-encoded `client_id` and `scope`: for programs with no browser. Only the pre-registered client `reissbrett-cli` may use it (`unauthorized_client` for any other). Answers `{device_code, user_code (BCDF-GHJK), verification_uri, verification_uri_complete, expires_in: 600, interval: 5}`. 20 requests per address per 15 minutes |
+| `GET/POST /oauth/device` | the page where the person types the user code (needs the web session, else `303 /login?next=…`; `?user_code=` goes straight to the consent page), sees the app and its scopes, and presses *Allow* or *Deny* (CSRF as for `/oauth/authorize`). 10 wrong codes per address per 15 minutes, then `429` |
+| `POST /oauth/token` | form-encoded, errors as RFC 6749 JSON. `authorization_code`: code, `client_id`, `redirect_uri` (as authorized), `code_verifier` (43 to 128 characters). `refresh_token`: the token, `client_id` (the one it was made for), optionally the same `scope`. `urn:ietf:params:oauth:grant-type:device_code`: `device_code`, `client_id`; answers `authorization_pending` (asking again soon after is `slow_down`), `access_denied`, `expired_token`, or the token pair once, with the person's answer given at once (waiting codes live in memory for 10 minutes). Any client secret or `Authorization` header is `invalid_client`. 30 failures per address per 15 minutes, then `429` |
 | `GET /account/connections`, `POST /account/connections/revoke` | the apps the signed-in account allowed (one line per client, with its scopes) and a *Revoke* per client: its access and refresh tokens end and its MCP sessions close |
 
 A code (`fcc_…`) is single use, lives 60 seconds, is kept in memory (hash only) and is bound to
@@ -202,16 +204,18 @@ bearer token with scope `mcp`; without one it answers `401` with `WWW-Authentica
 resource_metadata="<base>/.well-known/oauth-protected-resource"` (plus `error="invalid_token"` for
 a token that is wrong, ran out or was revoked), and `403` `insufficient_scope` for a token without
 `mcp`. Tools act on the token's account only, through a headless engine session (one per MCP
-session, on a thread of its own) that joins the file's live session, so people in the browser see
+workspace, on a thread of its own: one for each account and OAuth client, not for each connection) that joins the file's live session, so people in the browser see
 the agent's edits live. The server's MCP has **no** file-system access: its session runs with an
 empty set of automation roots (every path is refused, every network is off) and the one server it
 may join is this one; `open_file` takes a file id, `save_file` and `sync_mappings` don't exist, and
-exports come back as data. (`reissbrett-cli mcp` keeps requiring both automation roots.)
-Limits: 1 MiB a request, 24 MiB an answer, 240 requests a minute per token, four sessions per
-account (the oldest makes room), 64 in all, 30 idle minutes, 120 seconds to answer. A request
+exports come back as data. (`reissbrett-cli mcp` keeps requiring both automation roots; `reissbrett-cli mcp --server` is a stdio bridge to this endpoint with the CLI's own sign-in, see [cli.md](cli.md), and `reissbrett-cli files render|export|run` work on a file of the account through the same live join.)
+Limits: 1 MiB a request, 24 MiB an answer, 240 requests a minute per token, four workspaces per
+account (the least recently used makes room), 64 in all, 30 idle minutes, 120 seconds to answer.
+`Mcp-Session-Id` is made by `initialize` and repeated on answers, but never required: a request
+without it, or with one the server doesn't know, reaches the app's workspace. A request
 with an `Origin` that isn't the server's is `403` (rebinding), `Accept` must allow
 `application/json`, `Content-Type` must be `application/json`, an `MCP-Protocol-Version` must be one
-`reissbrett-mcp` supports; `GET` is `405`; `DELETE` with the session id ends a session.
+`reissbrett-mcp` supports; `GET` is `405`; `DELETE` is answered `204` and leaves the workspace to its idle end.
 
 **Where files come from.** The MCP tools list, create and open files through
 `web::mcp::AccountFiles` (`list(account)`, `create(account, name)`, `link(account, file, local,
@@ -263,6 +267,9 @@ starts a new session.
   it is one click. *Server URL + email + password* uses `POST /api/v1/session`. Only the refresh
   token is kept (in the settings folder, owner-readable). Commands `account.connect {url}` /
   `account.disconnect` / `account.status` exist in the engine, so automation does the same.
+- **Command line**: `reissbrett-cli login SERVER` signs in with a device code (`POST
+  /oauth/device_authorization`, the person confirms at `/oauth/device`, client `reissbrett-cli`), for
+  places with no browser, such as the server's own container; see [`cli.md`](cli.md#login-server-logout-whoami-files-listcreate).
   Built: see [`connect-account.md`](connect-account.md). The client is tested against this server,
   not a stand-in (`desktop_client_tests.rs`: password sign-in, the browser flow with a person's
   browser played by the test, a restart that renews with a rotated refresh token, the file list,

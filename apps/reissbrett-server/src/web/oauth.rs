@@ -2,10 +2,13 @@
 //! client registration (RFC 7591, public clients only), the authorization endpoint with its
 //! consent page, the token endpoint, and the page where a person sees and ends what they granted.
 //!
-//! Authorization code with PKCE `S256` is the only flow. A code is single use and lives 60 seconds;
-//! one presented twice ends the tokens it made. Tokens are the account store's.
+//! Authorization code with PKCE `S256` is the flow for apps with a browser. A code is single use and
+//! lives 60 seconds; one presented twice ends the tokens it made. The command line has no browser
+//! to come back to, so it signs in with a device code (RFC 8628, [`device`]). Tokens are the
+//! account store's.
 
 pub(crate) mod clients;
+pub(crate) mod device;
 
 use std::net::{IpAddr, SocketAddr};
 use std::path::Path;
@@ -28,6 +31,11 @@ const TOKEN_FAILURES: u32 = 30;
 const REGISTRATIONS: u32 = 10;
 /// Largest registration body taken.
 const MAX_REGISTRATION: usize = 16 << 10;
+/// The token endpoint's `grant_type` for a device code (RFC 8628).
+const DEVICE_GRANT: &str = "urn:ietf:params:oauth:grant-type:device_code";
+/// Device sign-ins an address may start, and wrong user codes it may type, in a window.
+const DEVICE_STARTS: u32 = 20;
+const USER_CODE_FAILURES: u32 = 10;
 
 /// Where this server says it is: the base of every absolute URL it hands out.
 #[derive(Clone, Debug)]
@@ -89,6 +97,7 @@ pub struct OAuth {
     pub(super) origin: Origin,
     registry: Registry,
     codes: Codes,
+    devices: device::Devices,
 }
 
 impl OAuth {
@@ -103,7 +112,7 @@ impl OAuth {
 
     /// The server's clients, from the data directory `dir`.
     pub fn open(dir: &Path) -> OAuth {
-        OAuth { origin: Origin::default(), registry: Registry::open(dir), codes: Codes::default() }
+        OAuth { origin: Origin::default(), registry: Registry::open(dir), codes: Codes::default(), devices: device::Devices::default() }
     }
 }
 
@@ -116,12 +125,22 @@ pub fn handle(cx: &Ctx, req: &Req) -> Option<HttpResponse> {
         ("/oauth/authorize", "GET") => authorize(cx, req),
         ("/oauth/authorize", "POST") => decide(cx, req),
         ("/oauth/token", "POST") => token(cx, req),
+        ("/oauth/device_authorization", "POST") => device_authorization(cx, req),
+        ("/oauth/device", "GET") => device_page(cx, req),
+        ("/oauth/device", "POST") => device_decide(cx, req),
         ("/account/connections", "GET") => connections(cx, req, ""),
         ("/account/connections/revoke", "POST") => revoke(cx, req),
         ("/.well-known/oauth-authorization-server" | "/.well-known/oauth-protected-resource" | "/.well-known/oauth-protected-resource/mcp", _)
-        | ("/oauth/register" | "/oauth/authorize" | "/oauth/token" | "/account/connections" | "/account/connections/revoke", _) => {
-            HttpResponse::text(405, "method not allowed\n")
-        }
+        | (
+            "/oauth/register"
+            | "/oauth/authorize"
+            | "/oauth/token"
+            | "/oauth/device_authorization"
+            | "/oauth/device"
+            | "/account/connections"
+            | "/account/connections/revoke",
+            _,
+        ) => HttpResponse::text(405, "method not allowed\n"),
         _ => return None,
     };
     Some(answer)
@@ -145,10 +164,11 @@ fn authorization_server(cx: &Ctx, req: &Req) -> HttpResponse {
         "authorization_endpoint": format!("{base}/oauth/authorize"),
         "token_endpoint": format!("{base}/oauth/token"),
         "registration_endpoint": format!("{base}/oauth/register"),
+        "device_authorization_endpoint": format!("{base}/oauth/device_authorization"),
         "scopes_supported": SCOPES,
         "response_types_supported": ["code"],
         "response_modes_supported": ["query"],
-        "grant_types_supported": ["authorization_code", "refresh_token"],
+        "grant_types_supported": ["authorization_code", "refresh_token", DEVICE_GRANT],
         "token_endpoint_auth_methods_supported": ["none"],
         "code_challenge_methods_supported": ["S256"],
         "authorization_response_iss_parameter_supported": true,
@@ -438,6 +458,10 @@ fn token(cx: &Ctx, req: &Req) -> HttpResponse {
     if req.http.header("authorization").is_some() || !f.get("client_secret").is_empty() {
         return oauth_error(401, "invalid_client", "this server has public clients only: send client_id, no secret");
     }
+    // Asking again while the person decides is not a failure: it is not counted.
+    if f.get("grant_type") == DEVICE_GRANT {
+        return device_grant(cx, &f, &key, at);
+    }
     let answer = match f.get("grant_type") {
         "authorization_code" => code_grant(cx, &f),
         "refresh_token" => refresh_grant(cx, &f),
@@ -508,6 +532,143 @@ fn refresh_grant(cx: &Ctx, f: &Pairs) -> Result<HttpResponse, HttpResponse> {
         Err(e) => {
             log::error!("can't refresh: {e}");
             Err(oauth_error(500, "server_error", "the server couldn't make a token"))
+        }
+    }
+}
+
+// ---------- device codes ----------
+
+/// Step one for a program with no browser: it asks for a device code and a user code.
+fn device_authorization(cx: &Ctx, req: &Req) -> HttpResponse {
+    let (key, at) = (format!("device-start:{}", req.http.client), now());
+    if cx.throttle.blocked(&key, DEVICE_STARTS, at) {
+        return oauth_error(429, "slow_down", "too many sign-ins started; wait a few minutes");
+    }
+    let f = match form(req.http) {
+        Ok(f) => f,
+        Err(_) => return oauth_error(400, "invalid_request", "send application/x-www-form-urlencoded"),
+    };
+    cx.throttle.fail(&key, at);
+    let Some(client) = cx.oauth.registry.get(f.get("client_id")).filter(Client::takes_device_codes) else {
+        return oauth_error(400, "unauthorized_client", "this app can't sign in with a device code");
+    };
+    let allowed = parse_scope(&client.scope).unwrap_or_default();
+    let scope = match f.get("scope").trim() {
+        "" => allowed,
+        asked => match parse_scope(asked).filter(|s| !s.is_empty() && s.iter().all(|x| allowed.contains(x))) {
+            Some(s) => s,
+            None => return oauth_error(400, "invalid_scope", "unknown scope, or one this app may not ask for"),
+        },
+    };
+    let (device, user) = match cx.oauth.devices.start(&client.id, &scope.join(" "), at) {
+        Ok(c) => c,
+        Err(why) => return oauth_error(503, "temporarily_unavailable", &why),
+    };
+    let base = cx.oauth.origin.base(req.http);
+    json_response(
+        200,
+        &json!({
+            "device_code": device,
+            "user_code": user,
+            "verification_uri": format!("{base}/oauth/device"),
+            "verification_uri_complete": format!("{base}/oauth/device?user_code={}", percent_encode(&user)),
+            "expires_in": device::LIFE,
+            "interval": device::INTERVAL,
+        }),
+    )
+}
+
+/// The page where the person types, or is shown, the user code, and allows or denies it.
+fn device_page(cx: &Ctx, req: &Req) -> HttpResponse {
+    let Some(who) = &req.who else { return sign_in_first(req) };
+    let q = Pairs::parse(&req.http.query);
+    let typed = q.get("user_code").trim();
+    if typed.is_empty() {
+        return device_form("");
+    }
+    let (key, at) = (format!("user-code:{}", req.http.client), now());
+    if cx.throttle.blocked(&key, USER_CODE_FAILURES, at) {
+        return page(429, "Wait a moment", &error("Too many wrong codes. Wait a few minutes and try again."));
+    }
+    match cx.oauth.devices.show(typed, at) {
+        Some(shown) => device_consent(cx, who, typed, &shown),
+        None => {
+            cx.throttle.fail(&key, at);
+            device_form("That code isn't right, or it ran out. Start again in the app that showed it.")
+        }
+    }
+}
+
+fn device_form(said: &str) -> HttpResponse {
+    let body = format!(
+        "{}<p>Type the code your app shows.</p><form method=\"get\" action=\"/oauth/device\">\
+         <input name=\"user_code\" autocomplete=\"off\" autocapitalize=\"characters\" spellcheck=\"false\" placeholder=\"ABCD-EFGH\" autofocus> \
+         <div class=\"actions\"><button type=\"submit\">Continue</button></div></form>",
+        notice(said)
+    );
+    page(200, "Connect an app", &body)
+}
+
+fn device_consent(cx: &Ctx, who: &Who, code: &str, shown: &device::Shown) -> HttpResponse {
+    let scopes: String =
+        parse_scope(&shown.scope).unwrap_or_default().iter().map(|s| format!("<li><span>{}</span></li>", escape(&scope_line(s)))).collect();
+    let body = format!(
+        "<p><strong>{name}</strong> asks to use {PRODUCT_NAME} as {account}.</p><ul class=\"scopes\">{scopes}</ul>\
+         <p>Only allow it if the code <strong>{code}</strong> is the one the app shows now. You can end this any time under \
+         <a href=\"/account/connections\">connected apps</a>.</p>\
+         <form method=\"post\" action=\"/oauth/device\">{csrf}{field}\
+         <div class=\"actions\"><button type=\"submit\" name=\"decision\" value=\"allow\">Allow</button> \
+         <button class=\"plain\" type=\"submit\" name=\"decision\" value=\"deny\">Deny</button></div></form>",
+        name = escape(&cx.oauth.registry.name_of(&shown.client)),
+        account = escape(&who.account.email),
+        code = escape(&device::display(code)),
+        csrf = hidden("csrf", &csrf_of(&who.token)),
+        field = hidden("user_code", code),
+    );
+    page(200, "Allow access?", &body)
+}
+
+fn device_decide(cx: &Ctx, req: &Req) -> HttpResponse {
+    let f = match form(req.http) {
+        Ok(f) => f,
+        Err(r) => return r,
+    };
+    let Some(who) = &req.who else { return page(403, "Sign in first", &error("Your session ended. Start again from the app.")) };
+    if !same_secret(&csrf_of(&who.token), f.get("csrf")) {
+        return page(403, "Not allowed", &error("The form expired. Start again from the app."));
+    }
+    let allow = f.get("decision") == "allow";
+    if !cx.oauth.devices.decide(f.get("user_code"), &who.account.id, allow, now()) {
+        return device_form("That code isn't right, or it ran out. Start again in the app that showed it.");
+    }
+    log::info!("event=oauth_device_{} account={}", if allow { "allowed" } else { "denied" }, who.account.id);
+    let said = if allow { "Done. You can go back to the app." } else { "Nothing was shared." };
+    page(200, if allow { "Connected" } else { "Not connected" }, &format!("<p>{said}</p>"))
+}
+
+/// Step three: the program asks whether the person answered.
+fn device_grant(cx: &Ctx, f: &Pairs, key: &str, at: u64) -> HttpResponse {
+    use device::Polled;
+    match cx.oauth.devices.poll(f.get("device_code"), f.get("client_id"), at) {
+        Polled::Pending => oauth_error(400, "authorization_pending", "the person hasn't answered yet"),
+        Polled::SlowDown => oauth_error(400, "slow_down", "ask less often"),
+        Polled::Denied => oauth_error(400, "access_denied", "the person said no"),
+        Polled::Expired => {
+            cx.throttle.fail(key, at);
+            oauth_error(400, "expired_token", "the code is wrong or ran out: start again")
+        }
+        Polled::Allowed { account, client, scope } => {
+            let Some(account) = cx.accounts.by_id(&account) else { return oauth_error(400, "invalid_grant", "the account is gone") };
+            match cx.accounts.issue_scoped(&account, &client, &scope, at) {
+                Ok(pair) => {
+                    log::info!("event=oauth_token account={} client={client} flow=device", account.id);
+                    pair_response(&pair, &scope)
+                }
+                Err(e) => {
+                    log::error!("can't issue tokens: {e}");
+                    oauth_error(500, "server_error", "the server couldn't make a token")
+                }
+            }
         }
     }
 }

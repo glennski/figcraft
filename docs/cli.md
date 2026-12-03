@@ -349,6 +349,72 @@ the flag). That flag only permits those commands, to the named server. Other net
 the flag, all network commands remain disabled as well. See [Confining file access](mcp.md#confining-file-access).
 The one-shot `run` has no network link.
 
+### `login <server>`, `logout`, `whoami`, `files list|create|render|export|run`
+
+The command line can sign in to a [`reissbrett-server`](server.md) account and use its files. It
+does not need a browser on the machine it runs on, so it works in a container.
+
+```sh
+reissbrett-cli login reissbrett.example.com
+# To sign in, open https://reissbrett.example.com/oauth/device on any device and enter the code
+#     BCDF-GHJK
+# Signed in as Ada <ada@example.com> on https://reissbrett.example.com
+reissbrett-cli whoami          # asks the server, which also renews an expired sign-in
+reissbrett-cli files list      # id, name, size; --json for scripts
+reissbrett-cli files create "Landing page"
+reissbrett-cli files render "Landing page" --out landing.png --scale 2
+reissbrett-cli files export "Landing page" --out assets/ --format svg
+reissbrett-cli files run "Landing page" script.json
+reissbrett-cli logout
+```
+
+`login` uses a device code ([RFC 8628](https://www.rfc-editor.org/rfc/rfc8628)): open the address
+on any device, sign in as you always do, check that the code is the one the command shows and press
+*Allow*. The command waits up to ten minutes. The app shows up as *Reißbrett command line* under
+*Connected apps* in your account, where you can end it at any time; `logout` ends it from here
+(the server forgets the sign-in, then this computer does).
+
+Only the refresh token is kept, in `cli-account.json` of the settings folder (`REISSBRETT_CONFIG_DIR`
+moves it) or in the file `REISSBRETT_CLI_ACCOUNT_FILE` names, readable by you alone. It is a file of
+its own, not the desktop app's, so the two never race for a token the server rotates. In the
+server's Docker image the settings folder is not writable by the unprivileged user, so keep the
+file in the data volume:
+
+```sh
+docker exec -it -e REISSBRETT_CLI_ACCOUNT_FILE=/data/cli-account.json reissbrett \
+  reissbrett-cli login http://127.0.0.1:47900
+```
+
+Exit status: 0 on success, 1 when the server refuses, can't be reached or you aren't signed in.
+
+**Working on a server file.** A file of the account lives on the server as a live session, not as a
+download, so `files render`, `files export` and `files run` open it the way the apps do and work on
+it there. `FILE` is the file's id or its exact name (a name two files share is refused: give the id).
+`files render` and `files export` take the options of `render` and `export` (`--out`, `--scale`,
+`--page`, `--node`, `--format`, the PDF and `--strict` options) and read the file as it is at that
+moment; they change nothing. `files run FILE SCRIPT` runs a script of the `run` kind as one
+all-or-nothing step **on the file itself**: every edit is saved on the server as it is made, anyone
+with the file open sees it at once, and the command waits a moment before it ends so the last edits
+are on their way. `--out` also writes a copy of the result to this computer (by extension, like
+`run --out`). A script that fails changes nothing. Each of them prints `opened NAME (id)` on the
+diagnostics stream first; the results are the same lines `run`, `render` and `export` print.
+Local files they write stay inside `--automation-write-root` when you pass one.
+
+```sh
+reissbrett-cli files run "Landing page" script.json --out backup.figcraft
+```
+
+**`mcp --server`: MCP over stdio for the account.** An AI client that only speaks stdio (it starts
+a command and talks to it) can use the account's files through `reissbrett-cli mcp --server`: each
+message goes to the server's `/mcp` as the account `login` signed in to, and the answer comes back
+on stdout. It needs no automation roots, because nothing on this computer is reachable through it;
+the files are the account's, opened as in [MCP over HTTP](mcp.md#mcp-over-http-on-the-server). A
+client that speaks MCP over HTTP needs no CLI at all: give it `https://SERVER/mcp`.
+
+```json
+{"mcpServers": {"reissbrett": {"command": "/path/to/reissbrett-cli", "args": ["mcp", "--server"]}}}
+```
+
 ### `plugin publish <folder> --server ws://host:port/[?key=KEY] [--key KEY]`
 
 Publishes a plugin folder (`figcraft-plugin.json`, the module its `main` names, an optional `assets/`

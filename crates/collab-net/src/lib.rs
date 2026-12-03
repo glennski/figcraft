@@ -49,6 +49,8 @@ pub mod manage;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod net;
 #[cfg(not(target_arch = "wasm32"))]
+pub mod remote;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod replicas;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod tls;

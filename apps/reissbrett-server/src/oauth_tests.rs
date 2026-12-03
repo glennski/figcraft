@@ -57,9 +57,14 @@ pub(crate) fn request(addr: SocketAddr, method: &str, target: &str, headers: &[(
     let mut s = TcpStream::connect(addr).unwrap();
     s.set_read_timeout(Some(Duration::from_secs(60))).unwrap();
     s.write_all(req.as_bytes()).unwrap();
-    s.write_all(body).unwrap();
+    // A server that refuses a body as too large answers and closes before the end of it: the
+    // answer is still there to read (a reset after it may cost the read its tail).
+    let sent = s.write_all(body);
     let mut bytes = Vec::new();
-    s.read_to_end(&mut bytes).unwrap();
+    let read = s.read_to_end(&mut bytes);
+    if sent.is_err() && bytes.is_empty() {
+        panic!("the server closed without answering: {sent:?} {read:?}");
+    }
     let Some(end) = bytes.windows(4).position(|w| w == b"\r\n\r\n") else { return Resp { status: 0, headers: Vec::new(), body: bytes } };
     let head = String::from_utf8_lossy(&bytes[..end]).into_owned();
     let mut lines = head.split("\r\n");
@@ -249,7 +254,7 @@ fn the_metadata_documents_say_what_a_client_needs_to_find_everything() {
     assert_eq!(m["code_challenge_methods_supported"], json!(["S256"]));
     assert_eq!(m["response_types_supported"], json!(["code"]));
     assert_eq!(m["token_endpoint_auth_methods_supported"], json!(["none"]));
-    assert_eq!(m["grant_types_supported"], json!(["authorization_code", "refresh_token"]));
+    assert_eq!(m["grant_types_supported"], json!(["authorization_code", "refresh_token", "urn:ietf:params:oauth:grant-type:device_code"]));
     assert_eq!(m["scopes_supported"], json!(["files", "mcp"]));
     for path in ["/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"] {
         let p = request(server.addr(), "GET", path, &[], b"").json();
@@ -655,4 +660,95 @@ fn the_desktop_app_is_registered_with_loopback_redirects() {
     // Wrong grant types and methods.
     assert_eq!(token(addr, &[("grant_type", "password"), ("username", "ada")]).json()["error"], "unsupported_grant_type");
     assert_eq!(request(addr, "GET", "/oauth/token", &[], b"").status, 405);
+}
+
+const CLI: &str = "reissbrett-cli";
+
+fn device_start(addr: SocketAddr, client: &str, scope: &str) -> Resp {
+    let body = form_body(&[("client_id", client), ("scope", scope)]);
+    request(addr, "POST", "/oauth/device_authorization", &[("Content-Type", "application/x-www-form-urlencoded")], body.as_bytes())
+}
+
+fn device_poll(addr: SocketAddr, client: &str, device: &str) -> Resp {
+    token(addr, &[("grant_type", "urn:ietf:params:oauth:grant-type:device_code"), ("device_code", device), ("client_id", client)])
+}
+
+/// The person's answer on the verification page, signed in as Ada.
+fn device_answer(b: &mut Browser, user_code: &str, decision: &str) -> Resp {
+    let page = b.get(&format!("/oauth/device?user_code={user_code}"));
+    assert_eq!(page.status, 200, "{}", page.text());
+    let mut fields = hidden_fields(&page.text());
+    fields.push(("decision".into(), decision.into()));
+    let refs: Vec<(&str, &str)> = fields.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+    b.post("/oauth/device", &refs)
+}
+
+#[test]
+fn a_program_with_no_browser_signs_in_with_a_device_code() {
+    let dir = TempDir::new("oauth-device");
+    let (server, _cfg) = serve(&dir);
+    let addr = server.addr();
+    let meta = request(addr, "GET", "/.well-known/oauth-authorization-server", &[], b"").json();
+    assert!(meta["device_authorization_endpoint"].as_str().unwrap().ends_with("/oauth/device_authorization"));
+    let started = device_start(addr, CLI, "files mcp");
+    assert_eq!(started.status, 200, "{}", started.text());
+    let s = started.json();
+    let (device, user) = (s["device_code"].as_str().unwrap(), s["user_code"].as_str().unwrap());
+    assert!(s["verification_uri_complete"].as_str().unwrap().contains(user));
+    // Nobody has answered yet.
+    let waiting = device_poll(addr, CLI, device);
+    assert_eq!((waiting.status, waiting.json()["error"].as_str()), (400, Some("authorization_pending")));
+    // The person signs in on the server's page and sees what is asked for.
+    let mut b = Browser::new(addr);
+    assert_eq!(b.sign_in("ada@example.com", PASSWORD, "").status, 303);
+    let page = b.get(&format!("/oauth/device?user_code={user}")).text();
+    assert!(page.contains("Reißbrett command line") && page.contains(user), "{page}");
+    let done = device_answer(&mut b, user, "allow");
+    assert_eq!(done.status, 200, "{}", done.text());
+    // The program now gets a pair that works like any other: it refreshes, and ends with its app.
+    let got = device_poll(addr, CLI, device);
+    assert_eq!(got.status, 200, "{}", got.text());
+    let pair = got.json();
+    assert_eq!(pair["scope"], "files mcp");
+    let refreshed = token(addr, &[("grant_type", "refresh_token"), ("refresh_token", pair["refresh_token"].as_str().unwrap()), ("client_id", CLI)]);
+    assert_eq!(refreshed.status, 200, "{}", refreshed.text());
+    // An answer is given once.
+    assert_eq!(device_poll(addr, CLI, device).json()["error"], "expired_token");
+    // The person sees it under their connected apps.
+    assert!(b.get("/account/connections").text().contains("Reißbrett command line"));
+}
+
+#[test]
+fn a_device_code_needs_the_person_and_is_refused_to_what_may_not_use_it() {
+    let dir = TempDir::new("oauth-device-refused");
+    let (server, _cfg) = serve(&dir);
+    let addr = server.addr();
+    let s = device_start(addr, CLI, "files").json();
+    let (device, user) = (s["device_code"].as_str().unwrap().to_string(), s["user_code"].as_str().unwrap().to_string());
+    // Signed out, the page sends the person to sign in first; the answer can't be posted either.
+    let anon = request(addr, "GET", &format!("/oauth/device?user_code={user}"), &[], b"");
+    assert_eq!(anon.status, 303);
+    assert!(anon.location().starts_with("/login"), "{}", anon.location());
+    assert_eq!(request(addr, "POST", "/oauth/device", &[("Content-Type", "application/x-www-form-urlencoded")], b"decision=allow").status, 403);
+    // The person can say no.
+    let mut b = Browser::new(addr);
+    assert_eq!(b.sign_in("ada@example.com", PASSWORD, "").status, 303);
+    assert_eq!(device_answer(&mut b, &user, "deny").status, 200);
+    assert_eq!(device_poll(addr, CLI, &device).json()["error"], "access_denied");
+    // Another app's code is no use to the command line, and an app that registered may not ask.
+    let other = register(addr, REDIRECT);
+    assert_eq!(device_start(addr, &other, "files").json()["error"], "unauthorized_client");
+    let mine = device_start(addr, CLI, "files").json();
+    assert_eq!(device_poll(addr, &other, mine["device_code"].as_str().unwrap()).json()["error"], "expired_token");
+    assert_eq!(device_start(addr, CLI, "everything").json()["error"], "invalid_scope");
+    // Asking again at once, while nobody has answered, is told to wait.
+    let waiting = device_start(addr, CLI, "files").json();
+    let d = waiting["device_code"].as_str().unwrap();
+    assert_eq!(device_poll(addr, CLI, d).json()["error"], "authorization_pending");
+    assert_eq!(device_poll(addr, CLI, d).json()["error"], "slow_down");
+    // Last, because it blocks the address for a while: a wrong code is told so, and typing many of
+    // them is stopped.
+    assert!(b.get("/oauth/device?user_code=BBBB-BBBB").text().contains("t right, or it ran out"));
+    let statuses: Vec<u16> = (0..14).map(|_| b.get("/oauth/device?user_code=CCCC-CCCC").status).collect();
+    assert!(statuses.contains(&429), "{statuses:?}");
 }

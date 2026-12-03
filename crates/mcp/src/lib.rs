@@ -29,7 +29,7 @@ pub use headless::Headless;
 pub use prompts::{PROMPTS, PromptArg, PromptDef};
 pub use resources::{COMMAND_TEMPLATE, COMMANDS_URI, DOC_URI, NODE_TEMPLATE};
 pub use server::{Extension, INSTRUCTIONS, PROTOCOL_VERSION, SUPPORTED_VERSIONS, Server};
-pub use tools::{TOOL_NAMES, ToolResult, call_tool, tool_definitions};
+pub use tools::{DOCUMENT_TOOLS, TOOL_NAMES, ToolResult, call_tool, tool_definitions};
 
 /// Width and height of a PNG from its IHDR chunk.
 pub fn png_size(bytes: &[u8]) -> Option<(u32, u32)> {

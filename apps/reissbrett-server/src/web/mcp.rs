@@ -1,12 +1,17 @@
 //! `/mcp`: MCP over HTTP (the Streamable HTTP transport, JSON responses only).
 //!
 //! Every request carries a bearer access token with scope `mcp`; the tools act on that token's
-//! account, never on another's. `initialize` starts a session (`Mcp-Session-Id`): a headless engine
-//! session on a thread of its own (the engine isn't `Send`), run through [`reissbrett_mcp::Server`].
-//! It has no file system at all: [`Roots`] with no folder refuse every path, and the one network it
-//! may reach is this server, to join the account's files, so people in the browser see what the
-//! agent does as it happens. A session ends after it has been idle for half an hour, when its
-//! client says so (`DELETE`), or when the person ends the app's access.
+//! account, never on another's. What an agent has open lives in a *workspace*, one for each
+//! account and app (OAuth client): a headless engine session on a thread of its own (the engine
+//! isn't `Send`), run through [`reissbrett_mcp::Server`]. It does not belong to a connection: a
+//! client that sends `initialize` again, leaves out `Mcp-Session-Id`, sends one the server doesn't
+//! know or ends its "session" with `DELETE` finds the same workspace and its open files. Many
+//! clients do one of these on every call, so nothing may hang on the header. The workspace has no
+//! file system at all: [`Roots`] with no folder refuse every path, and the one network it may reach
+//! is this server, to join the account's files, so people in the browser see what the agent does
+//! as it happens. A workspace ends after it has been idle for half an hour (the files stay as they
+//! are on the server), when a newer one of the account's apps takes its place, or when the person
+//! ends the app's access.
 
 mod tools;
 
@@ -108,10 +113,10 @@ impl AccountFiles for NoFiles {
     }
 }
 
-/// Most MCP sessions one account holds (a new one makes the least recently used go), and in all.
+/// Most workspaces one account holds (a new one makes the least recently used go), and in all.
 const PER_ACCOUNT: usize = 4;
 const IN_ALL: usize = 64;
-/// A session with no request for this long ends.
+/// A workspace with no request for this long ends.
 const IDLE: u64 = 30 * 60;
 /// Longest a request waits for its answer.
 const ANSWER: Duration = Duration::from_secs(120);
@@ -126,29 +131,35 @@ struct Job {
     answer: Sender<Option<String>>,
 }
 
+/// One workspace: what an account's app has open.
 struct Entry {
-    id: String,
     account: String,
+    /// The OAuth client (the app) it belongs to.
     client: String,
-    /// What its access token hangs on ([`Granted::family`]): the session ends with it.
+    /// What its access token hangs on ([`Granted::family`]): the workspace ends with it.
     origin: String,
     jobs: Sender<Job>,
     last: u64,
 }
 
-/// The sessions, the files they act on and how often each token asks.
+/// The workspaces, the files they act on and how often each token asks.
 pub struct Mcp {
-    sessions: Mutex<Vec<Entry>>,
+    workspaces: Mutex<Vec<Entry>>,
     rate: Mutex<HashMap<String, (u64, u32)>>,
     files: Arc<dyn AccountFiles>,
-    /// Where the server listens, as this machine reaches it (`None`: no sessions start).
+    /// Where the server listens, as this machine reaches it (`None`: no workspaces start).
     local: Option<SocketAddr>,
 }
 
 impl Default for Mcp {
     fn default() -> Self {
-        Mcp { sessions: Mutex::new(Vec::new()), rate: Mutex::new(HashMap::new()), files: Arc::new(NoFiles), local: None }
+        Mcp { workspaces: Mutex::new(Vec::new()), rate: Mutex::new(HashMap::new()), files: Arc::new(NoFiles), local: None }
     }
+}
+
+/// A short, harmless handle for the log: the first characters of an id.
+fn short(id: &str) -> &str {
+    id.get(..8).unwrap_or(id)
 }
 
 impl Mcp {
@@ -157,21 +168,28 @@ impl Mcp {
         Mcp { files, local: Some(local), ..Mcp::default() }
     }
 
-    /// End the sessions `account` has through `client`.
+    /// End the workspaces `account` has through `client`.
     pub fn close_client(&self, account: &str, client: &str) {
-        self.sessions.lock().unwrap_or_else(PoisonError::into_inner).retain(|e| !(e.account == account && e.client == client));
+        self.workspaces.lock().unwrap_or_else(PoisonError::into_inner).retain(|e| !(e.account == account && e.client == client));
     }
 
-    /// End the sessions whose access has ended (signed out, the app's access removed, the password
-    /// changed, the account gone): their threads, and the files they have open, go with them.
+    /// End the workspaces whose access has ended (signed out, the app's access removed, the
+    /// password changed, the account gone): their threads, and the files they have open, go with
+    /// them.
     pub fn end_revoked(&self, accounts: &Accounts, at: u64) {
-        let mut g = self.sessions.lock().unwrap_or_else(PoisonError::into_inner);
-        g.retain(|e| accounts.origin_account(&e.origin, at).as_deref() == Some(e.account.as_str()));
+        let mut g = self.workspaces.lock().unwrap_or_else(PoisonError::into_inner);
+        g.retain(|e| {
+            let live = accounts.origin_account(&e.origin, at).as_deref() == Some(e.account.as_str());
+            if !live {
+                log::info!("MCP workspace of account {} ended: its access ended", short(&e.account));
+            }
+            live
+        });
     }
 
-    /// Sessions open now.
+    /// Workspaces open now.
     pub fn open_sessions(&self) -> usize {
-        self.sessions.lock().unwrap_or_else(PoisonError::into_inner).len()
+        self.workspaces.lock().unwrap_or_else(PoisonError::into_inner).len()
     }
 
     /// Whether the token `key` (a hash) may make another request this minute.
@@ -188,33 +206,41 @@ impl Mcp {
         e.1 <= PER_MINUTE
     }
 
-    /// Where requests for session `id` of `account` go, when it is the account's and is open.
-    fn jobs_of(&self, id: &str, account: &str, at: u64) -> Option<Sender<Job>> {
-        let mut g = self.sessions.lock().unwrap_or_else(PoisonError::into_inner);
-        g.retain(|e| at.saturating_sub(e.last) < IDLE);
-        let e = g.iter_mut().find(|e| e.id == id && e.account == account)?;
-        e.last = at;
-        Some(e.jobs.clone())
+    /// End the workspace of `account` and `client` that `jobs` belongs to (its thread has stopped).
+    fn drop_dead(&self, account: &str, client: &str) {
+        self.workspaces.lock().unwrap_or_else(PoisonError::into_inner).retain(|e| !(e.account == account && e.client == client));
     }
 
-    fn forget(&self, id: &str) {
-        self.sessions.lock().unwrap_or_else(PoisonError::into_inner).retain(|e| e.id != id);
-    }
-
-    /// Start a session for `who`, which `client` made: its id.
-    fn start(&self, accounts: &Accounts, granted: &Granted, display: &str, at: u64) -> Result<String, HttpResponse> {
+    /// Where requests for the workspace of `granted`'s account and app go: the one it has, or a new
+    /// one. `display` names its agent (a new workspace only); the flag says it is new.
+    fn workspace(&self, accounts: &Accounts, granted: &Granted, display: &str, at: u64) -> Result<(Sender<Job>, bool), HttpResponse> {
         let who = &granted.account;
         let Some(local) = self.local else { return Err(HttpResponse::text(503, "MCP isn't set up on this server\n")) };
-        let id = random_id().map_err(|_| HttpResponse::text(500, "no random numbers\n"))?;
-        let mut g = self.sessions.lock().unwrap_or_else(PoisonError::into_inner);
-        g.retain(|e| at.saturating_sub(e.last) < IDLE);
-        // The account's oldest idle session makes room for a new one.
+        let mut g = self.workspaces.lock().unwrap_or_else(PoisonError::into_inner);
+        g.retain(|e| {
+            let fresh = at.saturating_sub(e.last) < IDLE;
+            if !fresh {
+                log::info!("MCP workspace of account {} ended: idle", short(&e.account));
+            }
+            fresh
+        });
+        if let Some(e) = g.iter_mut().find(|e| e.account == who.id && e.client == granted.client) {
+            if e.origin == granted.family {
+                e.last = at;
+                return Ok((e.jobs.clone(), false));
+            }
+            // The person allowed the app again: what it holds hangs on the old access.
+            let (account, client) = (e.account.clone(), e.client.clone());
+            g.retain(|e| !(e.account == account && e.client == client));
+        }
+        // The account's least recently used workspace makes room for a new one.
         while g.iter().filter(|e| e.account == who.id).count() >= PER_ACCOUNT {
             let Some(oldest) = g.iter().enumerate().filter(|(_, e)| e.account == who.id).min_by_key(|(_, e)| e.last).map(|(i, _)| i) else { break };
+            log::info!("MCP workspace of account {} ended: the account's limit of {PER_ACCOUNT}", short(&who.id));
             g.remove(oldest);
         }
         if g.len() >= IN_ALL {
-            return Err(HttpResponse::text(503, "too many MCP sessions on this server; try again later\n"));
+            return Err(HttpResponse::text(503, "too many MCP workspaces on this server; try again later\n"));
         }
         let (jobs, inbox) = channel();
         let hello = accounts.agent_token(who, &granted.family, at).map_err(|e| {
@@ -226,8 +252,9 @@ impl Mcp {
             log::error!("can't start an MCP session: {e}");
             HttpResponse::text(500, "can't start a session\n")
         })?;
-        g.push(Entry { id: id.clone(), account: who.id.clone(), client: granted.client.clone(), origin: granted.family.clone(), jobs, last: at });
-        Ok(id)
+        log::info!("MCP workspace started for account {} (app {})", short(&who.id), short(&granted.client));
+        g.push(Entry { account: who.id.clone(), client: granted.client.clone(), origin: granted.family.clone(), jobs: jobs.clone(), last: at });
+        Ok((jobs, true))
     }
 }
 
@@ -256,13 +283,23 @@ fn run_session(inbox: &Receiver<Job>, env: &Env) {
     }
 }
 
-/// Run `line` on a session's thread.
-fn ask(jobs: &Sender<Job>, line: String) -> Result<Option<String>, HttpResponse> {
+/// Why a request got no answer from its workspace.
+enum Unanswered {
+    /// The workspace's thread has stopped.
+    Ended,
+    Slow,
+}
+
+/// Run `line` on a workspace's thread.
+fn ask(jobs: &Sender<Job>, line: String) -> Result<Option<String>, Unanswered> {
     let (answer, reply) = channel();
     if jobs.send(Job { line, answer }).is_err() {
-        return Err(HttpResponse::text(404, "the session ended\n"));
+        return Err(Unanswered::Ended);
     }
-    reply.recv_timeout(ANSWER).map_err(|_| HttpResponse::text(503, "the session took too long to answer\n"))
+    reply.recv_timeout(ANSWER).map_err(|e| match e {
+        std::sync::mpsc::RecvTimeoutError::Timeout => Unanswered::Slow,
+        std::sync::mpsc::RecvTimeoutError::Disconnected => Unanswered::Ended,
+    })
 }
 
 pub fn handle(cx: &Ctx, req: &Req) -> Option<HttpResponse> {
@@ -367,63 +404,67 @@ fn post(cx: &Ctx, req: &Req) -> HttpResponse {
     let Ok(body) = serde_json::from_slice::<Value>(&req.http.body) else { return rpc_error(400, -32700, "the body isn't JSON") };
     let at = now();
     cx.mcp.end_revoked(&cx.accounts, at);
-    let (jobs, session) = if is_initialize(&body) {
-        let name = cx.oauth.registry_name(&granted.client);
-        match cx.mcp.start(&cx.accounts, &granted, &name.unwrap_or_else(|| client_title(&body)), at) {
-            Ok(id) => (cx.mcp.jobs_of(&id, &granted.account.id, at), Some(id)),
-            Err(r) => return r,
-        }
-    } else {
-        let id = req.http.header("mcp-session-id").map(str::trim).unwrap_or_default();
-        if id.is_empty() {
-            return rpc_error(400, -32600, "send initialize first and the Mcp-Session-Id it answers with");
-        }
-        (cx.mcp.jobs_of(id, &granted.account.id, at), None)
-    };
-    let Some(jobs) = jobs else { return rpc_error(404, -32600, "no such session (it may have ended): send initialize again") };
+    let initialize = is_initialize(&body);
+    let sent = req.http.header("mcp-session-id").map(str::trim).filter(|s| !s.is_empty());
+    let display = cx.oauth.registry_name(&granted.client).unwrap_or_else(|| client_title(&body));
     let line = String::from_utf8_lossy(&req.http.body).into_owned();
-    answer(cx, ask(&jobs, line), session.as_deref(), &body)
+    // A workspace whose thread stopped (idle, at the same moment) is replaced once.
+    let mut said = Err(Unanswered::Ended);
+    for _ in 0..2 {
+        let (jobs, created) = match cx.mcp.workspace(&cx.accounts, &granted, &display, at) {
+            Ok(w) => w,
+            Err(r) => return r,
+        };
+        log::debug!(
+            "MCP request from app {}: initialize {initialize}, session header {}, workspace {}",
+            short(&granted.client),
+            if sent.is_some() { "sent" } else { "missing" },
+            if created { "new" } else { "reused" }
+        );
+        said = ask(&jobs, line.clone());
+        if !matches!(said, Err(Unanswered::Ended)) {
+            break;
+        }
+        cx.mcp.drop_dead(&granted.account.id, &granted.client);
+    }
+    answer(said, initialize, sent, &body)
 }
 
-/// The HTTP answer to what a session said.
-fn answer(cx: &Ctx, said: Result<Option<String>, HttpResponse>, started: Option<&str>, body: &Value) -> HttpResponse {
-    let said = match said {
+/// The HTTP answer to what a workspace said. The session id is a courtesy to clients that want
+/// one: `initialize` makes a new one, any other answer repeats the one the request carried.
+fn answer(said: Result<Option<String>, Unanswered>, initialize: bool, sent: Option<&str>, body: &Value) -> HttpResponse {
+    let text = match said {
         Ok(s) => s,
-        Err(r) => {
-            if let Some(id) = started {
-                cx.mcp.forget(id);
-            }
-            return r;
+        Err(Unanswered::Ended) => return HttpResponse::text(503, "the workspace ended; try again\n"),
+        Err(Unanswered::Slow) => {
+            return HttpResponse::text(503, "the workspace is still busy with an earlier call; ask workspace_status, then try again\n");
         }
     };
-    let Some(text) = said else { return HttpResponse::new(202, "text/plain; charset=utf-8", "") };
+    let Some(text) = text else { return HttpResponse::new(202, "text/plain; charset=utf-8", "") };
     let text = if text.len() > MAX_ANSWER {
         let id = body.get("id").cloned().unwrap_or(Value::Null);
         json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32603, "message": "the answer is too large to send: ask for less"}}).to_string()
     } else {
         text
     };
-    let ok = started.is_some() && serde_json::from_str::<Value>(&text).is_ok_and(|v| v.get("result").is_some());
-    let r = HttpResponse::new(200, "application/json", text);
-    match started {
-        Some(id) if ok => r.with("Mcp-Session-Id", id),
-        Some(id) => {
-            cx.mcp.forget(id);
-            r
-        }
+    let r = HttpResponse::new(200, "application/json", text.clone());
+    if initialize && serde_json::from_str::<Value>(&text).is_ok_and(|v| v.get("result").is_some()) {
+        return match random_id() {
+            Ok(id) => r.with("Mcp-Session-Id", &id),
+            Err(_) => r,
+        };
+    }
+    match sent {
+        Some(id) => r.with("Mcp-Session-Id", id),
         None => r,
     }
 }
 
+/// A client that ends its session lets go of the connection only: the workspace (and the files it
+/// has open) stays for the app's next one, until it has been idle.
 fn delete(cx: &Ctx, req: &Req) -> HttpResponse {
-    let granted = match admit(cx, req) {
-        Ok(g) => g,
-        Err(r) => return r,
-    };
-    let id = req.http.header("mcp-session-id").map(str::trim).unwrap_or_default();
-    if cx.mcp.jobs_of(id, &granted.account.id, now()).is_none() {
-        return HttpResponse::text(404, "no such session\n");
+    match admit(cx, req) {
+        Ok(_) => HttpResponse::new(204, "text/plain; charset=utf-8", ""),
+        Err(r) => r,
     }
-    cx.mcp.forget(id);
-    HttpResponse::new(204, "text/plain; charset=utf-8", "")
 }

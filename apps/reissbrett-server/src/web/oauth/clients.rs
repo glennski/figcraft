@@ -14,6 +14,9 @@ use crate::store::hash;
 
 /// The desktop app's client: public, with loopback redirects, pre-registered.
 pub const FIRST_PARTY: &str = "reissbrett-desktop";
+/// The command line's client (`reissbrett-cli`): public, pre-registered, signs in with the device
+/// flow (RFC 8628) because it may run where there is no browser, such as a container.
+pub const CLI: &str = "reissbrett-cli";
 const CLIENTS: &str = "oauth-clients.json";
 /// Most registered clients kept, and most redirect URIs one of them names.
 const MAX_CLIENTS: usize = 500;
@@ -47,6 +50,15 @@ impl Client {
             scope: SCOPES.join(" "),
             created: 0,
         }
+    }
+
+    fn cli() -> Client {
+        Client { id: CLI.into(), name: "Reißbrett command line".into(), redirect_uris: Vec::new(), scope: SCOPES.join(" "), created: 0 }
+    }
+
+    /// Whether this client may sign in with a device code.
+    pub fn takes_device_codes(&self) -> bool {
+        self.id == CLI
     }
 
     /// Whether `requested` is one of its redirect URIs.
@@ -189,6 +201,9 @@ impl Registry {
     pub fn get(&self, id: &str) -> Option<Client> {
         if id == FIRST_PARTY {
             return Some(Client::first_party());
+        }
+        if id == CLI {
+            return Some(Client::cli());
         }
         self.clients.lock().unwrap_or_else(PoisonError::into_inner).iter().find(|c| c.id == id).cloned()
     }

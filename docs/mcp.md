@@ -16,6 +16,7 @@ The server lives in `crates/mcp` (`reissbrett-mcp`) and is started by the CLI:
 |---|---|
 | `reissbrett-cli mcp` | **The open app, through the ArtCraft Launcher**: while the launcher's *Settings › AI agents › Let AI agents use Craft apps* names Reißbrett, each call goes to the open Reißbrett window (it is started when closed), otherwise headless. Without the switch: headless. |
 | `reissbrett-cli mcp --headless` | **Headless**: an in-process engine session with one untitled document. No window; renders with the CPU renderer. |
+| `reissbrett-cli mcp --server` | **A server account**: a bridge from stdio to the server's [`/mcp`](#mcp-over-http-on-the-server) as the account `reissbrett-cli login` signed in to, for clients that don't speak MCP over HTTP. The files are the account's; nothing on this computer is reachable, so there are no automation roots. |
 | `reissbrett-cli mcp --attach <port>` | **Attached**: drives a running Reißbrett app through its control channel (`reissbrett --control <port>`). The user sees every change live. |
 
 **Through the ArtCraft Launcher.** The launcher's switch is the one place a person lets agents use
@@ -249,9 +250,17 @@ A [`reissbrett-server`](server.md) with accounts (`accounts = true` or `web_dir`
 `https://YOUR-SERVER/mcp`, so an AI client reaches the files of a Reißbrett account without
 installing anything. It is MCP's Streamable HTTP transport with JSON answers: each `POST` carries
 one JSON-RPC message or a batch; notifications are answered `202`; `GET` is `405` (the server
-never starts a stream). `initialize` answers with an `Mcp-Session-Id`, which the client sends
-back on every later request (`DELETE` ends the session). Sessions end after 30 idle minutes, and
-an account keeps at most four (a fifth takes the oldest one's place).
+never starts a stream). `initialize` answers with an `Mcp-Session-Id`, which a client may send
+back, but nothing depends on it.
+
+**A workspace, not a connection.** What the agent has open lives in a *workspace*: one headless
+engine with its open files for each account and app (OAuth client). A new `initialize`, a request
+with no `Mcp-Session-Id` or one the server doesn't know, and `DELETE` all reach the same workspace,
+because many clients start over on every call and must still find their file. A workspace ends
+after 30 idle minutes (the files stay as they are on the server), when the account's fifth app
+pushes the least recently used one out (an account keeps four), or when the app's access ends.
+Two chats of one app share its workspace, so name the file in every call (below). A call that
+takes long keeps the workspace busy: the next one of that app waits for it.
 
 **Add it to Claude.** In Claude (claude.ai, Claude Desktop, mobile) add a custom connector with the
 URL `https://YOUR-SERVER/mcp`; in Claude Code:
@@ -270,8 +279,12 @@ given a client id by the operator through `POST /oauth/register` (RFC 7591, publ
 
 **What the agent can do.** Everything the other tools do in a design (create, inspect, comments,
 screenshots, exports as data, `run_command`), on **your account's files only**: `list_files`
-lists them, `open_file {file}` opens one as the file in front and `create_file {name}` makes a
-new one. A file is opened by joining its live session, so people with it open in the browser see
+lists them, `open_file {file}` opens one as the file in front (once: asked again it says
+`reused: true`), `create_file {name}` makes a new one, `close_file {file}` lets go of one, and
+`workspace_status` says what the workspace has open. Every tool that takes `document` also takes
+**`file`** (an id from `list_files`): the server opens the file when it isn't open and acts on it
+whether or not it is in front, so `{file, …}` in each call works after any reconnect. A file is
+opened by joining its live session, so people with it open in the browser see
 the agent work as it happens, under the agent's name, and what they change shows up for the agent.
 Files are saved as they change; there is no *Save*.
 

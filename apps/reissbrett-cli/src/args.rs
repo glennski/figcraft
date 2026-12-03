@@ -45,6 +45,15 @@ pub enum Command {
     Run(RunArgs),
     Commands(CommandsArgs),
     Mcp(McpArgs),
+    Login(LoginArgs),
+    /// Sign out: the server forgets this sign-in and so does this computer
+    Logout,
+    Whoami(WhoamiArgs),
+    /// The files of the server account you signed in to with `login`
+    Files {
+        #[command(subcommand)]
+        command: FilesCommand,
+    },
     /// Publish plugins to a server's plugin directory
     Plugin {
         #[command(subcommand)]
@@ -105,6 +114,9 @@ pub struct DiffArgs {
 }
 
 /// Export frames, a layer or the whole file
+///
+/// (`files export`: FILE is the id or exact name of a file of your account, read live from the
+/// server.)
 ///
 /// <OUT> is a folder: one file per top-level frame of the page. An <OUT> with an image extension,
 /// or --node, writes one file. `fig` (or an <OUT> ending in .fig) writes the whole file as .fig,
@@ -191,6 +203,9 @@ pub struct ConvertArgs {
 }
 
 /// Render the whole page with its background as png, jpg or webp
+///
+/// (`files render`: FILE is the id or exact name of a file of your account, read live from the
+/// server.)
 #[derive(Args)]
 pub struct RenderArgs {
     /// The document to read
@@ -249,7 +264,9 @@ pub struct CommandsArgs {
 ///
 /// While the ArtCraft Launcher's AI agents switch lets agents use Reißbrett, each call goes to the
 /// open Reißbrett window (started when it is closed), otherwise to a session without a window, which
-/// uses the automation roots or else the agent folders. Without the switch, the automation roots
+/// uses the automation roots or else the agent folders. With --server it carries an AI client that
+/// speaks only stdio to the server account `login` signed in to (the server also answers MCP over
+/// HTTP at /mcp for clients that speak it). Without the switch, the automation roots
 /// confine the headless session's file access and are required. A server started with --attach is
 /// confined by the app it attaches to: start that app with `reissbrett --control PORT` and the same
 /// roots.
@@ -262,6 +279,11 @@ pub struct McpArgs {
     /// Never use the open app: a session without a window, confined to the automation roots
     #[arg(long, conflicts_with = "attach")]
     pub headless: bool,
+    /// Serve the files of the server account `login` signed in to, for an AI client that only
+    /// speaks stdio. Each message goes to the server's /mcp as you; nothing on this computer is
+    /// reachable, so there are no automation roots
+    #[arg(long, conflicts_with_all = ["attach", "headless", "automation_allow_servers", "automation_read_root", "automation_write_root"])]
+    pub server: bool,
     /// How long the attached app may take over each request, in seconds (1–600; default 60)
     #[arg(long, value_name = "SECONDS", requires = "attach", value_parser = clap::value_parser!(u64).range(1..=600))]
     pub timeout: Option<u64>,
@@ -270,6 +292,83 @@ pub struct McpArgs {
     pub automation_allow_servers: Vec<String>,
     #[command(flatten)]
     pub roots: RootArgs,
+}
+
+/// Sign in to a reissbrett-server, with a code you confirm in any browser
+///
+/// Prints a web address and a short code. Open the address on any device (it does not have to be
+/// this one: this works in a container), sign in as you always do, check that the code is the one
+/// shown here and press Allow. Only a refresh token is kept, in the settings folder (or the file
+/// REISSBRETT_CLI_ACCOUNT_FILE names), readable by you alone. The app appears under Connected apps
+/// in your account, where you can end it; `logout` ends it from here.
+#[derive(Args)]
+pub struct LoginArgs {
+    /// The server: host, host:port or http(s)://…
+    #[arg(value_name = "SERVER")]
+    pub server: String,
+    /// Print the result as JSON
+    #[arg(long)]
+    pub json: bool,
+}
+
+/// Show who the sign-in is (asks the server, which also renews an expired sign-in)
+#[derive(Args)]
+pub struct WhoamiArgs {
+    /// Print JSON
+    #[arg(long)]
+    pub json: bool,
+}
+
+#[derive(Subcommand)]
+pub enum FilesCommand {
+    List(FilesListArgs),
+    Create(FilesCreateArgs),
+    Export(ExportArgs),
+    Render(RenderArgs),
+    Run(FilesRunArgs),
+}
+
+/// Run a script of commands on a file of the account, live
+///
+/// Opens the file as any app of the account does (the file is its id or its exact name, from
+/// `files list`), runs the script as one all-or-nothing step and leaves; every edit is saved on
+/// the server as it is made, and anyone with the file open sees it at once. One JSON result line per
+/// step.
+#[derive(Args)]
+pub struct FilesRunArgs {
+    /// The file's id or exact name
+    #[arg(value_name = "FILE")]
+    pub file: String,
+    /// The script to run
+    #[arg(value_name = "SCRIPT.json|SCRIPT.jsonl")]
+    pub script: String,
+    /// Also save the result here, by extension (a copy: the file on the server is changed anyway)
+    #[arg(long, value_name = "FILE")]
+    pub out: Option<String>,
+    /// Fail (exit 1, listing why) when --out would leave out or change content
+    #[arg(long, requires = "out")]
+    pub strict: bool,
+    #[command(flatten)]
+    pub roots: RootArgs,
+}
+
+/// List the account's files (id, name, size)
+#[derive(Args)]
+pub struct FilesListArgs {
+    /// Print JSON
+    #[arg(long)]
+    pub json: bool,
+}
+
+/// Make a new, empty file in the account
+#[derive(Args)]
+pub struct FilesCreateArgs {
+    /// The file's name
+    #[arg(value_name = "NAME")]
+    pub name: String,
+    /// Print JSON
+    #[arg(long)]
+    pub json: bool,
 }
 
 #[derive(Subcommand)]
@@ -434,7 +533,7 @@ mod tests {
     use clap::CommandFactory;
     use clap::error::ErrorKind;
 
-    use super::{Cli, Command, ConnectCommand, PluginCommand, parse};
+    use super::{Cli, Command, ConnectCommand, FilesCommand, PluginCommand, parse};
 
     fn try_parse(args: &[&str]) -> Result<Cli, clap::Error> {
         parse(std::iter::once("reissbrett-cli").chain(args.iter().copied()).map(Into::into).collect())
@@ -529,7 +628,35 @@ mod tests {
     }
 
     #[test]
+    fn login_and_the_account_files() {
+        let Command::Login(a) = ok(&["login", "reissbrett.example.com", "--json"]) else { panic!("login") };
+        assert_eq!((a.server.as_str(), a.json), ("reissbrett.example.com", true));
+        assert!(matches!(ok(&["logout"]), Command::Logout));
+        assert!(matches!(ok(&["whoami"]), Command::Whoami(_)));
+        let Command::Files { command: FilesCommand::Create(a) } = ok(&["files", "create", "Landing page"]) else { panic!("files create") };
+        assert_eq!(a.name, "Landing page");
+        assert!(matches!(ok(&["files", "list", "--json"]), Command::Files { command: FilesCommand::List(_) }));
+        let Command::Files { command: FilesCommand::Render(a) } = ok(&["files", "render", "Landing", "--out", "a.png", "--scale", "2"]) else {
+            panic!("files render")
+        };
+        assert_eq!((a.file.as_str(), a.out.as_str(), a.scale.scale), ("Landing", "a.png", 2.0));
+        let Command::Files { command: FilesCommand::Export(a) } = ok(&["files", "export", "id1", "-o", "out/", "--format", "svg"]) else {
+            panic!("files export")
+        };
+        assert_eq!((a.file.as_str(), a.format.as_deref()), ("id1", Some("svg")));
+        let Command::Files { command: FilesCommand::Run(a) } = ok(&["files", "run", "Landing", "s.json", "--out", "copy.figcraft"]) else {
+            panic!("files run")
+        };
+        assert_eq!((a.file.as_str(), a.script.as_str(), a.out.as_deref()), ("Landing", "s.json", Some("copy.figcraft")));
+    }
+
+    #[test]
     fn mcp_and_plugin_publish() {
+        let Command::Mcp(a) = ok(&["mcp", "--server"]) else { panic!("mcp") };
+        assert!(a.server);
+        for clash in [["--headless"], ["--attach=7979"], ["--automation-read-root=in"]] {
+            assert!(try_parse(&["mcp", "--server", clash[0]]).is_err(), "{clash:?}");
+        }
         let Command::Mcp(a) = ok(&["mcp"]) else { panic!("mcp") };
         assert_eq!(a.attach, None);
         let Command::Mcp(a) = ok(&["mcp", "--attach", "7979"]) else { panic!("mcp") };
@@ -618,6 +745,10 @@ mod tests {
             (&["mcp", "stray"], UnknownArgument),
             (&["convert", "a"], MissingRequiredArgument),
             (&["plugin", "publish", "dist"], MissingRequiredArgument),
+            (&["login"], MissingRequiredArgument),
+            (&["login", "a.example", "b.example"], UnknownArgument),
+            (&["logout", "--json"], UnknownArgument),
+            (&["files", "create"], MissingRequiredArgument),
             (&["commands", "--filter", "--json"], InvalidValue),
         ];
         for (args, want) in cases {
@@ -625,6 +756,7 @@ mod tests {
             assert_eq!(try_parse(args).err().map(|e| e.exit_code()), Some(2), "{args:?}");
         }
         assert_eq!(try_parse(&["plugin"]).err().map(|e| e.exit_code()), Some(2));
+        assert_eq!(try_parse(&["files"]).err().map(|e| e.exit_code()), Some(2));
     }
 
     #[test]

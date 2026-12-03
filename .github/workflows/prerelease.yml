@@ -1,18 +1,21 @@
 name: Prerelease (unsigned)
 
-# A prerelease without signing secrets, started by hand from main. release.yml needs the Apple,
-# Windows and Linux signing secrets and runs only on refs/heads/release. This workflow reuses the
-# shared build jobs in their dry-run mode (nothing signed, no macOS) and adds what that mode leaves
-# out: an ad-hoc signed macOS build, the Docker setup, the ghcr.io server image and the GitHub
-# prerelease itself. Windows and macOS builds are unsigned: expect SmartScreen and Gatekeeper
-# warnings. Not built: web (its wasm is over the 25 MiB per-file cap that packaging/web/package.sh
-# enforces) and FreeBSD aarch64.
+# A release without signing secrets, started by hand from a version branch (docs/branching.md). A
+# version with a -suffix (0.19.1-rc.1) is a prerelease; one without (0.19.1) is the final release:
+# it is not marked as a prerelease and also moves the `latest` server image tag.
+# release.yml needs the Apple, Windows and Linux signing secrets and runs only on refs/heads/release.
+# This workflow reuses the shared build jobs in their dry-run mode (nothing signed, no macOS) and
+# adds what that mode leaves out: the Docker setup, the ghcr.io server image and the GitHub
+# prerelease itself. The Windows build is unsigned: expect SmartScreen warnings. The macOS app is
+# built by prerelease-macos.yml, a separate run that attaches to this release, so a missing macOS
+# runner does not hold up the rest. Not built: web (its wasm is over the 25 MiB per-file cap that
+# packaging/web/package.sh enforces) and FreeBSD aarch64.
 
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Prerelease version, e.g. 0.19.1-rc.1 (must carry a -suffix)"
+        description: "Version, e.g. 0.19.1-rc.1 (prerelease) or 0.19.1 (final)"
         type: string
         required: true
       image-only:
@@ -28,19 +31,23 @@ concurrency:
 
 jobs:
   check:
-    name: Version is a prerelease
+    name: Version is valid
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
+    outputs:
+      prerelease: ${{ steps.v.outputs.prerelease }}
     steps:
-      - name: Require a semver prerelease suffix
+      - id: v
+        name: Require x.y.z or x.y.z-suffix
         env:
           VERSION: ${{ inputs.version }}
         run: |
-          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9A-Za-z.-]+$ ]]; then
-            echo "::error::'$VERSION' is not a prerelease version (x.y.z-suffix)"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::'$VERSION' is not a version (x.y.z or x.y.z-suffix)"
             exit 1
           fi
+          if [[ "$VERSION" == *-* ]]; then echo "prerelease=true" >> "$GITHUB_OUTPUT"; else echo "prerelease=false" >> "$GITHUB_OUTPUT"; fi
 
   credits:
     needs: [check]
@@ -68,171 +75,11 @@ jobs:
       freebsd-architectures: '["x86_64"]'
       contributors-artifact: ${{ needs.credits.outputs.artifact-name }}
 
-  # Each architecture compiles on its own runner, in parallel: one runner doing both took 65 min
-  # in 0.19.1-rc.1, the longest job. `macos` below only packages (lipo, DMG, ad-hoc signature).
-  macos-build:
-    name: macOS compile (${{ matrix.target }})
-    needs: [check, credits]
-    if: ${{ !inputs.image-only }}
-    runs-on: macos-15
-    timeout-minutes: 300
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        target: [aarch64-apple-darwin, x86_64-apple-darwin]
-    env:
-      CARGO_TERM_COLOR: always
-      CARGO_INCREMENTAL: 0
-      RUST_BACKTRACE: 1
-      MACOSX_DEPLOYMENT_TARGET: "11.0"
-      INPUT_VERSION: ${{ inputs.version }}
-    steps:
-      - name: Harden runner
-        uses: step-security/harden-runner@v2.23.0
-        with:
-          egress-policy: audit
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - id: v
-        uses: storytold/craft-common-actions/actions/resolve-version@main
-        with:
-          input-version: ${{ inputs.version }}
-          app-title: Reissbrett
-      - name: Load refreshed contributor credits
-        uses: actions/download-artifact@v8.0.2
-        with:
-          name: ${{ needs.credits.outputs.artifact-name }}
-          path: contributors
-      - uses: storytold/craft-common-actions/actions/export-app-build-env@main
-        with:
-          app-name: reissbrett
-          version: ${{ steps.v.outputs.version }}
-          date: ${{ steps.v.outputs.date }}
-      - uses: storytold/craft-common-actions/actions/checkout-craft-fonts@main
-        with:
-          ref: 37827adc41fd165f9a9234ac40f94dbad353aa69
-      - uses: storytold/craft-common-actions/actions/checkout-craft-i18n@main
-      - id: rust
-        uses: storytold/craft-common-actions/actions/rust-channel@main
-        with:
-          targets: ${{ matrix.target }}
-      - uses: step-security/dtolnay-rust-toolchain@v1.0.0
-        with:
-          toolchain: ${{ steps.rust.outputs.toolchain }}
-          targets: ${{ steps.rust.outputs.targets }}
-          components: ${{ steps.rust.outputs.components }}
-      - uses: Swatinem/rust-cache@v2.9.3
-        with:
-          key: release-macos-${{ matrix.target }}
-          save-if: false
-      - name: Apply version override
-        run: cargo xtask version set "${{ steps.v.outputs.version }}"
-      - name: Build architecture
-        env:
-          BUILD_TARGET: ${{ matrix.target }}
-          CRAFT_FONTS_DIR: ${{ github.workspace }}/craft-fonts
-          CRAFT_FONTS_REQUIRED: "1"
-        run: cargo build --release --locked --target "$BUILD_TARGET" -p reissbrett -p reissbrett-cli
-      - uses: actions/upload-artifact@v7.0.2
-        with:
-          name: macos-binaries-${{ matrix.target }}
-          path: |
-            target/${{ matrix.target }}/release/reissbrett
-            target/${{ matrix.target }}/release/reissbrett-cli
-          if-no-files-found: error
-
-  macos:
-    name: macOS universal (ad-hoc signed)
-    needs: [check, credits, macos-build]
-    if: ${{ !inputs.image-only }}
-    runs-on: macos-15
-    timeout-minutes: 300
-    permissions:
-      contents: read
-    env:
-      CARGO_TERM_COLOR: always
-      CARGO_INCREMENTAL: 0
-      RUST_BACKTRACE: 1
-      INPUT_VERSION: ${{ inputs.version }}
-    steps:
-      - name: Harden runner
-        uses: step-security/harden-runner@v2.23.0
-        with:
-          egress-policy: audit
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - id: v
-        uses: storytold/craft-common-actions/actions/resolve-version@main
-        with:
-          input-version: ${{ inputs.version }}
-          app-title: Reissbrett
-      - name: Load refreshed contributor credits
-        uses: actions/download-artifact@v8.0.2
-        with:
-          name: ${{ needs.credits.outputs.artifact-name }}
-          path: contributors
-      - uses: storytold/craft-common-actions/actions/export-app-build-env@main
-        with:
-          app-name: reissbrett
-          version: ${{ steps.v.outputs.version }}
-          date: ${{ steps.v.outputs.date }}
-      - uses: storytold/craft-common-actions/actions/checkout-craft-fonts@main
-        with:
-          ref: 37827adc41fd165f9a9234ac40f94dbad353aa69
-      - uses: storytold/craft-common-actions/actions/checkout-craft-i18n@main
-      - id: rust
-        uses: storytold/craft-common-actions/actions/rust-channel@main
-        with:
-          targets: aarch64-apple-darwin, x86_64-apple-darwin
-      - uses: step-security/dtolnay-rust-toolchain@v1.0.0
-        with:
-          toolchain: ${{ steps.rust.outputs.toolchain }}
-          targets: ${{ steps.rust.outputs.targets }}
-          components: ${{ steps.rust.outputs.components }}
-      - uses: Swatinem/rust-cache@v2.9.3
-        with:
-          key: release-macos-universal
-          save-if: false
-      - name: Apply version override
-        run: cargo xtask version set "${{ steps.v.outputs.version }}"
-      # No MACOS_SIGN_IDENTITY and no Apple credentials: package.sh signs ad hoc and does not notarize.
-      - name: Download Apple Silicon binaries
-        uses: actions/download-artifact@v8.0.2
-        with:
-          name: macos-binaries-aarch64-apple-darwin
-          path: target/aarch64-apple-darwin/release
-      - name: Download Intel binaries
-        uses: actions/download-artifact@v8.0.2
-        with:
-          name: macos-binaries-x86_64-apple-darwin
-          path: target/x86_64-apple-darwin/release
-      - name: Verify architecture inputs
-        run: |
-          for binary in reissbrett reissbrett-cli; do
-            lipo "target/aarch64-apple-darwin/release/$binary" -verify_arch arm64
-            lipo "target/x86_64-apple-darwin/release/$binary" -verify_arch x86_64
-            chmod +x "target/aarch64-apple-darwin/release/$binary" "target/x86_64-apple-darwin/release/$binary"
-          done
-      - name: Package (ad-hoc signed, not notarized)
-        env:
-          CRAFT_FONTS_DIR: ${{ github.workspace }}/craft-fonts
-          CRAFT_FONTS_REQUIRED: "1"
-        run: packaging/macos/package.sh --arch universal --skip-build
-      - uses: actions/upload-artifact@v7.0.2
-        with:
-          name: release-macos
-          path: dist/release/*
-          if-no-files-found: error
-
   # Collects every release-* artifact into a draft, adds the Docker setup, and leaves the draft
   # for `publish`. The image the Docker setup points at is pushed in between (server-image).
   draft:
-    name: Draft prerelease
-    needs: [build, macos]
+    name: Draft release
+    needs: [check, build]
     if: ${{ !inputs.image-only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -257,7 +104,7 @@ jobs:
         with:
           version: ${{ needs.build.outputs.version }}
           app-title: Reissbrett
-          prerelease: "true"
+          prerelease: ${{ needs.check.outputs.prerelease }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Package the Docker setup and attach it
         run: |
@@ -371,11 +218,11 @@ jobs:
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.licenses=MIT OR Apache-2.0
 
-  # <version> points at the amd64 image, plus the arm64 one when it was pushed. A prerelease
-  # gets no `latest`.
+  # <version> points at the amd64 image, plus the arm64 one when it was pushed. Only a final
+  # version also moves `latest`.
   image-manifest:
     name: Server image tag
-    needs: [image-amd64, image-arm64]
+    needs: [check, image-amd64, image-arm64]
     if: ${{ !cancelled() && needs.image-amd64.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -384,6 +231,7 @@ jobs:
     env:
       IMAGE: ghcr.io/${{ github.repository_owner }}/reissbrett-server
       VERSION: ${{ inputs.version }}
+      PRERELEASE: ${{ needs.check.outputs.prerelease }}
     steps:
       - uses: docker/login-action@v4.8.0
         with:
@@ -396,24 +244,31 @@ jobs:
           src=("$IMAGE:$VERSION-amd64")
           # continue-on-error makes a failed arm64 job report success, so ask the registry instead.
           if docker buildx imagetools inspect "$IMAGE:$VERSION-arm64" >/dev/null 2>&1; then src+=("$IMAGE:$VERSION-arm64"); fi
-          docker buildx imagetools create -t "$IMAGE:$VERSION" "${src[@]}"
-          echo "$IMAGE:$VERSION from: ${src[*]}" >> "$GITHUB_STEP_SUMMARY"
+          tags=(-t "$IMAGE:$VERSION")
+          if [ "$PRERELEASE" = "false" ]; then tags+=(-t "$IMAGE:latest"); fi
+          docker buildx imagetools create "${tags[@]}" "${src[@]}"
+          echo "${tags[*]} from: ${src[*]}" >> "$GITHUB_STEP_SUMMARY"
 
   publish:
-    name: Publish prerelease
-    needs: [image-manifest]
+    name: Publish release
+    needs: [check, image-manifest]
     if: ${{ !cancelled() && needs.image-manifest.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
     steps:
-      - name: Publish the draft as a prerelease
+      - name: Publish the draft
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           TAG: v${{ inputs.version }}
+          PRERELEASE: ${{ needs.check.outputs.prerelease }}
         run: |
           set -euo pipefail
-          gh release edit "$TAG" --draft=false --prerelease
-          echo "Published prerelease $TAG ($(gh release view "$TAG" --json assets --jq '.assets | length') assets)." >> "$GITHUB_STEP_SUMMARY"
+          if [ "$PRERELEASE" = "true" ]; then
+            gh release edit "$TAG" --draft=false --prerelease
+          else
+            gh release edit "$TAG" --draft=false --prerelease=false --latest
+          fi
+          echo "Published $TAG ($(gh release view "$TAG" --json assets --jq '.assets | length') assets)." >> "$GITHUB_STEP_SUMMARY"

@@ -297,36 +297,41 @@ pub struct Target {
 
 pub fn export(file: &str, out: &str, t: &Target, io: &mut Io) -> CliResult<i32> {
     let doc = load(file, io)?;
+    export_doc(&doc, out, t, io)
+}
+
+/// [`export`] of a document that is already loaded (a file of the account, open live).
+pub fn export_doc(doc: &Document, out: &str, t: &Target, io: &mut Io) -> CliResult<i32> {
     // `.fig`: the whole file.
     if t.format.as_deref().map_or(ext(out) == "fig", |f| f.eq_ignore_ascii_case("fig")) {
-        write(out, &fig_bytes(&doc, out, t.strict, io)?)?;
+        write(out, &fig_bytes(doc, out, t.strict, io)?)?;
         outln!(io, "{out}");
         return Ok(0);
     }
     if t.format.as_deref().map_or(ext(out) == "penpot", |f| f.eq_ignore_ascii_case("penpot")) {
-        write(out, &penpot_bytes(&doc, out, t.strict, io)?)?;
+        write(out, &penpot_bytes(doc, out, t.strict, io)?)?;
         outln!(io, "{out}");
         return Ok(0);
     }
-    let page = page_named(&doc, t.page.as_deref())?;
+    let page = page_named(doc, t.page.as_deref())?;
     let (scale, node, print) = (t.scale, t.node.as_deref(), &t.print);
     let fmt = match t.format.as_deref() {
         Some(f) => image_format(&f.to_ascii_lowercase())
             .ok_or_else(|| CliError::Usage(format!("unknown --format `{f}` (png|jpg|svg|webp|pdf|xml|fig|penpot)")))?,
         None => image_format(&ext(out)).unwrap_or(ExportFormat::Png),
     };
-    let target = node.map(|q| find_node(&doc, page, q)).transpose()?;
+    let target = node.map(|q| find_node(doc, page, q)).transpose()?;
     let single = image_format(&ext(out)).is_some();
     // The bytes and what an Android Vector Drawable changed or left out, like the .fig notes.
     let bytes_of = |ids: &[NodeId]| {
         let setting = ExportSetting { format: fmt, print: *print, vd_compat: t.vd_compat, ..Default::default() };
-        reissbrett_engine::cmd::file::export_file(&doc, ids, &setting, scale).map_err(|e| CliError::Failed(e.to_string()))
+        reissbrett_engine::cmd::file::export_file(doc, ids, &setting, scale).map_err(|e| CliError::Failed(e.to_string()))
     };
     if single {
         let (bytes, warnings) = match target {
             Some(t) => bytes_of(&[t])?,
-            None if fmt == ExportFormat::Pdf => (page_pdf(&doc, page, print)?, Vec::new()),
-            None => bytes_of(&children(&doc, page))?,
+            None if fmt == ExportFormat::Pdf => (page_pdf(doc, page, print)?, Vec::new()),
+            None => bytes_of(&children(doc, page))?,
         };
         notes(out, warnings, t.strict, io)?;
         write(out, &bytes)?;
@@ -340,7 +345,7 @@ pub fn export(file: &str, out: &str, t: &Target, io: &mut Io) -> CliResult<i32> 
     let ids = match target {
         Some(t) => vec![t],
         None => {
-            let kids = children(&doc, page);
+            let kids = children(doc, page);
             let frames: Vec<NodeId> = kids.iter().copied().filter(|i| doc.node(*i).is_some_and(|n| n.kind.is_frame_like())).collect();
             if frames.is_empty() { kids } else { frames }
         }
@@ -429,13 +434,18 @@ pub fn convert(input: &str, out: &str, strict: bool, io: &mut Io) -> CliResult<i
 
 pub fn render(file: &str, out: &str, scale: f64, page: Option<&str>, io: &mut Io) -> CliResult<i32> {
     let doc = load(file, io)?;
-    let page = page_named(&doc, page)?;
+    render_doc(&doc, out, scale, page, io)
+}
+
+/// [`render`] of a document that is already loaded (a file of the account, open live).
+pub fn render_doc(doc: &Document, out: &str, scale: f64, page: Option<&str>, io: &mut Io) -> CliResult<i32> {
+    let page = page_named(doc, page)?;
     let e = ext(out);
     if !matches!(e.as_str(), "png" | "jpg" | "jpeg" | "webp") {
         return Err(CliError::Usage(format!("render writes .png, .jpg or .webp, not `{out}`")));
     }
-    let pix = render_page(&doc, page, scale)?;
-    write(out, &encode(&doc, &pix, &e)?)?;
+    let pix = render_page(doc, page, scale)?;
+    write(out, &encode(doc, &pix, &e)?)?;
     outln!(io, "{out} ({}×{})", pix.width(), pix.height());
     Ok(0)
 }
@@ -477,10 +487,15 @@ pub fn parse_script(text: &str) -> Result<Vec<BatchStep>, String> {
 /// file is refused before it is read (#1114).
 pub const MAX_SCRIPT: u64 = 1 << 30;
 
-pub fn run_script(script: &str, input: Option<&str>, out: Option<&str>, strict: bool, io: &mut Io) -> CliResult<i32> {
+/// The steps of the script file `script`.
+pub(crate) fn read_script(script: &str) -> CliResult<Vec<BatchStep>> {
     let bytes = reissbrett_engine::file_access::read_capped(script, MAX_SCRIPT).map_err(|e| CliError::Failed(e.to_string()))?;
     let text = String::from_utf8(bytes).map_err(|_| CliError::Failed(format!("{script}: not UTF-8")))?;
-    let steps = parse_script(&text).map_err(|e| CliError::Failed(format!("{script}: {e}")))?;
+    parse_script(&text).map_err(|e| CliError::Failed(format!("{script}: {e}")))
+}
+
+pub fn run_script(script: &str, input: Option<&str>, out: Option<&str>, strict: bool, io: &mut Io) -> CliResult<i32> {
+    let steps = read_script(script)?;
     let (mut s, input_images_left_out) = match input {
         Some(path) => {
             let mut s = Session::empty();
@@ -490,12 +505,26 @@ pub fn run_script(script: &str, input: Option<&str>, out: Option<&str>, strict: 
         }
         None => (Session::new(), 0),
     };
+    run_steps(&mut s, script, &steps, input.map(|i| (i, input_images_left_out)), out, strict, io)
+}
+
+/// `run` of a script on the open `s`: `input` is the file it was loaded from (and how many of its
+/// images weren't loaded), which `out` may not overwrite while that would lose them.
+pub(crate) fn run_steps(
+    s: &mut Session,
+    script: &str,
+    steps: &[BatchStep],
+    input: Option<(&str, usize)>,
+    out: Option<&str>,
+    strict: bool,
+    io: &mut Io,
+) -> CliResult<i32> {
     // One undo step and all-or-nothing, the way the same commands behave through `command.batch`
     // (MCP, the control channel, plugins): `{"$step": n}` and `{"$ref": "name"}` resolve against the
     // steps before it, and a step that fails takes the whole script back instead of leaving the
     // earlier steps applied. The result lines are held back until the script is through, so none of
     // them reports work that was rolled back.
-    let mut scope = BatchScope::new(&steps).map_err(|e| CliError::Failed(format!("{script}: {e}")))?;
+    let mut scope = BatchScope::new(steps).map_err(|e| CliError::Failed(format!("{script}: {e}")))?;
     let mut failed_at = 0;
     let outcome = s.grouped(&format!("run {script}"), |s| {
         for (i, step) in steps.iter().enumerate() {
@@ -519,7 +548,7 @@ pub fn run_script(script: &str, input: Option<&str>, out: Option<&str>, strict: 
     }
     if let Some(out) = out {
         let ds = s.ds().map_err(|e| CliError::Failed(e.to_string()))?;
-        refuse_dropping_images_from_script(input.map(|input| (input, input_images_left_out)), ds, out)?;
+        refuse_dropping_images_from_script(input, ds, out)?;
         if ext(out) == "figcraft" {
             // Through the engine, so the version history is kept.
             write(out, &reissbrett_engine::cmd::file::file_bytes_at(ds, out).map_err(|e| CliError::Failed(e.to_string()))?)?;
