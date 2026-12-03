@@ -165,6 +165,7 @@ mod tests {
                 json!({"type": "text", "text": "world"}),
             ],
             is_error: false,
+            structured: None,
         };
         let (text, images) = tool_output(&r);
         assert_eq!(text, "hello\nworld");

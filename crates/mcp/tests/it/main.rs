@@ -31,6 +31,8 @@ mod inspect_fields;
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod inspect_response_limit;
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod output_schema;
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod overlay_anchor;
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod protocol;

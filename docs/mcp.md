@@ -569,6 +569,17 @@ a later step can use `{"$step": 0, "field": "ids/0"}` to target the first match.
 | `inspect_ui {}` | Tool, view and status (and panels, timings and the app's `windows` when attached). |
 | `wait_for_changes {after?, timeoutMs?, topics?, limit?}` | Wait for new comment events in the attached app; returns pending events at once, else waits up to `timeoutMs` (default 20 s, max 25 s). Pass the returned `cursor` back to keep watching. Headless returns immediately. |
 
+### Output schemas
+
+`list_commands`, `inspect_document`, `get_node`, `design_context` and `inspect_ui` declare an
+`outputSchema` in `tools/list` and return their result as `structuredContent` (MCP 2025-06-18) next to
+the same text block, which stays for clients that read only text. A client that wraps tools as typed
+functions, such as Code Mode or programmatic tool calling, reads the shape from the schema instead of
+guessing it. `list_commands` returns `{commands: [{id, label, menu, shortcut, undoable, params?}]}`.
+Only the stable keys are described and every object allows more: `fields` and `outline` change which
+layer keys appear, and keys are added without a version change. The writing tools have none. The
+schemas add about 3.3 KB to `tools/list` (49.4 KB in all, 24 tools).
+
 ### Design context
 
 `design_context` (the command `inspect.designContext`) reads the selection, or `ids`, or `scope`
