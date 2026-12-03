@@ -24,6 +24,7 @@ macro_rules! errln {
     };
 }
 
+mod account;
 mod args;
 mod diff;
 mod files;
@@ -117,6 +118,10 @@ fn dispatch(cli: Cli, io: &mut Io) -> CliResult<i32> {
         }
         // `--attach` conflicts with the roots: the app runs the commands, only its own roots can confine them.
         Command::Mcp(_) => mcp(mcp_plan.ok_or_else(|| CliError::Failed("no MCP plan".into()))?, io),
+        Command::Login(a) => account::login(&a, io),
+        Command::Logout => account::logout(io),
+        Command::Whoami(a) => account::whoami(&a, io),
+        Command::Files { command } => account::files(&command, io),
         Command::Plugin { command: PluginCommand::Publish(a) } => publish_plugin(&a.folder, &a.server, a.key.as_deref(), io),
         Command::Connect { command: ConnectCommand::Publish(a) } => {
             confined(&a.roots, || files::connect_publish(&a.file, &a.mappings, a.dry_run, io))

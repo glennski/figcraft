@@ -104,13 +104,19 @@ fn man_pages_cover_every_subcommand_without_synthetic_help_pages() -> std::io::R
             "reissbrett-cli-convert.1",
             "reissbrett-cli-diff.1",
             "reissbrett-cli-export.1",
+            "reissbrett-cli-files-create.1",
+            "reissbrett-cli-files-list.1",
+            "reissbrett-cli-files.1",
             "reissbrett-cli-info.1",
+            "reissbrett-cli-login.1",
+            "reissbrett-cli-logout.1",
             "reissbrett-cli-mcp.1",
             "reissbrett-cli-perf.1",
             "reissbrett-cli-plugin-publish.1",
             "reissbrett-cli-plugin.1",
             "reissbrett-cli-render.1",
             "reissbrett-cli-run.1",
+            "reissbrett-cli-whoami.1",
             "reissbrett-cli.1",
         ]
     );
@@ -146,7 +152,7 @@ fn generation_creates_the_output_directory_and_can_run_again() -> std::io::Resul
     fs::write(&page, "old page")?;
     generator::generate(&output)?;
     assert_eq!(fs::read(page)?, first);
-    assert_eq!(fs::read_dir(output)?.count(), 19);
+    assert_eq!(fs::read_dir(output)?.count(), 25);
     Ok(())
 }
 
