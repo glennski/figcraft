@@ -388,12 +388,13 @@ fn tools() -> Vec<Value> {
         tool(
             "screenshot",
             "Screenshot",
-            "Look at the design: renders the given layers (or the whole current page, with its background) to PNG and returns it as image content, plus its size and the scale used. The image is scaled down to fit `maxSize` pixels. With `window: true` (or a window id from `inspect_ui`'s `windows`) and an attached app, captures that app window including the UI instead.",
+            "Look at the design: renders the given layers (or the whole current page, with its background) to PNG and returns it as image content, plus its size and the scale used. The image is scaled down to fit `maxSize` pixels. With `path`, the PNG is written to that file (inside the automation write root) and the result is JSON text only, with the path, size and scale: use it where image blocks are not accepted, as in programmatic tool calling. With `window: true` (or a window id from `inspect_ui`'s `windows`) and an attached app, captures that app window including the UI instead.",
             obj(
                 json!({
                     "ids": ids_schema("Layers to render (default: the whole current page)"),
                     "scale": num("Requested scale (default 1; reduced to fit maxSize)"),
                     "maxSize": int("Largest side in pixels (default 1600)"),
+                    "path": string("Write the PNG to this file (inside the automation write root) and return JSON text instead of an image block"),
                     "window": {"description": "Capture the app window: true for the one in front, or a window id (attached app only; headless renders the page)", "anyOf": [{"type": "boolean"}, {"type": "integer"}]},
                 }),
                 &[],
@@ -1305,9 +1306,38 @@ fn export(b: &mut dyn Backend, a: &Map<String, Value>) -> Result<ToolResult, Str
     }
 }
 
+/// One `screenshot` render: its PNG bytes (none when written to a file) and its width and height.
+type Shot = (Option<Vec<u8>>, (u32, u32));
+
+fn render_shot(b: &mut dyn Backend, ids: &[u64], scale: f64, path: Option<&str>) -> Result<Shot, String> {
+    let Some(path) = path else {
+        let bytes = b.render_png(ids, scale)?;
+        let size = png_info(&bytes);
+        return Ok((Some(bytes), size));
+    };
+    // `ui.render` without ids renders the selection; name the page's layers instead. The app or
+    // headless session writes the file inside the automation write roots, so no PNG crosses here.
+    let ids = if ids.is_empty() { page_children(b)? } else { ids.to_vec() };
+    if ids.is_empty() {
+        return Err("the current page is empty: nothing to render".into());
+    }
+    let r = b.call("ui.render", json!({"ids": ids, "scale": scale, "path": path}))?;
+    let side = |k: &str| r.get(k).and_then(Value::as_u64).and_then(|n| u32::try_from(n).ok()).unwrap_or(0);
+    Ok((None, (side("width"), side("height"))))
+}
+
 fn screenshot(b: &mut dyn Backend, a: &Map<String, Value>) -> Result<ToolResult, String> {
+    let path = s_arg(a, "path")?;
     let id = a.get("window").and_then(Value::as_u64);
     if (id.is_some() || matches!(a.get("window"), Some(Value::Bool(true)))) && b.has_ui() {
+        if let Some(path) = path {
+            let mut params = json!({"path": path});
+            if let Some(id) = id {
+                params["window"] = json!(id);
+            }
+            let r = b.call("ui.screenshot", params)?;
+            return Ok(ToolResult::json(&json!({"source": "window", "path": path, "width": r.get("width"), "height": r.get("height")})));
+        }
         let bytes = match id {
             Some(id) => b.window_png(id)?,
             None => b.screenshot_png()?,
@@ -1327,8 +1357,7 @@ fn screenshot(b: &mut dyn Backend, a: &Map<String, Value>) -> Result<ToolResult,
         let side = (x1 - x0).max(y1 - y0).max(1e-6);
         scale = scale.min(max / side);
     }
-    let mut bytes = b.render_png(&ids, scale)?;
-    let (mut w, mut h) = png_info(&bytes);
+    let (mut bytes, (mut w, mut h)) = render_shot(b, &ids, scale, path)?;
     // Layer bounds leave out effects (shadows) and overflow of unclipped frames, but the render
     // includes them: shrink to the measured image until it fits `maxSize` (rounding can add a pixel).
     for _ in 0..4 {
@@ -1337,14 +1366,15 @@ fn screenshot(b: &mut dyn Backend, a: &Map<String, Value>) -> Result<ToolResult,
             break;
         }
         scale *= max / side;
-        bytes = b.render_png(&ids, scale)?;
-        (w, h) = png_info(&bytes);
+        (bytes, (w, h)) = render_shot(b, &ids, scale, path)?;
     }
-    Ok(ToolResult::image(
-        &bytes,
-        "image/png",
-        &json!({"source": if ids.is_empty() { "page" } else { "layers" }, "ids": ids, "scale": scale, "width": w, "height": h}),
-    ))
+    let source = if ids.is_empty() { "page" } else { "layers" };
+    match (bytes, path) {
+        (Some(bytes), _) => {
+            Ok(ToolResult::image(&bytes, "image/png", &json!({"source": source, "ids": ids, "scale": scale, "width": w, "height": h})))
+        }
+        (None, path) => Ok(ToolResult::json(&json!({"source": source, "ids": ids, "scale": scale, "width": w, "height": h, "path": path}))),
+    }
 }
 
 fn open_file(b: &mut dyn Backend, a: &Map<String, Value>) -> Result<ToolResult, String> {

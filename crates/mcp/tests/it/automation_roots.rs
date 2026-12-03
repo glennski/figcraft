@@ -123,3 +123,24 @@ fn initialize_names_the_roots_and_no_roots_changes_nothing() {
     assert_eq!(call(&mut free, "create_node", json!({"type": "frame", "width": 4, "height": 4}))["isError"], false);
     assert_eq!(call(&mut free, "export", json!({"format": "png", "path": d.p("outside/free.png")}))["isError"], false);
 }
+
+#[test]
+fn a_screenshot_with_a_path_writes_the_file_and_returns_text() {
+    let d = Dirs::new("shot");
+    let mut s = d.server();
+    assert_eq!(call(&mut s, "create_node", json!({"type": "frame", "width": 40, "height": 20}))["isError"], false);
+    let r = call(&mut s, "screenshot", json!({"path": d.p("out/s.png")}));
+    assert_eq!(r["isError"], false, "{r}");
+    // Text only: a programmatic caller cannot take an image block.
+    assert!(r["content"].as_array().unwrap().iter().all(|c| c["type"] == "text"), "{r}");
+    let info: Value = serde_json::from_str(&text(&r)).unwrap();
+    assert_eq!(info["width"], 40, "{info}");
+    assert!(std::fs::read(d.0.join("out/s.png")).unwrap().starts_with(b"\x89PNG"));
+    // Outside the write root it is refused and nothing is written.
+    let r = call(&mut s, "screenshot", json!({"path": d.p("outside/s.png")}));
+    assert_eq!(r["isError"], true, "{r}");
+    assert!(text(&r).contains("automation path rejected"), "{r}");
+    assert_eq!(std::fs::read_dir(d.0.join("outside")).unwrap().count(), 0);
+    // Without a path the image block is as before.
+    assert_eq!(call(&mut s, "screenshot", json!({}))["content"][0]["type"], "image");
+}
