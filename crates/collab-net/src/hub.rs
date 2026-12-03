@@ -163,7 +163,10 @@ struct Hub<B> {
     /// The file the person hosting is in (app sessions).
     local: Option<String>,
     /// What the servers said, sent once the backend made what changed durable.
-    outbox: Vec<(String, Outgoing)>,
+    /// What the servers said, with who gets it. The recipients are those there when it was said:
+    /// a client that joins before it is sent has it in its welcome already, and must not meet it
+    /// first (a `PeerLeft` ahead of the `Welcome` is not a join).
+    outbox: Vec<(String, Vec<u32>, ServerMsg)>,
     /// Addresses ([`ip_key`]) removed from each open file: they can't join it again until its
     /// session closes (the file is closed or removed; the entry goes with it).
     barred: HashMap<String, HashSet<IpAddr>>,
@@ -378,7 +381,9 @@ impl<B: Backend> Hub<B> {
     }
 
     fn queue(&mut self, file: &str, outs: Vec<Outgoing>) {
-        self.outbox.extend(outs.into_iter().map(|o| (file.to_string(), o)));
+        let Some(room) = self.rooms.get(file) else { return };
+        let addressed: Vec<_> = outs.into_iter().map(|o| addressed(room, o)).map(|(to, msg)| (file.to_string(), to, msg)).collect();
+        self.outbox.extend(addressed);
     }
 
     fn join(&mut self, conn: u64, mut hello: Hello, c: Pending) {
@@ -710,7 +715,7 @@ impl<B: Backend> Hub<B> {
     /// and their apps send again what wasn't confirmed).
     fn unsaved(&mut self, file: &str) {
         log::error!("file {file}: changes couldn't be saved; reconnecting everyone in it");
-        self.outbox.retain(|(f, _)| f != file);
+        self.outbox.retain(|(f, _, _)| f != file);
         self.rooms.remove(file);
         let users: Vec<u64> =
             self.conns.iter().filter(|(_, c)| matches!(&c.kind, Kind::Joined { file: f, .. } if f == file)).map(|(k, _)| *k).collect();
@@ -747,7 +752,8 @@ impl<B: Backend> Hub<B> {
         for (file, room) in &mut self.rooms {
             let due: Vec<(u32, Presence)> = room.throttles.iter_mut().filter_map(|(id, t)| t.take_due(now).map(|p| (*id, p))).collect();
             for (id, p) in due {
-                outs.extend(room.server.receive(id, ClientMsg::Presence(p)).into_iter().map(|o| (file.clone(), o)));
+                let said = room.server.receive(id, ClientMsg::Presence(p));
+                outs.extend(said.into_iter().map(|o| addressed(room, o)).map(|(to, msg)| (file.clone(), to, msg)));
             }
         }
         self.outbox.extend(outs);
@@ -761,13 +767,8 @@ impl<B: Backend> Hub<B> {
         }
         while !self.outbox.is_empty() {
             let mut stuck = Vec::new();
-            for (file, o) in std::mem::take(&mut self.outbox) {
+            for (file, to, msg) in std::mem::take(&mut self.outbox) {
                 let Some(room) = self.rooms.get(&file) else { continue };
-                let (to, msg): (Vec<u32>, ServerMsg) = match o {
-                    Outgoing::To(id, m) => (vec![id], m),
-                    Outgoing::All(m) => (room.server.peers().map(|p| p.client_id).collect(), m),
-                    Outgoing::Others(x, m) => (room.server.peers().map(|p| p.client_id).filter(|id| *id != x).collect(), m),
-                };
                 let mut bytes = None;
                 // One count against the server's budget, and each block's, for every copy of this
                 // message; welcomes aren't counted against blocks.
@@ -789,6 +790,15 @@ impl<B: Backend> Hub<B> {
             }
             self.drop_conns(stuck);
         }
+    }
+}
+
+/// Who gets `o` now, and what it says.
+fn addressed(room: &Room, o: Outgoing) -> (Vec<u32>, ServerMsg) {
+    match o {
+        Outgoing::To(id, m) => (vec![id], m),
+        Outgoing::All(m) => (room.server.peers().map(|p| p.client_id).collect(), m),
+        Outgoing::Others(x, m) => (room.server.peers().map(|p| p.client_id).filter(|id| *id != x).collect(), m),
     }
 }
 
