@@ -74,5 +74,5 @@ unless the maintainer has given a standing permission for that step.
 
 ## Deleting
 
-Never delete a version branch or `main`. Delete a `<type>/…` branch only after its pull request is
-merged or closed.
+Never delete a version branch or `main`. Delete a `<type>/…` sub-branch only after it is merged into
+its version branch (or you have decided it does not land).
