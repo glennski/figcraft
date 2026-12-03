@@ -1,17 +1,17 @@
 name: Prerelease macOS (unsigned)
 
-# The macOS app for a prerelease that prerelease.yml already drafted or published. Run it from the
+# The macOS app for a release that prerelease.yml already drafted or published. Run it from the
 # same commit (the tag's commit), when GitHub has a hosted macOS runner: started by hand, it builds
 # both architectures, packages the universal app (ad-hoc signed, not notarized: expect Gatekeeper
 # warnings), uploads it to the existing release v<version> and adds its checksums to
-# SHA256SUMS.txt. It works on a draft and on a published prerelease. Run it again to replace the
+# SHA256SUMS.txt. It works on a draft and on a published release. Run it again to replace the
 # macOS assets.
 
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version of the existing prerelease, e.g. 0.19.1-rc.3"
+        description: "Version of the existing release, e.g. 0.19.1-rc.3 or 0.19.1"
         type: string
         required: true
 
@@ -36,8 +36,8 @@ jobs:
       - name: Require a prerelease with this commit
         run: |
           set -euo pipefail
-          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9A-Za-z.-]+$ ]]; then
-            echo "::error::'$VERSION' is not a prerelease version (x.y.z-suffix)"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::'$VERSION' is not a version (x.y.z or x.y.z-suffix)"
             exit 1
           fi
           if ! target="$(gh release view "v$VERSION" --json targetCommitish --jq .targetCommitish)"; then

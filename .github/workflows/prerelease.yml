@@ -1,6 +1,8 @@
 name: Prerelease (unsigned)
 
-# A prerelease without signing secrets, started by hand from a version branch (docs/branching.md).
+# A release without signing secrets, started by hand from a version branch (docs/branching.md). A
+# version with a -suffix (0.19.1-rc.1) is a prerelease; one without (0.19.1) is the final release:
+# it is not marked as a prerelease and also moves the `latest` server image tag.
 # release.yml needs the Apple, Windows and Linux signing secrets and runs only on refs/heads/release.
 # This workflow reuses the shared build jobs in their dry-run mode (nothing signed, no macOS) and
 # adds what that mode leaves out: the Docker setup, the ghcr.io server image and the GitHub
@@ -13,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Prerelease version, e.g. 0.19.1-rc.1 (must carry a -suffix)"
+        description: "Version, e.g. 0.19.1-rc.1 (prerelease) or 0.19.1 (final)"
         type: string
         required: true
       image-only:
@@ -29,19 +31,23 @@ concurrency:
 
 jobs:
   check:
-    name: Version is a prerelease
+    name: Version is valid
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
+    outputs:
+      prerelease: ${{ steps.v.outputs.prerelease }}
     steps:
-      - name: Require a semver prerelease suffix
+      - id: v
+        name: Require x.y.z or x.y.z-suffix
         env:
           VERSION: ${{ inputs.version }}
         run: |
-          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9A-Za-z.-]+$ ]]; then
-            echo "::error::'$VERSION' is not a prerelease version (x.y.z-suffix)"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::'$VERSION' is not a version (x.y.z or x.y.z-suffix)"
             exit 1
           fi
+          if [[ "$VERSION" == *-* ]]; then echo "prerelease=true" >> "$GITHUB_OUTPUT"; else echo "prerelease=false" >> "$GITHUB_OUTPUT"; fi
 
   credits:
     needs: [check]
@@ -72,8 +78,8 @@ jobs:
   # Collects every release-* artifact into a draft, adds the Docker setup, and leaves the draft
   # for `publish`. The image the Docker setup points at is pushed in between (server-image).
   draft:
-    name: Draft prerelease
-    needs: [build]
+    name: Draft release
+    needs: [check, build]
     if: ${{ !inputs.image-only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -98,7 +104,7 @@ jobs:
         with:
           version: ${{ needs.build.outputs.version }}
           app-title: Reissbrett
-          prerelease: "true"
+          prerelease: ${{ needs.check.outputs.prerelease }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Package the Docker setup and attach it
         run: |
@@ -212,11 +218,11 @@ jobs:
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.licenses=MIT OR Apache-2.0
 
-  # <version> points at the amd64 image, plus the arm64 one when it was pushed. A prerelease
-  # gets no `latest`.
+  # <version> points at the amd64 image, plus the arm64 one when it was pushed. Only a final
+  # version also moves `latest`.
   image-manifest:
     name: Server image tag
-    needs: [image-amd64, image-arm64]
+    needs: [check, image-amd64, image-arm64]
     if: ${{ !cancelled() && needs.image-amd64.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -225,6 +231,7 @@ jobs:
     env:
       IMAGE: ghcr.io/${{ github.repository_owner }}/reissbrett-server
       VERSION: ${{ inputs.version }}
+      PRERELEASE: ${{ needs.check.outputs.prerelease }}
     steps:
       - uses: docker/login-action@v4.8.0
         with:
@@ -237,24 +244,31 @@ jobs:
           src=("$IMAGE:$VERSION-amd64")
           # continue-on-error makes a failed arm64 job report success, so ask the registry instead.
           if docker buildx imagetools inspect "$IMAGE:$VERSION-arm64" >/dev/null 2>&1; then src+=("$IMAGE:$VERSION-arm64"); fi
-          docker buildx imagetools create -t "$IMAGE:$VERSION" "${src[@]}"
-          echo "$IMAGE:$VERSION from: ${src[*]}" >> "$GITHUB_STEP_SUMMARY"
+          tags=(-t "$IMAGE:$VERSION")
+          if [ "$PRERELEASE" = "false" ]; then tags+=(-t "$IMAGE:latest"); fi
+          docker buildx imagetools create "${tags[@]}" "${src[@]}"
+          echo "${tags[*]} from: ${src[*]}" >> "$GITHUB_STEP_SUMMARY"
 
   publish:
-    name: Publish prerelease
-    needs: [image-manifest]
+    name: Publish release
+    needs: [check, image-manifest]
     if: ${{ !cancelled() && needs.image-manifest.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
     steps:
-      - name: Publish the draft as a prerelease
+      - name: Publish the draft
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           TAG: v${{ inputs.version }}
+          PRERELEASE: ${{ needs.check.outputs.prerelease }}
         run: |
           set -euo pipefail
-          gh release edit "$TAG" --draft=false --prerelease
-          echo "Published prerelease $TAG ($(gh release view "$TAG" --json assets --jq '.assets | length') assets)." >> "$GITHUB_STEP_SUMMARY"
+          if [ "$PRERELEASE" = "true" ]; then
+            gh release edit "$TAG" --draft=false --prerelease
+          else
+            gh release edit "$TAG" --draft=false --prerelease=false --latest
+          fi
+          echo "Published $TAG ($(gh release view "$TAG" --json assets --jq '.assets | length') assets)." >> "$GITHUB_STEP_SUMMARY"
