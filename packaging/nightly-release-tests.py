@@ -441,7 +441,8 @@ class NightlyInstalledPolicy(unittest.TestCase):
                 source = (ROOT / row["workflow_path"]).read_text()
                 push = re.search(r"(?m)^  push:\n((?:    .*\n)+)", source)
                 self.assertIsNotNone(push, "a required workflow must run on main pushes")
-                self.assertIn("    branches: [main]\n", push[1])
+                # main stays first; version branches (X.Y.Z, docs/branching.md) may follow.
+                self.assertRegex(push[1], r"(?m)^    branches: \[main(?:, '\[0-9\]\*\.\[0-9\]\*\.\[0-9\]\*')?\]\n")
                 self.assertNotRegex(push[1], r"paths", "a path filter would leave candidates without a run")
                 names = [job["name"] for job in row["jobs"]]
                 self.assertEqual(len(names), len(set(names)))
@@ -522,7 +523,7 @@ SHARED = "storytold/craft-common-actions/.github/workflows/"
 # App workflows reviewed to call the shared stable release.yml. That callee must carry the
 # stable-only environment guard (dry runs and non-release refs bind no environment); the
 # nightly-signer settings scan checks the resolved callee before creating or advancing the branch.
-REVIEWED_STABLE_RELEASE_CALLERS = {"release.yml"}
+REVIEWED_STABLE_RELEASE_CALLERS = {"prerelease.yml", "release.yml"}
 
 
 def app_workflows():

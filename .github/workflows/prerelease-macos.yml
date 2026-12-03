@@ -1,0 +1,251 @@
+name: Prerelease macOS (unsigned)
+
+# The macOS app for a release that prerelease.yml already drafted or published. Run it from the
+# same commit (the tag's commit), when GitHub has a hosted macOS runner: started by hand, it builds
+# both architectures, packages the universal app (ad-hoc signed, not notarized: expect Gatekeeper
+# warnings), uploads it to the existing release v<version> and adds its checksums to
+# SHA256SUMS.txt. It works on a draft and on a published release. Run it again to replace the
+# macOS assets.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version of the existing release, e.g. 0.19.1-rc.3 or 0.19.1"
+        type: string
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: prerelease-macos-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Release exists for this commit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Require a prerelease with this commit
+        run: |
+          set -euo pipefail
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::'$VERSION' is not a version (x.y.z or x.y.z-suffix)"
+            exit 1
+          fi
+          if ! target="$(gh release view "v$VERSION" --json targetCommitish --jq .targetCommitish)"; then
+            echo "::error::No release v$VERSION. Run prerelease.yml first."
+            exit 1
+          fi
+          if [ "$target" != "$GITHUB_SHA" ]; then
+            echo "::error::v$VERSION was built from $target, this run is on $GITHUB_SHA. Start it from the same commit, or cut a new prerelease."
+            exit 1
+          fi
+
+  credits:
+    needs: [check]
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: storytold/craft-common-actions/.github/workflows/refresh-contributors.yml@main
+
+  # Each architecture compiles on its own runner, in parallel: one runner doing both took 65 min
+  # in 0.19.1-rc.1, the longest job. `macos` below only packages (lipo, DMG, ad-hoc signature).
+  macos-build:
+    name: macOS compile (${{ matrix.target }})
+    needs: [check, credits]
+    runs-on: macos-15
+    timeout-minutes: 300
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [aarch64-apple-darwin, x86_64-apple-darwin]
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: 0
+      RUST_BACKTRACE: 1
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+      INPUT_VERSION: ${{ inputs.version }}
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@v2.23.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - id: v
+        uses: storytold/craft-common-actions/actions/resolve-version@main
+        with:
+          input-version: ${{ inputs.version }}
+          app-title: Reissbrett
+      - name: Load refreshed contributor credits
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: ${{ needs.credits.outputs.artifact-name }}
+          path: contributors
+      - uses: storytold/craft-common-actions/actions/export-app-build-env@main
+        with:
+          app-name: reissbrett
+          version: ${{ steps.v.outputs.version }}
+          date: ${{ steps.v.outputs.date }}
+      - uses: storytold/craft-common-actions/actions/checkout-craft-fonts@main
+        with:
+          ref: 37827adc41fd165f9a9234ac40f94dbad353aa69
+      - uses: storytold/craft-common-actions/actions/checkout-craft-i18n@main
+      - id: rust
+        uses: storytold/craft-common-actions/actions/rust-channel@main
+        with:
+          targets: ${{ matrix.target }}
+      - uses: step-security/dtolnay-rust-toolchain@v1.0.0
+        with:
+          toolchain: ${{ steps.rust.outputs.toolchain }}
+          targets: ${{ steps.rust.outputs.targets }}
+          components: ${{ steps.rust.outputs.components }}
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          key: release-macos-${{ matrix.target }}
+          save-if: false
+      - name: Apply version override
+        run: cargo xtask version set "${{ steps.v.outputs.version }}"
+      - name: Build architecture
+        env:
+          BUILD_TARGET: ${{ matrix.target }}
+          CRAFT_FONTS_DIR: ${{ github.workspace }}/craft-fonts
+          CRAFT_FONTS_REQUIRED: "1"
+        run: cargo build --release --locked --target "$BUILD_TARGET" -p reissbrett -p reissbrett-cli
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: macos-binaries-${{ matrix.target }}
+          path: |
+            target/${{ matrix.target }}/release/reissbrett
+            target/${{ matrix.target }}/release/reissbrett-cli
+          if-no-files-found: error
+
+  macos:
+    name: macOS universal (ad-hoc signed)
+    needs: [check, credits, macos-build]
+    runs-on: macos-15
+    timeout-minutes: 300
+    permissions:
+      contents: read
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: 0
+      RUST_BACKTRACE: 1
+      INPUT_VERSION: ${{ inputs.version }}
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@v2.23.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - id: v
+        uses: storytold/craft-common-actions/actions/resolve-version@main
+        with:
+          input-version: ${{ inputs.version }}
+          app-title: Reissbrett
+      - name: Load refreshed contributor credits
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: ${{ needs.credits.outputs.artifact-name }}
+          path: contributors
+      - uses: storytold/craft-common-actions/actions/export-app-build-env@main
+        with:
+          app-name: reissbrett
+          version: ${{ steps.v.outputs.version }}
+          date: ${{ steps.v.outputs.date }}
+      - uses: storytold/craft-common-actions/actions/checkout-craft-fonts@main
+        with:
+          ref: 37827adc41fd165f9a9234ac40f94dbad353aa69
+      - uses: storytold/craft-common-actions/actions/checkout-craft-i18n@main
+      - id: rust
+        uses: storytold/craft-common-actions/actions/rust-channel@main
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+      - uses: step-security/dtolnay-rust-toolchain@v1.0.0
+        with:
+          toolchain: ${{ steps.rust.outputs.toolchain }}
+          targets: ${{ steps.rust.outputs.targets }}
+          components: ${{ steps.rust.outputs.components }}
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          key: release-macos-universal
+          save-if: false
+      - name: Apply version override
+        run: cargo xtask version set "${{ steps.v.outputs.version }}"
+      # No MACOS_SIGN_IDENTITY and no Apple credentials: package.sh signs ad hoc and does not notarize.
+      - name: Download Apple Silicon binaries
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: macos-binaries-aarch64-apple-darwin
+          path: target/aarch64-apple-darwin/release
+      - name: Download Intel binaries
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: macos-binaries-x86_64-apple-darwin
+          path: target/x86_64-apple-darwin/release
+      - name: Verify architecture inputs
+        run: |
+          for binary in reissbrett reissbrett-cli; do
+            lipo "target/aarch64-apple-darwin/release/$binary" -verify_arch arm64
+            lipo "target/x86_64-apple-darwin/release/$binary" -verify_arch x86_64
+            chmod +x "target/aarch64-apple-darwin/release/$binary" "target/x86_64-apple-darwin/release/$binary"
+          done
+      - name: Package (ad-hoc signed, not notarized)
+        env:
+          CRAFT_FONTS_DIR: ${{ github.workspace }}/craft-fonts
+          CRAFT_FONTS_REQUIRED: "1"
+        run: packaging/macos/package.sh --arch universal --skip-build
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: release-macos
+          path: dist/release/*
+          if-no-files-found: error
+
+  # Adds the macOS files to the release and their checksums to SHA256SUMS.txt (the lines for the
+  # same file names are replaced, every other line stays).
+  attach:
+    name: Attach to the release
+    needs: [macos]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      TAG: v${{ inputs.version }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@v2.23.0
+        with:
+          egress-policy: audit
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: release-macos
+          path: macos
+      - name: Upload the macOS files and update the checksums
+        run: |
+          set -euo pipefail
+          cd macos
+          files=(*)
+          gh release download "$TAG" --pattern 'SHA256SUMS.txt' --dir . --clobber
+          # Keep every line whose file is not one of ours, then add ours.
+          awk 'NR == FNR { ours[$0] = 1; next } { n = $2; sub(/^[*]/, "", n) } !(n in ours)' \
+            <(printf '%s\n' "${files[@]}") SHA256SUMS.txt >SHA256SUMS.new
+          sha256sum -- "${files[@]}" >>SHA256SUMS.new
+          mv SHA256SUMS.new SHA256SUMS.txt
+          gh release upload "$TAG" --clobber -- "${files[@]}" SHA256SUMS.txt
+          echo "Attached ${#files[@]} macOS files to $TAG." >> "$GITHUB_STEP_SUMMARY"

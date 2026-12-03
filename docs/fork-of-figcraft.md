@@ -15,7 +15,7 @@ this code; the upstream history is part of this repository. Both are MIT OR Apac
 | Bundle id | `ai.storyteller.figcraft` | `de.glennski.reissbrett` |
 | Environment variables | `FIGCRAFT_*` | `REISSBRETT_*` |
 | Icon and wordmarks | ArtCraft's | own artwork ([`reissbrett_brand/`](reissbrett_brand/), [`assets/app-icon/`](../assets/app-icon/)) |
-| Releases | signed and notarized, from `storytold/figcraft` | unsigned prereleases, from [`prerelease.yml`](../.github/workflows/prerelease.yml) |
+| Releases | signed and notarized, from `storytold/figcraft` | unsigned releases and prereleases, from [`prerelease.yml`](../.github/workflows/prerelease.yml) |
 | Server image | `ghcr.io/storytold/figcraft-server` | `ghcr.io/glennski/reissbrett-server` |
 
 ## What stays compatible
