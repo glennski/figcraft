@@ -246,7 +246,7 @@ cd reissbrett
 cargo run --release -p reissbrett            # the desktop app
 cargo run --release -p reissbrett-server     # the collaboration server (docs/server.md)
 cargo test --workspace                     # the test suite
-cargo xtask ci                             # fmt, clippy, tests, layering and asset checks
+cargo xtask ci                             # fmt, clippy, tests, layering and asset checks (lint + verify)
 ```
 
 Fonts for the UI and the Text tool come from [craft-fonts](https://github.com/storytold/craft-fonts), cloned next to this repository (`../craft-fonts`); without it Reißbrett falls back to your system fonts.

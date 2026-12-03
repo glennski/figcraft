@@ -38,10 +38,14 @@ The type comes first and the version second because git cannot hold both `0.20.0
 4. **Merge the sub-branch into `X.Y.Z` yourself** with a merge commit (`git merge --no-ff`) once it
    is done and its checks pass, then delete it, locally and on GitHub if it was pushed. **There is no
    pull request for it.** A sub-branch that does not land is deleted unmerged, or kept local.
-5. **Read the result on the version branch.** Continuous integration (`ci.yml`, `lockfile.yml`,
-   `packaging-lint.yml`) runs on every push to `X.Y.Z` and on pull requests, and a newer push cancels
-   the older run on that branch. Look at it before a release: `gh run list --branch X.Y.Z`. To run it
-   again by hand: `gh workflow run ci.yml --ref X.Y.Z`.
+5. **Check the version branch yourself, and run CI when it counts.** A push to `X.Y.Z` starts no
+   workflow: the checks of the crates you changed (step 2) are the gate while you work, and each push
+   used to cost a full CI run. Continuous integration (`ci.yml`, `lockfile.yml`, `packaging-lint.yml`,
+   `sonarcloud.yml`) runs on the version's pull request, on pushes to `main`, and when started by
+   hand. Start it by hand before a prerelease, since its tag points at the branch tip:
+   `gh workflow run ci.yml --ref X.Y.Z`, then `gh run list --branch X.Y.Z`. In `ci.yml` formatting and
+   clippy run on a runner of their own beside the tests (`cargo xtask lint` and `cargo xtask verify`;
+   `cargo xtask ci` runs both on your machine).
 6. **Cut prereleases from the version branch** (see Releases). Fix what they show with more commits.
 7. **Merge the version into `main` with the one pull request** `X.Y.Z` → `main` when the version is
    ready. The gate (`ci.yml`) runs on that pull request. Merge with a merge commit and keep `X.Y.Z`,

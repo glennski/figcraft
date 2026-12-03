@@ -43,6 +43,8 @@ fn main() -> ExitCode {
     let task = args.first().map(String::as_str).unwrap_or("help");
     let ok = match task {
         "ci" => ci(),
+        "lint" => lint(),
+        "verify" => verify(),
         "test" => test(),
         "i18n-report" => i18n_report(),
         "layers" => layers::check(&root()),
@@ -55,22 +57,30 @@ fn main() -> ExitCode {
         "plugins" => plugins(),
         "bench" => bench(args.get(1).map_or("1000,10000,50000", String::as_str)),
         _ => {
-            eprintln!("tasks: ci, test, i18n-report, layers, assets, docs, parity, version [set X.Y.Z], icon, wasm, plugins, bench [SIZES]");
+            eprintln!(
+                "tasks: ci, lint, verify, test, i18n-report, layers, assets, docs, parity, version [set X.Y.Z], icon, wasm, plugins, bench [SIZES]"
+            );
             task == "help"
         }
     };
     if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }
 
+/// Everything `cargo xtask ci` checks: `lint`, then `verify`.
 fn ci() -> bool {
+    lint() && verify()
+}
+
+/// Formatting and clippy. The CI workflow runs this on a runner of its own, beside `verify`, so
+/// the two take as long as the slower one instead of the sum.
+fn lint() -> bool {
     run(cargo().args(["fmt", "--all", "--check"]))
         && run(cargo().args(["clippy", "--workspace", "--all-targets", "--keep-going", "--", "-D", "warnings"]))
-        && test()
-        && i18n_report()
-        && layers::check(&root())
-        && assets()
-        && docs_check::check(&root())
-        && wasm()
+}
+
+/// What `ci` checks besides `lint`: tests, catalogs, layers, assets, docs and the wasm build.
+fn verify() -> bool {
+    test() && i18n_report() && layers::check(&root()) && assets() && docs_check::check(&root()) && wasm()
 }
 
 /// Unit and integration tests with nextest when it is installed (`cargo install cargo-nextest`),
