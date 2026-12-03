@@ -349,6 +349,43 @@ the flag). That flag only permits those commands, to the named server. Other net
 the flag, all network commands remain disabled as well. See [Confining file access](mcp.md#confining-file-access).
 The one-shot `run` has no network link.
 
+### `login <server>`, `logout`, `whoami`, `files list|create`
+
+The command line can sign in to a [`reissbrett-server`](server.md) account and use its files. It
+does not need a browser on the machine it runs on, so it works in a container.
+
+```sh
+reissbrett-cli login reissbrett.example.com
+# To sign in, open https://reissbrett.example.com/oauth/device on any device and enter the code
+#     BCDF-GHJK
+# Signed in as Ada <ada@example.com> on https://reissbrett.example.com
+reissbrett-cli whoami          # asks the server, which also renews an expired sign-in
+reissbrett-cli files list      # id, name, size; --json for scripts
+reissbrett-cli files create "Landing page"
+reissbrett-cli logout
+```
+
+`login` uses a device code ([RFC 8628](https://www.rfc-editor.org/rfc/rfc8628)): open the address
+on any device, sign in as you always do, check that the code is the one the command shows and press
+*Allow*. The command waits up to ten minutes. The app shows up as *Reißbrett command line* under
+*Connected apps* in your account, where you can end it at any time; `logout` ends it from here
+(the server forgets the sign-in, then this computer does).
+
+Only the refresh token is kept, in `cli-account.json` of the settings folder (`REISSBRETT_CONFIG_DIR`
+moves it) or in the file `REISSBRETT_CLI_ACCOUNT_FILE` names, readable by you alone. It is a file of
+its own, not the desktop app's, so the two never race for a token the server rotates. In the
+server's Docker image the settings folder is not writable by the unprivileged user, so keep the
+file in the data volume:
+
+```sh
+docker exec -it -e REISSBRETT_CLI_ACCOUNT_FILE=/data/cli-account.json reissbrett \
+  reissbrett-cli login http://127.0.0.1:47900
+```
+
+Exit status: 0 on success, 1 when the server refuses, can't be reached or you aren't signed in.
+Rendering, exporting and running scripts on a server file, and `mcp` against a server, come later
+in 0.19.2.
+
 ### `plugin publish <folder> --server ws://host:port/[?key=KEY] [--key KEY]`
 
 Publishes a plugin folder (`figcraft-plugin.json`, the module its `main` names, an optional `assets/`
