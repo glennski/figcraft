@@ -56,6 +56,8 @@ jobs:
       app-name: reissbrett
       app-title: Reissbrett
       macos-runner: macos-15
+      # Each architecture compiles on its own runner; package.sh --skip-build then makes the universal DMG.
+      macos-split-build: true
       # Combined Latin presentation and core UI catalog. Required web builds enforce
       # Inter Regular/SemiBold and Noto Sans Georgian Regular after asset-policy filtering.
       craft-fonts-ref: 37827adc41fd165f9a9234ac40f94dbad353aa69
