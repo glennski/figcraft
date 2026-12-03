@@ -15,6 +15,8 @@ mod common;
 mod compare_design;
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod create_warnings;
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::disallowed_methods)]
+mod document_target;
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod export_assets;
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
