@@ -151,6 +151,22 @@ impl Default for Mcp {
     }
 }
 
+/// The first characters of a session id: enough to follow one session in the log, not to use it.
+fn short(id: &str) -> String {
+    id.chars().take(8).collect()
+}
+
+/// Drop the sessions that were idle for [`IDLE`].
+fn expire(g: &mut Vec<Entry>, at: u64) {
+    g.retain(|e| {
+        let live = at.saturating_sub(e.last) < IDLE;
+        if !live {
+            log::info!("event=mcp_session_end reason=idle session={}", short(&e.id));
+        }
+        live
+    });
+}
+
 impl Mcp {
     /// Act on `files`, joining them at `local`.
     pub fn serving(files: Arc<dyn AccountFiles>, local: SocketAddr) -> Mcp {
@@ -166,7 +182,13 @@ impl Mcp {
     /// changed, the account gone): their threads, and the files they have open, go with them.
     pub fn end_revoked(&self, accounts: &Accounts, at: u64) {
         let mut g = self.sessions.lock().unwrap_or_else(PoisonError::into_inner);
-        g.retain(|e| accounts.origin_account(&e.origin, at).as_deref() == Some(e.account.as_str()));
+        g.retain(|e| {
+            let live = accounts.origin_account(&e.origin, at).as_deref() == Some(e.account.as_str());
+            if !live {
+                log::info!("event=mcp_session_end reason=revoked session={}", short(&e.id));
+            }
+            live
+        });
     }
 
     /// Sessions open now.
@@ -191,7 +213,7 @@ impl Mcp {
     /// Where requests for session `id` of `account` go, when it is the account's and is open.
     fn jobs_of(&self, id: &str, account: &str, at: u64) -> Option<Sender<Job>> {
         let mut g = self.sessions.lock().unwrap_or_else(PoisonError::into_inner);
-        g.retain(|e| at.saturating_sub(e.last) < IDLE);
+        expire(&mut g, at);
         let e = g.iter_mut().find(|e| e.id == id && e.account == account)?;
         e.last = at;
         Some(e.jobs.clone())
@@ -207,11 +229,12 @@ impl Mcp {
         let Some(local) = self.local else { return Err(HttpResponse::text(503, "MCP isn't set up on this server\n")) };
         let id = random_id().map_err(|_| HttpResponse::text(500, "no random numbers\n"))?;
         let mut g = self.sessions.lock().unwrap_or_else(PoisonError::into_inner);
-        g.retain(|e| at.saturating_sub(e.last) < IDLE);
+        expire(&mut g, at);
         // The account's oldest idle session makes room for a new one.
         while g.iter().filter(|e| e.account == who.id).count() >= PER_ACCOUNT {
             let Some(oldest) = g.iter().enumerate().filter(|(_, e)| e.account == who.id).min_by_key(|(_, e)| e.last).map(|(i, _)| i) else { break };
-            g.remove(oldest);
+            let gone = g.remove(oldest);
+            log::info!("event=mcp_session_end reason=evicted session={} account={}", short(&gone.id), who.id);
         }
         if g.len() >= IN_ALL {
             return Err(HttpResponse::text(503, "too many MCP sessions on this server; try again later\n"));
@@ -227,6 +250,12 @@ impl Mcp {
             HttpResponse::text(500, "can't start a session\n")
         })?;
         g.push(Entry { id: id.clone(), account: who.id.clone(), client: granted.client.clone(), origin: granted.family.clone(), jobs, last: at });
+        log::info!(
+            "event=mcp_session_start session={} account={} client={display:?} open={}",
+            short(&id),
+            who.id,
+            g.iter().filter(|e| e.account == who.id).count()
+        );
         Ok(id)
     }
 }
@@ -376,11 +405,16 @@ fn post(cx: &Ctx, req: &Req) -> HttpResponse {
     } else {
         let id = req.http.header("mcp-session-id").map(str::trim).unwrap_or_default();
         if id.is_empty() {
+            log::info!("event=mcp_session_header_missing account={}", granted.account.id);
             return rpc_error(400, -32600, "send initialize first and the Mcp-Session-Id it answers with");
         }
         (cx.mcp.jobs_of(id, &granted.account.id, at), None)
     };
-    let Some(jobs) = jobs else { return rpc_error(404, -32600, "no such session (it may have ended): send initialize again") };
+    let Some(jobs) = jobs else {
+        let id = req.http.header("mcp-session-id").map(str::trim).unwrap_or_default();
+        log::info!("event=mcp_session_unknown session={} account={}", short(id), granted.account.id);
+        return rpc_error(404, -32600, "no such session (it may have ended): send initialize again");
+    };
     let line = String::from_utf8_lossy(&req.http.body).into_owned();
     answer(cx, ask(&jobs, line), session.as_deref(), &body)
 }
