@@ -522,7 +522,7 @@ SHARED = "storytold/craft-common-actions/.github/workflows/"
 # App workflows reviewed to call the shared stable release.yml. That callee must carry the
 # stable-only environment guard (dry runs and non-release refs bind no environment); the
 # nightly-signer settings scan checks the resolved callee before creating or advancing the branch.
-REVIEWED_STABLE_RELEASE_CALLERS = {"release.yml"}
+REVIEWED_STABLE_RELEASE_CALLERS = {"prerelease.yml", "release.yml"}
 
 
 def app_workflows():
