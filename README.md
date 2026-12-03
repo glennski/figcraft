@@ -22,13 +22,12 @@
   <img alt="macOS · Windows · Linux · FreeBSD · Web" src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux%20%C2%B7%20FreeBSD%20%C2%B7%20Web-native-0EA5C6?style=flat-square">
   <img alt="License: MIT OR Apache-2.0" src="https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-3a3a3a?style=flat-square">
   <img alt="Status: early alpha" src="https://img.shields.io/badge/status-early%20alpha-d69e2e?style=flat-square">
-  <br>
-  <a href="https://sonarcloud.io/project/overview?id=storytold_reissbrett"><img alt="Scanned by SonarCloud" src="https://img.shields.io/badge/Scanned_by-SonarCloud-4b9fd5?style=flat-square&logo=sonarqubecloud&logoColor=white"></a>
-  <a href="https://coderabbit.ai"><img alt="Reviewed by CodeRabbit" src="https://img.shields.io/coderabbit/prs/github/storytold/figcraft?style=flat-square&label=Reviewed%20by%20CodeRabbit&logo=coderabbit"></a>
 </p>
 
 <p align="center">
-  <sub>Fork of <a href="https://github.com/storytold/figcraft">Reißbrett</a> by storytold. Thank you!</sub>
+  <sub><b>Reißbrett is a fork of <a href="https://github.com/storytold/figcraft">FigCraft</a></b> by storytold and the ArtCraft team, who wrote it. Thank you!<br>
+  It is renamed and rebranded (name, icon, bundle id <code>de.glennski.reissbrett</code>) and keeps reading FigCraft's <code>.figcraft</code> files.<br>
+  The fork's releases are unsigned for now. See <a href="#a-fork-of-figcraft">A fork of FigCraft</a>.</sub>
 </p>
 
 <br>
@@ -47,6 +46,7 @@
   <a href="#built-for-agents">Agents</a> ·
   <a href="#under-the-hood">Under the hood</a> ·
   <a href="#get-started">Get started</a> ·
+  <a href="#a-fork-of-figcraft">Fork</a> ·
   <a href="#the-crafting-apps">Crafting Apps</a>
 </p>
 
@@ -241,7 +241,7 @@ The desktop app also offers a loopback-only control channel (`reissbrett --contr
 ## Get started
 
 ```sh
-git clone https://github.com/storytold/figcraft
+git clone https://github.com/glennski/figcraft reissbrett
 cd reissbrett
 cargo run --release -p reissbrett            # the desktop app
 cargo run --release -p reissbrett-server     # the collaboration server (docs/server.md)
@@ -263,12 +263,14 @@ For the web build, install [trunk](https://trunkrs.dev/) and run `cargo xtask wa
 
 New contributors and AI agents: start with [`AGENTS.md`](AGENTS.md), then [`docs/`](docs/).
 
-The [latest GitHub release](https://github.com/storytold/figcraft/releases/latest) includes macOS
-(universal, signed and notarized), Windows (x64 and ARM64), Linux (AppImage, Debian, RPM, Flatpak, Arch
-Linux, and tarball), FreeBSD (x86_64 and ARM64), and web builds. For 32-bit Windows,
-[Reißbrett v0.16.0](https://github.com/storytold/figcraft/releases/tag/v0.16.0) was the last release
-with both an x86 MSI and portable ZIP. Maintainers can find build, signing, and publication instructions
-in [`docs/releasing.md`](docs/releasing.md).
+This fork's [releases](https://github.com/glennski/figcraft/releases) are prereleases for now and
+**unsigned**: macOS (universal, ad-hoc signed, not notarized, so Gatekeeper warns), Windows (x64 and
+ARM64, so SmartScreen warns), Linux (AppImage, Debian, RPM, Flatpak, Arch Linux, and tarball), FreeBSD
+(x86_64), and the server as a Docker image (`ghcr.io/glennski/reissbrett-server`). The web build is
+not published as a ZIP yet. For 32-bit Windows,
+[FigCraft v0.16.0](https://github.com/storytold/figcraft/releases/tag/v0.16.0) was the last upstream
+release with both an x86 MSI and portable ZIP. Maintainers can find build, signing, and publication
+instructions in [`docs/releasing.md`](docs/releasing.md).
 
 > [!IMPORTANT]
 > **Status:** Reißbrett is in **alpha**: about 49% of the way to replacing proprietary tools for real work, by our own estimate. Nearly all tracked interface design actions in the menu checklist are wired ([`docs/parity-checklist.md`](docs/parity-checklist.md)) and the core editor works end to end, but Reißbrett opens `.fig` files only best effort, has only a first preview of multiplayer (live sessions hosted from the app or a self-hosted server, with per-person undo and share links to edit or to view; no accounts, teams or cloud yet), runs its own WebAssembly plugins, and hasn't been checked against real design documents. The honest, area-by-area picture is in the [roadmap](ROADMAP.md) and [`docs/target-app-parity.md`](docs/target-app-parity.md). Expect rough edges and please file issues.
@@ -298,10 +300,30 @@ know what sharing does:
 
 The default server's terms are in [`docs/online-sharing-terms.md`](docs/online-sharing-terms.md).
 
+## A fork of FigCraft
+
+Reißbrett is a fork of [FigCraft](https://github.com/storytold/figcraft), the interface design app of
+the Crafting Apps by [storytold](https://github.com/storytold) and the [ArtCraft](https://getartcraft.com/)
+team. The engine, the renderer, the editor and almost all of this code are theirs; the history of
+the upstream project is part of this repository.
+
+What this fork changes:
+
+- **Name and brand:** the app is called Reißbrett, with its own icon and wordmarks
+  ([`docs/reissbrett_brand/`](docs/reissbrett_brand/)). Crates, binaries and the bundle id use
+  `reissbrett` (`de.glennski.reissbrett`).
+- **Compatibility:** files stay `.figcraft`, `figcraft://` invite links still open, and the plugin
+  ABI and the `craft-figcraft-format` crate keep their FigCraft names, so files and plugins move
+  between FigCraft and Reißbrett.
+- **Releases:** built from this repository by [`prerelease.yml`](.github/workflows/prerelease.yml),
+  without signing keys, until the fork has its own.
+
+The online sharing default below (`collab.craftapps.dev`) is still the upstream project's server.
+
 ## The Crafting Apps
 
-Reißbrett is one of the **Crafting Apps**: free, open-source creative tools from the
-[ArtCraft](https://getartcraft.com/) team, each written from scratch in Rust and each able to
+Reißbrett's upstream, **FigCraft**, is one of the **Crafting Apps**: free, open-source creative tools
+from the [ArtCraft](https://getartcraft.com/) team, each written from scratch in Rust and each able to
 stand on its own.
 
 | | App | What it's for | Code | Learn more |
@@ -313,7 +335,7 @@ stand on its own.
 | <img src="https://raw.githubusercontent.com/storytold/pdfcraft/main/assets/app-icon/hicolor/64x64/apps/ai.storyteller.pdfcraft.png" alt="" width="32" height="32"> | **PdfCraft** | Reading, organizing and protecting PDFs | [GitHub](https://github.com/storytold/pdfcraft) | [Website](https://getartcraft.com/apps/pdfcraft) |
 | <img src="https://raw.githubusercontent.com/storytold/effectcraft/main/assets/app-icon/hicolor/64x64/apps/ai.storyteller.effectcraft.png" alt="" width="32" height="32"> | **EffectCraft** | Motion graphics and visual effects | [GitHub](https://github.com/storytold/effectcraft) | [Website](https://getartcraft.com/apps/effectcraft) |
 | <img src="https://raw.githubusercontent.com/storytold/designcraft/main/assets/app-icon/hicolor/64x64/apps/ai.storyteller.designcraft.png" alt="" width="32" height="32"> | **DesignCraft** | Page layout and publishing | [GitHub](https://github.com/storytold/designcraft) | [Website](https://getartcraft.com/apps/designcraft) |
-| <img src="https://raw.githubusercontent.com/storytold/figcraft/main/assets/app-icon/hicolor/64x64/apps/de.glennski.reissbrett.png" alt="" width="32" height="32"> | **Reißbrett** | Interface design and prototyping | [GitHub](https://github.com/storytold/figcraft) | [Website](https://getartcraft.com/apps/reissbrett) |
+| <img src="https://raw.githubusercontent.com/storytold/figcraft/main/assets/app-icon/hicolor/64x64/apps/ai.storyteller.figcraft.png" alt="" width="32" height="32"> | **FigCraft** (upstream of Reißbrett) | Interface design and prototyping | [GitHub](https://github.com/storytold/figcraft) | [Website](https://getartcraft.com/apps/figcraft) |
 | <img src="https://raw.githubusercontent.com/storytold/wordcraft/main/assets/app-icon/hicolor/64x64/apps/ai.storyteller.wordcraft.png" alt="" width="32" height="32"> | **WordCraft** | Word processing and documents | [GitHub](https://github.com/storytold/wordcraft) | [Website](https://getartcraft.com/apps/wordcraft) |
 | <img src="https://raw.githubusercontent.com/storytold/soundcraft/main/assets/app-icon/hicolor/64x64/apps/ai.storyteller.soundcraft.png" alt="" width="32" height="32"> | **SoundCraft** | Audio recording and editing | [GitHub](https://github.com/storytold/soundcraft) | [Website](https://getartcraft.com/apps/soundcraft) |
 | <img src="https://raw.githubusercontent.com/storytold/deckcraft/main/assets/app-icon/hicolor/64x64/apps/ai.storyteller.deckcraft.png" alt="" width="32" height="32"> | **DeckCraft** | Presentations and slide decks | [GitHub](https://github.com/storytold/deckcraft) | [Website](https://getartcraft.com/apps/deckcraft) |
@@ -341,9 +363,9 @@ assets keep their own open licenses; each one is listed with its author, source 
 The Reissbrett app icon and wordmarks ([`assets/app-icon/`](assets/app-icon/),
 [`docs/reissbrett_brand/`](docs/reissbrett_brand/)) are original artwork by the project owner, under
 the same MIT OR Apache-2.0 terms. The names ArtCraft and Reißbrett belong to their owners and are not
-covered by this licence; this is a fork of [Reißbrett](https://github.com/storytold/figcraft) by
+covered by this licence; this is a fork of [FigCraft](https://github.com/storytold/figcraft) by
 storytold, and the ArtCraft logo files of the upstream project are not part of it.
 
 ## Star history
 
-[![Star History Chart](https://api.star-history.com/svg?repos=storytold/figcraft&type=Date&legend=top-left)](https://www.star-history.com/?repos=storytold%2Freissbrett&type=date&legend=top-left)
+[![Star History Chart](https://api.star-history.com/svg?repos=glennski/figcraft&type=Date&legend=top-left)](https://www.star-history.com/?repos=glennski%2Ffigcraft&type=date&legend=top-left)
