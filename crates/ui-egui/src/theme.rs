@@ -485,13 +485,13 @@ pub fn brand(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name("brand".into()))
 }
 
-/// The two-tone Archivo wordmark used in the home sidebar and About window.
+/// The two-tone "Reißbrett" wordmark used in the home sidebar and About window.
 pub fn paint_wordmark(painter: &egui::Painter, left_center: egui::Pos2, size: f32, t: &Tokens) {
     let font = brand(size);
-    let fig = painter.layout_no_wrap("Fig".into(), font.clone(), t.text);
-    let fig_width = fig.size().x;
-    painter.galley(egui::pos2(left_center.x, left_center.y - fig.size().y / 2.0), fig, t.text);
-    painter.text(egui::pos2(left_center.x + fig_width, left_center.y), egui::Align2::LEFT_CENTER, "Craft", font, t.accent_text);
+    let first = painter.layout_no_wrap("Reiß".into(), font.clone(), t.text);
+    let first_width = first.size().x;
+    painter.galley(egui::pos2(left_center.x, left_center.y - first.size().y / 2.0), first, t.text);
+    painter.text(egui::pos2(left_center.x + first_width, left_center.y), egui::Align2::LEFT_CENTER, "brett", font, t.accent_text);
 }
 
 /// Paint the owner's original chameleon icon from the existing app asset.
