@@ -57,9 +57,14 @@ pub(crate) fn request(addr: SocketAddr, method: &str, target: &str, headers: &[(
     let mut s = TcpStream::connect(addr).unwrap();
     s.set_read_timeout(Some(Duration::from_secs(60))).unwrap();
     s.write_all(req.as_bytes()).unwrap();
-    s.write_all(body).unwrap();
+    // A server that refuses a body as too large answers and closes before the end of it: the
+    // answer is still there to read (a reset after it may cost the read its tail).
+    let sent = s.write_all(body);
     let mut bytes = Vec::new();
-    s.read_to_end(&mut bytes).unwrap();
+    let read = s.read_to_end(&mut bytes);
+    if sent.is_err() && bytes.is_empty() {
+        panic!("the server closed without answering: {sent:?} {read:?}");
+    }
     let Some(end) = bytes.windows(4).position(|w| w == b"\r\n\r\n") else { return Resp { status: 0, headers: Vec::new(), body: bytes } };
     let head = String::from_utf8_lossy(&bytes[..end]).into_owned();
     let mut lines = head.split("\r\n");
