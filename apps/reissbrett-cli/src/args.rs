@@ -45,6 +45,15 @@ pub enum Command {
     Run(RunArgs),
     Commands(CommandsArgs),
     Mcp(McpArgs),
+    Login(LoginArgs),
+    /// Sign out: the server forgets this sign-in and so does this computer
+    Logout,
+    Whoami(WhoamiArgs),
+    /// The files of the server account you signed in to with `login`
+    Files {
+        #[command(subcommand)]
+        command: FilesCommand,
+    },
     /// Publish plugins to a server's plugin directory
     Plugin {
         #[command(subcommand)]
@@ -272,6 +281,56 @@ pub struct McpArgs {
     pub roots: RootArgs,
 }
 
+/// Sign in to a reissbrett-server, with a code you confirm in any browser
+///
+/// Prints a web address and a short code. Open the address on any device (it does not have to be
+/// this one: this works in a container), sign in as you always do, check that the code is the one
+/// shown here and press Allow. Only a refresh token is kept, in the settings folder (or the file
+/// REISSBRETT_CLI_ACCOUNT_FILE names), readable by you alone. The app appears under Connected apps
+/// in your account, where you can end it; `logout` ends it from here.
+#[derive(Args)]
+pub struct LoginArgs {
+    /// The server: host, host:port or http(s)://…
+    #[arg(value_name = "SERVER")]
+    pub server: String,
+    /// Print the result as JSON
+    #[arg(long)]
+    pub json: bool,
+}
+
+/// Show who the sign-in is (asks the server, which also renews an expired sign-in)
+#[derive(Args)]
+pub struct WhoamiArgs {
+    /// Print JSON
+    #[arg(long)]
+    pub json: bool,
+}
+
+#[derive(Subcommand)]
+pub enum FilesCommand {
+    List(FilesListArgs),
+    Create(FilesCreateArgs),
+}
+
+/// List the account's files (id, name, size)
+#[derive(Args)]
+pub struct FilesListArgs {
+    /// Print JSON
+    #[arg(long)]
+    pub json: bool,
+}
+
+/// Make a new, empty file in the account
+#[derive(Args)]
+pub struct FilesCreateArgs {
+    /// The file's name
+    #[arg(value_name = "NAME")]
+    pub name: String,
+    /// Print JSON
+    #[arg(long)]
+    pub json: bool,
+}
+
 #[derive(Subcommand)]
 pub enum PluginCommand {
     Publish(PublishArgs),
@@ -434,7 +493,7 @@ mod tests {
     use clap::CommandFactory;
     use clap::error::ErrorKind;
 
-    use super::{Cli, Command, ConnectCommand, PluginCommand, parse};
+    use super::{Cli, Command, ConnectCommand, FilesCommand, PluginCommand, parse};
 
     fn try_parse(args: &[&str]) -> Result<Cli, clap::Error> {
         parse(std::iter::once("reissbrett-cli").chain(args.iter().copied()).map(Into::into).collect())
@@ -529,6 +588,17 @@ mod tests {
     }
 
     #[test]
+    fn login_and_the_account_files() {
+        let Command::Login(a) = ok(&["login", "reissbrett.example.com", "--json"]) else { panic!("login") };
+        assert_eq!((a.server.as_str(), a.json), ("reissbrett.example.com", true));
+        assert!(matches!(ok(&["logout"]), Command::Logout));
+        assert!(matches!(ok(&["whoami"]), Command::Whoami(_)));
+        let Command::Files { command: FilesCommand::Create(a) } = ok(&["files", "create", "Landing page"]) else { panic!("files create") };
+        assert_eq!(a.name, "Landing page");
+        assert!(matches!(ok(&["files", "list", "--json"]), Command::Files { command: FilesCommand::List(_) }));
+    }
+
+    #[test]
     fn mcp_and_plugin_publish() {
         let Command::Mcp(a) = ok(&["mcp"]) else { panic!("mcp") };
         assert_eq!(a.attach, None);
@@ -618,6 +688,10 @@ mod tests {
             (&["mcp", "stray"], UnknownArgument),
             (&["convert", "a"], MissingRequiredArgument),
             (&["plugin", "publish", "dist"], MissingRequiredArgument),
+            (&["login"], MissingRequiredArgument),
+            (&["login", "a.example", "b.example"], UnknownArgument),
+            (&["logout", "--json"], UnknownArgument),
+            (&["files", "create"], MissingRequiredArgument),
             (&["commands", "--filter", "--json"], InvalidValue),
         ];
         for (args, want) in cases {
@@ -625,6 +699,7 @@ mod tests {
             assert_eq!(try_parse(args).err().map(|e| e.exit_code()), Some(2), "{args:?}");
         }
         assert_eq!(try_parse(&["plugin"]).err().map(|e| e.exit_code()), Some(2));
+        assert_eq!(try_parse(&["files"]).err().map(|e| e.exit_code()), Some(2));
     }
 
     #[test]

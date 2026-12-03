@@ -37,8 +37,26 @@ use crate::join::{TokenFailure, TokenSource};
 /// The client id the desktop app is registered under.
 pub const CLIENT_ID: &str = "reissbrett-desktop";
 
+/// The client id the command line is registered under (it signs in with a device code).
+pub const CLI_CLIENT_ID: &str = "reissbrett-cli";
+
 /// What the app asks to be allowed to do.
 pub const SCOPE: &str = "files mcp";
+
+/// What a device sign-in tells the person: where to go, and the code to type there.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DeviceCode {
+    /// The page to open on any device with a browser.
+    pub verification_uri: String,
+    /// The same with the code in it (a QR code or a link may carry it).
+    pub verification_uri_complete: String,
+    pub user_code: String,
+    /// Seconds the person has.
+    pub expires_in: u64,
+}
+
+/// Longest wait between two asks, whatever the server says.
+const MAX_INTERVAL: Duration = Duration::from_secs(60);
 
 /// How long a browser sign-in waits for the person.
 const BROWSER_WAIT: Duration = Duration::from_secs(300);
@@ -215,6 +233,64 @@ impl Accounts {
             return Err("sign-in cancelled".into());
         }
         self.finish_sign_in(server, tokens)
+    }
+
+    /// Sign in with a device code (RFC 8628), for a program with no browser to come back to: the
+    /// server gives a code, `show` tells the person where to type it (any device will do), and this
+    /// waits until they have answered, `give_up` says so, or the code runs out. `pace` replaces the
+    /// server's waiting time between asks (tests).
+    pub fn sign_in_device(
+        &self,
+        server: &str,
+        show: &dyn Fn(&DeviceCode),
+        give_up: &dyn Fn() -> bool,
+        pace: Option<Duration>,
+    ) -> Result<Option<AccountInfo>, String> {
+        let server = ServerUrl::parse(server)?;
+        let mine = self.shared.flow.fetch_add(1, Ordering::SeqCst) + 1;
+        let started = self.shared.http.post_form(&server.url("/oauth/device_authorization"), &[("client_id", CLI_CLIENT_ID), ("scope", SCOPE)])?;
+        if !started.ok() {
+            return Err(started.problem());
+        }
+        let text = |k: &str| started.body.get(k).and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string);
+        let number = |k: &str, default: u64| started.body.get(k).and_then(Value::as_u64).unwrap_or(default);
+        let (device, user_code) =
+            text("device_code").zip(text("user_code")).ok_or("the server's answer has no device code: does it sign programs in this way?")?;
+        let verification_uri = text("verification_uri").unwrap_or_else(|| server.url("/oauth/device"));
+        let code = DeviceCode {
+            verification_uri_complete: text("verification_uri_complete").unwrap_or_else(|| verification_uri.clone()),
+            verification_uri,
+            user_code,
+            expires_in: number("expires_in", 600),
+        };
+        show(&code);
+        let mut interval = pace.unwrap_or_else(|| Duration::from_secs(number("interval", 5).clamp(1, 60)));
+        let deadline = Instant::now() + Duration::from_secs(code.expires_in.clamp(30, 1800));
+        let fields = [("grant_type", "urn:ietf:params:oauth:grant-type:device_code"), ("device_code", &device), ("client_id", CLI_CLIENT_ID)];
+        loop {
+            if give_up() || self.shared.flow.load(Ordering::SeqCst) != mine {
+                return Err("sign-in cancelled".into());
+            }
+            if Instant::now() >= deadline {
+                return Err("the code ran out before it was confirmed: start again".into());
+            }
+            let reply = self.shared.http.post_form(&server.url("/oauth/token"), &fields)?;
+            if reply.ok() {
+                let tokens = Tokens::parse(&reply.body)?;
+                if tokens.refresh.is_none() {
+                    return Err("the server gave this app no way to stay signed in (no refresh token)".into());
+                }
+                return self.finish_sign_in(server, tokens);
+            }
+            match reply.body.get("error").and_then(Value::as_str) {
+                Some("authorization_pending") => {}
+                Some("slow_down") => interval = (interval + Duration::from_secs(5)).min(MAX_INTERVAL),
+                Some("access_denied") => return Err("the sign-in was denied".into()),
+                Some("expired_token") => return Err("the code ran out before it was confirmed: start again".into()),
+                _ => return Err(reply.problem()),
+            }
+            std::thread::sleep(interval);
+        }
     }
 
     /// Keep what a sign-in brought: it replaces an earlier one (which the server is told to end),

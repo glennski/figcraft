@@ -67,6 +67,22 @@ over `/etc/reissbrett-server/server.toml` to change that. A file **without** `we
 `accounts = true`) runs the plain collaboration server of before: no accounts, no sign-in, no web
 client.
 
+## The command line in the container
+
+The image has `reissbrett-cli`. It signs in to the server it sits next to like any other app, with
+a code you confirm in a browser (any device will do), so nothing needs a password or a token on the
+command line:
+
+```sh
+docker exec -it -e REISSBRETT_CLI_ACCOUNT_FILE=/data/cli-account.json reissbrett \
+  reissbrett-cli login http://127.0.0.1:47900
+docker exec -e REISSBRETT_CLI_ACCOUNT_FILE=/data/cli-account.json reissbrett reissbrett-cli files list
+```
+
+Open the address it prints in your browser, sign in, check the code and press *Allow*. The app is
+listed under *Connected apps* in your account, where you can end it. The sign-in is kept in the
+`/data` volume (the container's user can't write elsewhere); see [`docs/cli.md`](../../docs/cli.md).
+
 ## Backups
 
 Everything is in the `reissbrett-data` volume: accounts, sessions, files, links and the server key.
