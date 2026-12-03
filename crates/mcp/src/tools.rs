@@ -7,17 +7,21 @@ use reissbrett_engine::params::normalize_paint;
 use serde_json::{Map, Value, json};
 
 use crate::backend::{Backend, decode_data, page_children};
+use crate::output_schemas::{output_schema, structured};
 
 /// The result of `tools/call`: MCP content blocks plus the `isError` flag.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ToolResult {
     pub content: Vec<Value>,
     pub is_error: bool,
+    /// The result as a JSON object, for the tools that declare an `outputSchema`; the text block
+    /// stays for clients that read only that.
+    pub structured: Option<Value>,
 }
 
 impl ToolResult {
     pub fn text(t: impl Into<String>) -> Self {
-        Self { content: vec![json!({"type": "text", "text": t.into()})], is_error: false }
+        Self { content: vec![json!({"type": "text", "text": t.into()})], is_error: false, structured: None }
     }
     /// Compact JSON: indentation is whitespace the agent pays for in tokens on every result, and
     /// a layer tree's indentation can be more than half of its text.
@@ -25,7 +29,7 @@ impl ToolResult {
         Self::text(serde_json::to_string(v).unwrap_or_default())
     }
     pub fn error(t: impl Into<String>) -> Self {
-        Self { content: vec![json!({"type": "text", "text": t.into()})], is_error: true }
+        Self { content: vec![json!({"type": "text", "text": t.into()})], is_error: true, structured: None }
     }
     /// An image block followed by a JSON text block describing it.
     pub fn image(bytes: &[u8], mime: &str, info: &Value) -> Self {
@@ -35,10 +39,15 @@ impl ToolResult {
                 json!({"type": "text", "text": info.to_string()}),
             ],
             is_error: false,
+            structured: None,
         }
     }
     pub fn to_value(&self) -> Value {
-        json!({"content": self.content, "isError": self.is_error})
+        let mut v = json!({"content": self.content, "isError": self.is_error});
+        if let Some(s) = &self.structured {
+            v["structuredContent"] = s.clone();
+        }
+        v
     }
     /// The first text block (tests and the CLI).
     pub fn first_text(&self) -> &str {
@@ -153,6 +162,9 @@ pub fn tool_definitions() -> Vec<Value> {
             && let Some(props) = t.pointer_mut("/inputSchema/properties").and_then(Value::as_object_mut)
         {
             props.insert("document".into(), document.clone());
+        }
+        if let Some(schema) = t.get("name").and_then(Value::as_str).and_then(output_schema) {
+            t["outputSchema"] = schema;
         }
     }
     tools
@@ -764,7 +776,11 @@ pub fn call_tool(b: &mut dyn Backend, name: &str, args: &Value) -> ToolResult {
         "wait_for_changes" => wait_for_changes(b, &a),
         other => Err(format!("unknown tool `{other}` (tools/list has: {})", TOOL_NAMES.join(", "))),
     };
-    r.unwrap_or_else(ToolResult::error)
+    let mut r = r.unwrap_or_else(ToolResult::error);
+    if !r.is_error && r.structured.is_none() {
+        r.structured = structured(name, r.first_text());
+    }
+    r
 }
 
 fn list_commands(b: &mut dyn Backend, a: &Map<String, Value>) -> Result<ToolResult, String> {
@@ -787,8 +803,19 @@ fn list_commands(b: &mut dyn Backend, a: &Map<String, Value>) -> Result<ToolResu
                 .collect()
         })
         .unwrap_or_default();
+    let keys: &[&str] =
+        if brief { &["id", "label", "menu", "shortcut", "undoable"] } else { &["id", "label", "menu", "shortcut", "undoable", "params"] };
+    let structured = json!({"commands": list.iter().map(|c| {
+        let mut o = Map::new();
+        for k in keys {
+            if let Some(v) = c.get(*k) {
+                o.insert((*k).into(), v.clone());
+            }
+        }
+        Value::Object(o)
+    }).collect::<Vec<_>>()});
     if list.is_empty() {
-        return Ok(ToolResult::text(format!("no command matches `{filter}`")));
+        return Ok(ToolResult { structured: Some(structured), ..ToolResult::text(format!("no command matches `{filter}`")) });
     }
     // One compact line per command keeps this readable for agents.
     let head = if brief { "id — label [menu] (shortcut); * = undoable" } else { "id — label [menu] (shortcut) params; * = undoable" };
@@ -813,7 +840,7 @@ fn list_commands(b: &mut dyn Backend, a: &Map<String, Value>) -> Result<ToolResu
         }
         out.push('\n');
     }
-    Ok(ToolResult::text(out))
+    Ok(ToolResult { structured: Some(structured), ..ToolResult::text(out) })
 }
 
 fn run_command(b: &mut dyn Backend, a: &Map<String, Value>) -> Result<ToolResult, String> {

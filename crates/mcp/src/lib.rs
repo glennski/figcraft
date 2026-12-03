@@ -15,6 +15,7 @@
 
 mod backend;
 mod headless;
+mod output_schemas;
 mod prompts;
 mod resources;
 mod server;
