@@ -299,6 +299,8 @@ fn visuals(t: Tokens) -> Visuals {
     v.widgets.active.bg_fill = t.pressed;
     v.widgets.active.weak_bg_fill = t.pressed;
     v.widgets.active.bg_stroke = Stroke::new(1.0, ACCENT);
+    // A window's title bar paints with the "open" fill, so it must match the panel the window body uses.
+    v.widgets.open.weak_bg_fill = t.panel;
     v.popup_shadow = egui::Shadow { offset: [0, 4], blur: 16, spread: 0, color: t.shadow };
     v.window_shadow = egui::Shadow { offset: [0, 8], blur: 24, spread: 0, color: t.shadow };
     v.text_cursor.stroke = Stroke::new(1.0, ACCENT);
@@ -587,6 +589,14 @@ mod tests {
                 let ratio = c(v.selection.stroke.color).contrast(c(highlight));
                 assert!(ratio >= 3.0, "{theme}: selected text on {highlight:?} is {ratio:.2}:1");
             }
+        }
+    }
+
+    #[test]
+    fn a_window_title_bar_takes_the_panel_colour_in_both_themes() {
+        for t in [Tokens::light(), Tokens::dark()] {
+            let open = visuals(t).widgets.open;
+            assert_eq!(open.weak_bg_fill, t.panel, "title bar fill (dark: {})", t.dark);
         }
     }
 
