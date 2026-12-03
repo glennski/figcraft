@@ -14,7 +14,7 @@ pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
     id: "reissbrett",
     name: "Reißbrett",
     // Releases come from this fork; assets named figcraft-* from before the rename still count.
-    repo: "glennski/figcraft",
+    repo: "glennski/reissbrett",
     former_ids: &["figcraft"],
     former_names: &["FigCraft"],
     bundle_id_override: Some("de.glennski.reissbrett"),

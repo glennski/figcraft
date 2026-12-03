@@ -241,7 +241,7 @@ The desktop app also offers a loopback-only control channel (`reissbrett --contr
 ## Get started
 
 ```sh
-git clone https://github.com/glennski/figcraft reissbrett
+git clone https://github.com/glennski/reissbrett reissbrett
 cd reissbrett
 cargo run --release -p reissbrett            # the desktop app
 cargo run --release -p reissbrett-server     # the collaboration server (docs/server.md)
@@ -263,7 +263,7 @@ For the web build, install [trunk](https://trunkrs.dev/) and run `cargo xtask wa
 
 New contributors and AI agents: start with [`AGENTS.md`](AGENTS.md), then [`docs/`](docs/).
 
-This fork's [releases](https://github.com/glennski/figcraft/releases) are prereleases for now and
+This fork's [releases](https://github.com/glennski/reissbrett/releases) are prereleases for now and
 **unsigned**: macOS (universal, ad-hoc signed, not notarized, so Gatekeeper warns), Windows (x64 and
 ARM64, so SmartScreen warns), Linux (AppImage, Debian, RPM, Flatpak, Arch Linux, and tarball), FreeBSD
 (x86_64), and the server as a Docker image (`ghcr.io/glennski/reissbrett-server`). The web build is
@@ -306,6 +306,8 @@ Reißbrett is a fork of [FigCraft](https://github.com/storytold/figcraft), the i
 the Crafting Apps by [storytold](https://github.com/storytold) and the [ArtCraft](https://getartcraft.com/)
 team. The engine, the renderer, the editor and almost all of this code are theirs; the history of
 the upstream project is part of this repository.
+
+The full comparison, with what stays compatible, is in [`docs/fork-of-figcraft.md`](docs/fork-of-figcraft.md).
 
 What this fork changes:
 
@@ -368,4 +370,4 @@ storytold, and the ArtCraft logo files of the upstream project are not part of i
 
 ## Star history
 
-[![Star History Chart](https://api.star-history.com/svg?repos=glennski/figcraft&type=Date&legend=top-left)](https://www.star-history.com/?repos=glennski%2Ffigcraft&type=date&legend=top-left)
+[![Star History Chart](https://api.star-history.com/svg?repos=glennski/reissbrett&type=Date&legend=top-left)](https://www.star-history.com/?repos=glennski%2Freissbrett&type=date&legend=top-left)
