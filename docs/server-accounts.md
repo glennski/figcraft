@@ -202,16 +202,18 @@ bearer token with scope `mcp`; without one it answers `401` with `WWW-Authentica
 resource_metadata="<base>/.well-known/oauth-protected-resource"` (plus `error="invalid_token"` for
 a token that is wrong, ran out or was revoked), and `403` `insufficient_scope` for a token without
 `mcp`. Tools act on the token's account only, through a headless engine session (one per MCP
-session, on a thread of its own) that joins the file's live session, so people in the browser see
+workspace, on a thread of its own: one for each account and OAuth client, not for each connection) that joins the file's live session, so people in the browser see
 the agent's edits live. The server's MCP has **no** file-system access: its session runs with an
 empty set of automation roots (every path is refused, every network is off) and the one server it
 may join is this one; `open_file` takes a file id, `save_file` and `sync_mappings` don't exist, and
 exports come back as data. (`reissbrett-cli mcp` keeps requiring both automation roots.)
-Limits: 1 MiB a request, 24 MiB an answer, 240 requests a minute per token, four sessions per
-account (the oldest makes room), 64 in all, 30 idle minutes, 120 seconds to answer. A request
+Limits: 1 MiB a request, 24 MiB an answer, 240 requests a minute per token, four workspaces per
+account (the least recently used makes room), 64 in all, 30 idle minutes, 120 seconds to answer.
+`Mcp-Session-Id` is made by `initialize` and repeated on answers, but never required: a request
+without it, or with one the server doesn't know, reaches the app's workspace. A request
 with an `Origin` that isn't the server's is `403` (rebinding), `Accept` must allow
 `application/json`, `Content-Type` must be `application/json`, an `MCP-Protocol-Version` must be one
-`reissbrett-mcp` supports; `GET` is `405`; `DELETE` with the session id ends a session.
+`reissbrett-mcp` supports; `GET` is `405`; `DELETE` is answered `204` and leaves the workspace to its idle end.
 
 **Where files come from.** The MCP tools list, create and open files through
 `web::mcp::AccountFiles` (`list(account)`, `create(account, name)`, `link(account, file, local,
