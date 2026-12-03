@@ -15,6 +15,10 @@ on:
         description: "Prerelease version, e.g. 0.19.1-rc.1 (must carry a -suffix)"
         type: string
         required: true
+      image-only:
+        description: "Only build the server image and publish the existing draft of this version (retry after a failed image)"
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -40,6 +44,7 @@ jobs:
 
   credits:
     needs: [check]
+    if: ${{ !inputs.image-only }}
     permissions:
       contents: read
       pull-requests: read
@@ -47,6 +52,7 @@ jobs:
 
   build:
     needs: [check, credits]
+    if: ${{ !inputs.image-only }}
     permissions:
       contents: write
       packages: write
@@ -65,6 +71,7 @@ jobs:
   macos:
     name: macOS universal (ad-hoc signed)
     needs: [check, credits]
+    if: ${{ !inputs.image-only }}
     runs-on: macos-15
     timeout-minutes: 300
     permissions:
@@ -133,6 +140,7 @@ jobs:
   draft:
     name: Draft prerelease
     needs: [build, macos]
+    if: ${{ !inputs.image-only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -173,18 +181,20 @@ jobs:
           mv SHA256SUMS.new SHA256SUMS.txt
           gh release upload "$tag" --clobber -- "${files[@]}" SHA256SUMS.txt
 
-  # The server image on ghcr.io, for amd64 and arm64. The first push of a package is private;
-  # see docs/releasing.md, "The server image". Pushed only once the draft exists.
-  server-image:
-    name: Server image on ghcr.io
-    needs: [build, draft]
+  # The server image on ghcr.io. amd64 is required; arm64 is optional (continue-on-error) and is
+  # built natively, not under QEMU (the emulated build exceeded 4 hours). The first push of a
+  # package is private; see docs/releasing.md, "The server image". Pushed only once the draft exists.
+  image-amd64:
+    name: Server image (amd64)
+    needs: [draft]
+    if: ${{ !cancelled() && (needs.draft.result == 'success' || inputs.image-only) }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 240
+    timeout-minutes: 120
     permissions:
       contents: read
       packages: write
     env:
-      VERSION: ${{ needs.build.outputs.version }}
+      VERSION: ${{ inputs.version }}
       OWNER: ${{ github.repository_owner }}
     steps:
       - name: Harden runner
@@ -200,34 +210,106 @@ jobs:
           ref: 37827adc41fd165f9a9234ac40f94dbad353aa69
       - name: Apply version override
         run: cargo run --locked -q -p xtask -- version set "$VERSION"
-      - uses: docker/setup-qemu-action@v4.4.0
-        with:
-          platforms: arm64
       - uses: docker/setup-buildx-action@v4.4.1
       - uses: docker/login-action@v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # A prerelease gets only its version tag, never `latest`.
       - uses: docker/build-push-action@v7.4.0
         with:
           context: .
           file: packaging/server/Dockerfile
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64
           push: true
-          tags: ghcr.io/${{ github.repository_owner }}/reissbrett-server:${{ needs.build.outputs.version }}
+          tags: ghcr.io/${{ github.repository_owner }}/reissbrett-server:${{ inputs.version }}-amd64
           build-contexts: |
             craft-fonts=craft-fonts
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.version=${{ needs.build.outputs.version }}
+            org.opencontainers.image.version=${{ inputs.version }}
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.licenses=MIT OR Apache-2.0
 
+  image-arm64:
+    name: Server image (arm64, optional)
+    needs: [draft]
+    if: ${{ !cancelled() && (needs.draft.result == 'success' || inputs.image-only) }}
+    continue-on-error: true
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@v2.23.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out craft-fonts
+        uses: storytold/craft-common-actions/actions/checkout-craft-fonts@main
+        with:
+          ref: 37827adc41fd165f9a9234ac40f94dbad353aa69
+      - name: Apply version override
+        run: cargo run --locked -q -p xtask -- version set "$VERSION"
+      - uses: docker/setup-buildx-action@v4.4.1
+      - uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          file: packaging/server/Dockerfile
+          platforms: linux/arm64
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/reissbrett-server:${{ inputs.version }}-arm64
+          build-contexts: |
+            craft-fonts=craft-fonts
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ inputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=MIT OR Apache-2.0
+
+  # <version> points at the amd64 image, plus the arm64 one when it was pushed. A prerelease
+  # gets no `latest`.
+  image-manifest:
+    name: Server image tag
+    needs: [image-amd64, image-arm64]
+    if: ${{ !cancelled() && needs.image-amd64.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/reissbrett-server
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Tag <version>
+        run: |
+          set -euo pipefail
+          src=("$IMAGE:$VERSION-amd64")
+          # continue-on-error makes a failed arm64 job report success, so ask the registry instead.
+          if docker buildx imagetools inspect "$IMAGE:$VERSION-arm64" >/dev/null 2>&1; then src+=("$IMAGE:$VERSION-arm64"); fi
+          docker buildx imagetools create -t "$IMAGE:$VERSION" "${src[@]}"
+          echo "$IMAGE:$VERSION from: ${src[*]}" >> "$GITHUB_STEP_SUMMARY"
+
   publish:
     name: Publish prerelease
-    needs: [build, draft, server-image]
+    needs: [image-manifest]
+    if: ${{ !cancelled() && needs.image-manifest.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -237,7 +319,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          TAG: v${{ needs.build.outputs.version }}
+          TAG: v${{ inputs.version }}
         run: |
           set -euo pipefail
           gh release edit "$TAG" --draft=false --prerelease
