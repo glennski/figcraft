@@ -1,12 +1,13 @@
 name: Prerelease (unsigned)
 
-# A prerelease without signing secrets, started by hand from main. release.yml needs the Apple,
-# Windows and Linux signing secrets and runs only on refs/heads/release. This workflow reuses the
-# shared build jobs in their dry-run mode (nothing signed, no macOS) and adds what that mode leaves
-# out: an ad-hoc signed macOS build, the Docker setup, the ghcr.io server image and the GitHub
-# prerelease itself. Windows and macOS builds are unsigned: expect SmartScreen and Gatekeeper
-# warnings. Not built: web (its wasm is over the 25 MiB per-file cap that packaging/web/package.sh
-# enforces) and FreeBSD aarch64.
+# A prerelease without signing secrets, started by hand from a version branch (docs/branching.md).
+# release.yml needs the Apple, Windows and Linux signing secrets and runs only on refs/heads/release.
+# This workflow reuses the shared build jobs in their dry-run mode (nothing signed, no macOS) and
+# adds what that mode leaves out: the Docker setup, the ghcr.io server image and the GitHub
+# prerelease itself. The Windows build is unsigned: expect SmartScreen warnings. The macOS app is
+# built by prerelease-macos.yml, a separate run that attaches to this release, so a missing macOS
+# runner does not hold up the rest. Not built: web (its wasm is over the 25 MiB per-file cap that
+# packaging/web/package.sh enforces) and FreeBSD aarch64.
 
 on:
   workflow_dispatch:
@@ -68,171 +69,11 @@ jobs:
       freebsd-architectures: '["x86_64"]'
       contributors-artifact: ${{ needs.credits.outputs.artifact-name }}
 
-  # Each architecture compiles on its own runner, in parallel: one runner doing both took 65 min
-  # in 0.19.1-rc.1, the longest job. `macos` below only packages (lipo, DMG, ad-hoc signature).
-  macos-build:
-    name: macOS compile (${{ matrix.target }})
-    needs: [check, credits]
-    if: ${{ !inputs.image-only }}
-    runs-on: macos-15
-    timeout-minutes: 300
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        target: [aarch64-apple-darwin, x86_64-apple-darwin]
-    env:
-      CARGO_TERM_COLOR: always
-      CARGO_INCREMENTAL: 0
-      RUST_BACKTRACE: 1
-      MACOSX_DEPLOYMENT_TARGET: "11.0"
-      INPUT_VERSION: ${{ inputs.version }}
-    steps:
-      - name: Harden runner
-        uses: step-security/harden-runner@v2.23.0
-        with:
-          egress-policy: audit
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - id: v
-        uses: storytold/craft-common-actions/actions/resolve-version@main
-        with:
-          input-version: ${{ inputs.version }}
-          app-title: Reissbrett
-      - name: Load refreshed contributor credits
-        uses: actions/download-artifact@v8.0.2
-        with:
-          name: ${{ needs.credits.outputs.artifact-name }}
-          path: contributors
-      - uses: storytold/craft-common-actions/actions/export-app-build-env@main
-        with:
-          app-name: reissbrett
-          version: ${{ steps.v.outputs.version }}
-          date: ${{ steps.v.outputs.date }}
-      - uses: storytold/craft-common-actions/actions/checkout-craft-fonts@main
-        with:
-          ref: 37827adc41fd165f9a9234ac40f94dbad353aa69
-      - uses: storytold/craft-common-actions/actions/checkout-craft-i18n@main
-      - id: rust
-        uses: storytold/craft-common-actions/actions/rust-channel@main
-        with:
-          targets: ${{ matrix.target }}
-      - uses: step-security/dtolnay-rust-toolchain@v1.0.0
-        with:
-          toolchain: ${{ steps.rust.outputs.toolchain }}
-          targets: ${{ steps.rust.outputs.targets }}
-          components: ${{ steps.rust.outputs.components }}
-      - uses: Swatinem/rust-cache@v2.9.3
-        with:
-          key: release-macos-${{ matrix.target }}
-          save-if: false
-      - name: Apply version override
-        run: cargo xtask version set "${{ steps.v.outputs.version }}"
-      - name: Build architecture
-        env:
-          BUILD_TARGET: ${{ matrix.target }}
-          CRAFT_FONTS_DIR: ${{ github.workspace }}/craft-fonts
-          CRAFT_FONTS_REQUIRED: "1"
-        run: cargo build --release --locked --target "$BUILD_TARGET" -p reissbrett -p reissbrett-cli
-      - uses: actions/upload-artifact@v7.0.2
-        with:
-          name: macos-binaries-${{ matrix.target }}
-          path: |
-            target/${{ matrix.target }}/release/reissbrett
-            target/${{ matrix.target }}/release/reissbrett-cli
-          if-no-files-found: error
-
-  macos:
-    name: macOS universal (ad-hoc signed)
-    needs: [check, credits, macos-build]
-    if: ${{ !inputs.image-only }}
-    runs-on: macos-15
-    timeout-minutes: 300
-    permissions:
-      contents: read
-    env:
-      CARGO_TERM_COLOR: always
-      CARGO_INCREMENTAL: 0
-      RUST_BACKTRACE: 1
-      INPUT_VERSION: ${{ inputs.version }}
-    steps:
-      - name: Harden runner
-        uses: step-security/harden-runner@v2.23.0
-        with:
-          egress-policy: audit
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - id: v
-        uses: storytold/craft-common-actions/actions/resolve-version@main
-        with:
-          input-version: ${{ inputs.version }}
-          app-title: Reissbrett
-      - name: Load refreshed contributor credits
-        uses: actions/download-artifact@v8.0.2
-        with:
-          name: ${{ needs.credits.outputs.artifact-name }}
-          path: contributors
-      - uses: storytold/craft-common-actions/actions/export-app-build-env@main
-        with:
-          app-name: reissbrett
-          version: ${{ steps.v.outputs.version }}
-          date: ${{ steps.v.outputs.date }}
-      - uses: storytold/craft-common-actions/actions/checkout-craft-fonts@main
-        with:
-          ref: 37827adc41fd165f9a9234ac40f94dbad353aa69
-      - uses: storytold/craft-common-actions/actions/checkout-craft-i18n@main
-      - id: rust
-        uses: storytold/craft-common-actions/actions/rust-channel@main
-        with:
-          targets: aarch64-apple-darwin, x86_64-apple-darwin
-      - uses: step-security/dtolnay-rust-toolchain@v1.0.0
-        with:
-          toolchain: ${{ steps.rust.outputs.toolchain }}
-          targets: ${{ steps.rust.outputs.targets }}
-          components: ${{ steps.rust.outputs.components }}
-      - uses: Swatinem/rust-cache@v2.9.3
-        with:
-          key: release-macos-universal
-          save-if: false
-      - name: Apply version override
-        run: cargo xtask version set "${{ steps.v.outputs.version }}"
-      # No MACOS_SIGN_IDENTITY and no Apple credentials: package.sh signs ad hoc and does not notarize.
-      - name: Download Apple Silicon binaries
-        uses: actions/download-artifact@v8.0.2
-        with:
-          name: macos-binaries-aarch64-apple-darwin
-          path: target/aarch64-apple-darwin/release
-      - name: Download Intel binaries
-        uses: actions/download-artifact@v8.0.2
-        with:
-          name: macos-binaries-x86_64-apple-darwin
-          path: target/x86_64-apple-darwin/release
-      - name: Verify architecture inputs
-        run: |
-          for binary in reissbrett reissbrett-cli; do
-            lipo "target/aarch64-apple-darwin/release/$binary" -verify_arch arm64
-            lipo "target/x86_64-apple-darwin/release/$binary" -verify_arch x86_64
-            chmod +x "target/aarch64-apple-darwin/release/$binary" "target/x86_64-apple-darwin/release/$binary"
-          done
-      - name: Package (ad-hoc signed, not notarized)
-        env:
-          CRAFT_FONTS_DIR: ${{ github.workspace }}/craft-fonts
-          CRAFT_FONTS_REQUIRED: "1"
-        run: packaging/macos/package.sh --arch universal --skip-build
-      - uses: actions/upload-artifact@v7.0.2
-        with:
-          name: release-macos
-          path: dist/release/*
-          if-no-files-found: error
-
   # Collects every release-* artifact into a draft, adds the Docker setup, and leaves the draft
   # for `publish`. The image the Docker setup points at is pushed in between (server-image).
   draft:
     name: Draft prerelease
-    needs: [build, macos]
+    needs: [build]
     if: ${{ !inputs.image-only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30

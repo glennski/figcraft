@@ -58,6 +58,13 @@ with that branch as the ref and a version such as `0.20.0-rc.1`
 branch tip it was built from, so check the branch (step 5) before you start it.
 Releases are unsigned (see [`fork-of-figcraft.md`](fork-of-figcraft.md)).
 
+The macOS app is a separate run, so a missing hosted macOS runner never holds up the rest. After the
+prerelease exists (draft or published), start
+[`prerelease-macos.yml`](../.github/workflows/prerelease-macos.yml) from the same commit with the same
+version (`gh workflow run prerelease-macos.yml --ref 0.20.0 -f version=0.20.0-rc.1`). It attaches the
+macOS files and their checksums to that release. If the branch has moved on since, it refuses; cut the
+next prerelease instead.
+
 ## Agents
 
 An agent commits on the version branch as described and runs the crate checks before it pushes. It
