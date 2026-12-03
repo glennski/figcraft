@@ -23,7 +23,13 @@ impl Session {
     pub fn document_uid(&self, target: &Value) -> Result<u64> {
         let found = match target {
             Value::Number(n) => n.as_u64().and_then(|id| self.docs.iter().find(|d| d.uid == id)),
-            Value::String(p) => self.docs.iter().find(|d| d.path.as_deref() == Some(p.as_str())),
+            // A path first, so a file that is literally named "2" stays reachable; then an id
+            // sent as text, which clients do (the tool schemas allow a string for an id).
+            Value::String(p) => self
+                .docs
+                .iter()
+                .find(|d| d.path.as_deref() == Some(p.as_str()))
+                .or_else(|| p.parse::<u64>().ok().and_then(|id| self.docs.iter().find(|d| d.uid == id))),
             _ => None,
         };
         found
