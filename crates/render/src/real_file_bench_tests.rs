@@ -8,7 +8,7 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use figcraft_doc::{Document, NodeId};
+use reissbrett_doc::{Document, NodeId};
 
 use crate::image_stats::{self, Step};
 use crate::{Options, Retained, View};
@@ -52,7 +52,7 @@ fn real_file_timings() {
     let bytes = std::fs::read(&path).unwrap();
     let read_ms = ms(t);
     let t = Instant::now();
-    let (doc, notes) = figcraft_format::fig::import(&bytes, "bench").unwrap();
+    let (doc, notes) = reissbrett_format::fig::import(&bytes, "bench").unwrap();
     let import_ms = ms(t);
     drop(bytes);
     println!(

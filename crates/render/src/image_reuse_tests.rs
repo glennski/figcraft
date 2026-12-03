@@ -5,8 +5,8 @@
 
 use std::sync::Arc;
 
-use figcraft_color::{ColorProfile, ImageFilters, ImageScaleMode, Paint, PaintKind};
-use figcraft_doc::ImageData;
+use reissbrett_color::{ColorProfile, ImageFilters, ImageScaleMode, Paint, PaintKind};
+use reissbrett_doc::ImageData;
 use tiny_skia::Pixmap;
 
 use super::*;
@@ -52,7 +52,7 @@ fn a_smaller_copy_is_made_from_a_larger_one_without_decoding_again() {
 fn a_shadowed_image_is_looked_at_in_full_once() {
     let hash = "reuse-opaque";
     let (_, data) = striped(900, 600);
-    let mut d = figcraft_doc::Document::new("opaque");
+    let mut d = reissbrett_doc::Document::new("opaque");
     d.images.insert(hash.into(), data);
     let PaintKind::Image(img) = Paint::image(hash, ImageScaleMode::Fill).kind else { panic!("not an image paint") };
     assert!(paint::fills_box_opaque(&d, &img, 90.0, 60.0));
@@ -120,7 +120,7 @@ fn an_exported_fit_image_passes_by_the_border_the_canvas_padded() {
     // export, which ask for the same side (50).
     let hash = "reuse-padded";
     let (png, data) = striped(200, 120);
-    let mut d = figcraft_doc::Document::new("padded");
+    let mut d = reissbrett_doc::Document::new("padded");
     d.images.insert(hash.into(), data);
     let paint = Paint::image(hash, ImageScaleMode::Fit);
     let pixmap = |scale: f64, preview: bool| match paint::prepare_at(&paint, 200.0, 200.0, scale, &d, 0.0, preview) {
