@@ -56,7 +56,16 @@ A prerelease is cut from the version branch: run [`prerelease.yml`](../.github/w
 with that branch as the ref and a version such as `0.20.0-rc.1`
 (`gh workflow run prerelease.yml --ref 0.20.0 -f version=0.20.0-rc.1`). The release tag points at the
 branch tip it was built from, so check the branch (step 5) before you start it.
+The final release uses the same workflow with the plain version (`-f version=0.20.0`, the version the
+branch carries): the release is not marked as a prerelease and the server image also gets `latest`.
 Releases are unsigned (see [`fork-of-figcraft.md`](fork-of-figcraft.md)).
+
+The macOS app is a separate run, so a missing hosted macOS runner never holds up the rest. After the
+release exists (draft or published), start
+[`prerelease-macos.yml`](../.github/workflows/prerelease-macos.yml) from the same commit with the same
+version (`gh workflow run prerelease-macos.yml --ref 0.20.0 -f version=0.20.0-rc.1`). It attaches the
+macOS files and their checksums to that release. If the branch has moved on since, it refuses; cut the
+next release candidate instead.
 
 ## Agents
 
