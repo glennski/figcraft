@@ -7,12 +7,13 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 
 use reissbrett_collab_net::account::{Accounts, DeviceCode};
+use reissbrett_collab_net::remote::Remote;
 use reissbrett_engine::account::{AccountInfo, AccountReq};
 use reissbrett_engine::live::{FilesReply, FilesReq};
 use serde_json::{Value, json};
 
-use crate::args::{FilesCommand, FilesCreateArgs, FilesListArgs, LoginArgs, WhoamiArgs};
-use crate::{CliError, CliResult, Io, live};
+use crate::args::{FilesCommand, FilesCreateArgs, FilesListArgs, FilesRunArgs, LoginArgs, WhoamiArgs};
+use crate::{CliError, CliResult, Io, confined, files as docs, live};
 
 /// The file the sign-in is kept in: `REISSBRETT_CLI_ACCOUNT_FILE`, else `cli-account.json` in the
 /// settings folder (`REISSBRETT_CONFIG_DIR` moves that).
@@ -91,7 +92,45 @@ pub(crate) fn files(command: &FilesCommand, io: &mut Io) -> CliResult<i32> {
     match command {
         FilesCommand::List(a) => list(a, io),
         FilesCommand::Create(a) => create(a, io),
+        FilesCommand::Export(a) => confined(&a.roots, || {
+            let target = docs::Target {
+                print: a.print(),
+                vd_compat: a.vd_compat,
+                scale: a.scale.scale,
+                format: a.format.clone(),
+                page: a.page.clone(),
+                node: a.node.clone(),
+                strict: a.strict,
+            };
+            let remote = open_remote(&a.file, io)?;
+            let doc = remote.doc().map_err(CliError::Failed)?;
+            docs::export_doc(&doc, &a.out, &target, io)
+        }),
+        FilesCommand::Render(a) => confined(&a.roots, || {
+            let remote = open_remote(&a.file, io)?;
+            let doc = remote.doc().map_err(CliError::Failed)?;
+            docs::render_doc(&doc, &a.out, a.scale.scale, a.page.as_deref(), io)
+        }),
+        FilesCommand::Run(a) => run(a, io),
     }
+}
+
+/// The account's file `wanted` (id or exact name), open live in a session without a window.
+fn open_remote(wanted: &str, io: &mut Io) -> CliResult<Remote> {
+    let (accounts, _) = signed_in()?;
+    let remote = Remote::open(accounts, wanted).map_err(CliError::Failed)?;
+    errln!(io, "opened {} ({})", remote.name, remote.id);
+    Ok(remote)
+}
+
+fn run(a: &FilesRunArgs, io: &mut Io) -> CliResult<i32> {
+    confined(&a.roots, || {
+        let steps = docs::read_script(&a.script)?;
+        let mut remote = open_remote(&a.file, io)?;
+        let code = docs::run_steps(&mut remote.session, &a.script, &steps, None, a.out.as_deref(), a.strict, io)?;
+        remote.settle();
+        Ok(code)
+    })
 }
 
 fn list(a: &FilesListArgs, io: &mut Io) -> CliResult<i32> {
@@ -120,4 +159,42 @@ fn create(a: &FilesCreateArgs, io: &mut Io) -> CliResult<i32> {
         outln!(io, "{}\t{}", f.id, f.name);
     }
     Ok(0)
+}
+
+/// `mcp --server`: stdio MCP (one JSON message per line) carried to the server's `/mcp` as the
+/// signed-in account, for AI clients that don't speak MCP over HTTP. The server keeps no state of
+/// this connection, so a line is all it takes; a line it can't answer gets a JSON-RPC error, so the
+/// client sees why instead of waiting.
+pub(crate) fn mcp_bridge(io: &mut Io) -> CliResult<i32> {
+    let (accounts, info) = signed_in()?;
+    errln!(io, "reissbrett MCP bridge to {} as {} on stdio", info.server, info.email);
+    let stdin = std::io::stdin();
+    bridge(&accounts, stdin.lock(), io)?;
+    Ok(0)
+}
+
+fn bridge(accounts: &Accounts, input: impl std::io::BufRead, io: &mut Io) -> CliResult<()> {
+    for line in input.lines() {
+        let line = line.map_err(|e| CliError::Failed(format!("stdin: {e}")))?;
+        if line.trim().is_empty() {
+            continue;
+        }
+        let Ok(message) = serde_json::from_str::<Value>(&line) else {
+            outln!(io, "{}", json!({"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": "parse error: not JSON"}}));
+            continue;
+        };
+        match accounts.mcp_request(&message) {
+            Ok(Some(answer)) => outln!(io, "{answer}"),
+            Ok(None) => {}
+            Err(why) => {
+                // Only a request (it has an id) is waiting for an answer.
+                if let Some(id) = message.get("id") {
+                    outln!(io, "{}", json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32000, "message": why}}));
+                }
+                errln!(io, "error: {why}");
+            }
+        }
+        drop(io.out.flush());
+    }
+    Ok(())
 }

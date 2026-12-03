@@ -349,7 +349,7 @@ the flag). That flag only permits those commands, to the named server. Other net
 the flag, all network commands remain disabled as well. See [Confining file access](mcp.md#confining-file-access).
 The one-shot `run` has no network link.
 
-### `login <server>`, `logout`, `whoami`, `files list|create`
+### `login <server>`, `logout`, `whoami`, `files list|create|render|export|run`
 
 The command line can sign in to a [`reissbrett-server`](server.md) account and use its files. It
 does not need a browser on the machine it runs on, so it works in a container.
@@ -362,6 +362,9 @@ reissbrett-cli login reissbrett.example.com
 reissbrett-cli whoami          # asks the server, which also renews an expired sign-in
 reissbrett-cli files list      # id, name, size; --json for scripts
 reissbrett-cli files create "Landing page"
+reissbrett-cli files render "Landing page" --out landing.png --scale 2
+reissbrett-cli files export "Landing page" --out assets/ --format svg
+reissbrett-cli files run "Landing page" script.json
 reissbrett-cli logout
 ```
 
@@ -383,8 +386,34 @@ docker exec -it -e REISSBRETT_CLI_ACCOUNT_FILE=/data/cli-account.json reissbrett
 ```
 
 Exit status: 0 on success, 1 when the server refuses, can't be reached or you aren't signed in.
-Rendering, exporting and running scripts on a server file, and `mcp` against a server, come later
-in 0.19.2.
+
+**Working on a server file.** A file of the account lives on the server as a live session, not as a
+download, so `files render`, `files export` and `files run` open it the way the apps do and work on
+it there. `FILE` is the file's id or its exact name (a name two files share is refused: give the id).
+`files render` and `files export` take the options of `render` and `export` (`--out`, `--scale`,
+`--page`, `--node`, `--format`, the PDF and `--strict` options) and read the file as it is at that
+moment; they change nothing. `files run FILE SCRIPT` runs a script of the `run` kind as one
+all-or-nothing step **on the file itself**: every edit is saved on the server as it is made, anyone
+with the file open sees it at once, and the command waits a moment before it ends so the last edits
+are on their way. `--out` also writes a copy of the result to this computer (by extension, like
+`run --out`). A script that fails changes nothing. Each of them prints `opened NAME (id)` on the
+diagnostics stream first; the results are the same lines `run`, `render` and `export` print.
+Local files they write stay inside `--automation-write-root` when you pass one.
+
+```sh
+reissbrett-cli files run "Landing page" script.json --out backup.figcraft
+```
+
+**`mcp --server`: MCP over stdio for the account.** An AI client that only speaks stdio (it starts
+a command and talks to it) can use the account's files through `reissbrett-cli mcp --server`: each
+message goes to the server's `/mcp` as the account `login` signed in to, and the answer comes back
+on stdout. It needs no automation roots, because nothing on this computer is reachable through it;
+the files are the account's, opened as in [MCP over HTTP](mcp.md#mcp-over-http-on-the-server). A
+client that speaks MCP over HTTP needs no CLI at all: give it `https://SERVER/mcp`.
+
+```json
+{"mcpServers": {"reissbrett": {"command": "/path/to/reissbrett-cli", "args": ["mcp", "--server"]}}}
+```
 
 ### `plugin publish <folder> --server ws://host:port/[?key=KEY] [--key KEY]`
 

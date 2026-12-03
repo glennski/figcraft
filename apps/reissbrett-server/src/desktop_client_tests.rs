@@ -255,3 +255,53 @@ fn a_sign_in_with_a_code_the_person_denies_or_the_program_gives_up_keeps_nothing
     let nothing = cli.sign_in_device("http://127.0.0.1:9", &|_| {}, &|| false, pace).unwrap_err();
     assert!(nothing.contains("couldn't reach"), "{nothing}");
 }
+
+#[test]
+fn a_file_of_the_account_is_edited_live_from_a_program_with_no_window_and_the_edit_stays_on_the_server() {
+    use reissbrett_collab_net::remote::Remote;
+    let dir = TempDir::new("desktop-remote");
+    let (_server, addr) = serve(&dir);
+    let store = dir.path().join("cli-account.json");
+    let first = Accounts::new(Some(store.clone()), None);
+    first.handle(password(addr, "ada@example.com", PASSWORD)).unwrap();
+    let made = first.files_request(reissbrett_engine::live::FilesReq::Create { name: "Landing".into() }).unwrap();
+    let reissbrett_engine::live::FilesReply::File(file) = made else { panic!("a file") };
+
+    // One program run edits the file by its name and ends.
+    let mut remote = Remote::open(first, "Landing").unwrap();
+    assert_eq!(remote.id, file.id);
+    remote.session.execute("shape.rectangle", &json!({"x": 0, "y": 0, "width": 30, "height": 20, "name": "FromTheCli"})).unwrap();
+    remote.settle();
+    drop(remote);
+
+    // The next run is a new program with only the kept sign-in: it finds the edit, by id this time.
+    let again = Accounts::new(Some(store), None);
+    let remote = Remote::open(again, &file.id).unwrap();
+    assert!(remote.doc().unwrap().nodes().any(|n| n.name == "FromTheCli"));
+
+    // A name nobody has, and a file that isn't there, are told apart from a server that can't be reached.
+    let nobody = Remote::open(Accounts::new(Some(dir.path().join("cli-account.json")), None), "Nothing here").err().unwrap();
+    assert!(nobody.contains("no file"), "{nobody}");
+}
+
+#[test]
+fn the_sign_in_of_a_program_with_a_code_reaches_the_servers_mcp() {
+    let dir = TempDir::new("desktop-mcp-bridge");
+    let (_server, addr) = serve(&dir);
+    let cli = Accounts::new(Some(dir.path().join("cli-account.json")), None);
+    cli.sign_in_device(&format!("http://{addr}"), &|code| person_answers(addr, "allow", code), &|| false, Some(std::time::Duration::from_millis(50)))
+        .unwrap();
+    cli.files_request(reissbrett_engine::live::FilesReq::Create { name: "Landing".into() }).unwrap();
+
+    let init = json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}});
+    let answer = cli.mcp_request(&init).unwrap().unwrap();
+    assert!(answer["result"]["protocolVersion"].is_string(), "{answer}");
+    // A notification is only taken.
+    assert!(cli.mcp_request(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"})).unwrap().is_none());
+    // The account's files are there, with no session id kept from call to call.
+    let listed = cli
+        .mcp_request(&json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "list_files", "arguments": {}}}))
+        .unwrap()
+        .unwrap();
+    assert!(listed.to_string().contains("Landing"), "{listed}");
+}

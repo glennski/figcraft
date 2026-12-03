@@ -115,6 +115,9 @@ pub struct DiffArgs {
 
 /// Export frames, a layer or the whole file
 ///
+/// (`files export`: FILE is the id or exact name of a file of your account, read live from the
+/// server.)
+///
 /// <OUT> is a folder: one file per top-level frame of the page. An <OUT> with an image extension,
 /// or --node, writes one file. `fig` (or an <OUT> ending in .fig) writes the whole file as .fig,
 /// experimental: other apps may not open every file. `penpot` (or an <OUT> ending in .penpot)
@@ -200,6 +203,9 @@ pub struct ConvertArgs {
 }
 
 /// Render the whole page with its background as png, jpg or webp
+///
+/// (`files render`: FILE is the id or exact name of a file of your account, read live from the
+/// server.)
 #[derive(Args)]
 pub struct RenderArgs {
     /// The document to read
@@ -258,7 +264,9 @@ pub struct CommandsArgs {
 ///
 /// While the ArtCraft Launcher's AI agents switch lets agents use Reißbrett, each call goes to the
 /// open Reißbrett window (started when it is closed), otherwise to a session without a window, which
-/// uses the automation roots or else the agent folders. Without the switch, the automation roots
+/// uses the automation roots or else the agent folders. With --server it carries an AI client that
+/// speaks only stdio to the server account `login` signed in to (the server also answers MCP over
+/// HTTP at /mcp for clients that speak it). Without the switch, the automation roots
 /// confine the headless session's file access and are required. A server started with --attach is
 /// confined by the app it attaches to: start that app with `reissbrett --control PORT` and the same
 /// roots.
@@ -271,6 +279,11 @@ pub struct McpArgs {
     /// Never use the open app: a session without a window, confined to the automation roots
     #[arg(long, conflicts_with = "attach")]
     pub headless: bool,
+    /// Serve the files of the server account `login` signed in to, for an AI client that only
+    /// speaks stdio. Each message goes to the server's /mcp as you; nothing on this computer is
+    /// reachable, so there are no automation roots
+    #[arg(long, conflicts_with_all = ["attach", "headless", "automation_allow_servers", "automation_read_root", "automation_write_root"])]
+    pub server: bool,
     /// How long the attached app may take over each request, in seconds (1–600; default 60)
     #[arg(long, value_name = "SECONDS", requires = "attach", value_parser = clap::value_parser!(u64).range(1..=600))]
     pub timeout: Option<u64>,
@@ -310,6 +323,33 @@ pub struct WhoamiArgs {
 pub enum FilesCommand {
     List(FilesListArgs),
     Create(FilesCreateArgs),
+    Export(ExportArgs),
+    Render(RenderArgs),
+    Run(FilesRunArgs),
+}
+
+/// Run a script of commands on a file of the account, live
+///
+/// Opens the file as any app of the account does (the file is its id or its exact name, from
+/// `files list`), runs the script as one all-or-nothing step and leaves; every edit is saved on
+/// the server as it is made, and anyone with the file open sees it at once. One JSON result line per
+/// step.
+#[derive(Args)]
+pub struct FilesRunArgs {
+    /// The file's id or exact name
+    #[arg(value_name = "FILE")]
+    pub file: String,
+    /// The script to run
+    #[arg(value_name = "SCRIPT.json|SCRIPT.jsonl")]
+    pub script: String,
+    /// Also save the result here, by extension (a copy: the file on the server is changed anyway)
+    #[arg(long, value_name = "FILE")]
+    pub out: Option<String>,
+    /// Fail (exit 1, listing why) when --out would leave out or change content
+    #[arg(long, requires = "out")]
+    pub strict: bool,
+    #[command(flatten)]
+    pub roots: RootArgs,
 }
 
 /// List the account's files (id, name, size)
@@ -596,10 +636,27 @@ mod tests {
         let Command::Files { command: FilesCommand::Create(a) } = ok(&["files", "create", "Landing page"]) else { panic!("files create") };
         assert_eq!(a.name, "Landing page");
         assert!(matches!(ok(&["files", "list", "--json"]), Command::Files { command: FilesCommand::List(_) }));
+        let Command::Files { command: FilesCommand::Render(a) } = ok(&["files", "render", "Landing", "--out", "a.png", "--scale", "2"]) else {
+            panic!("files render")
+        };
+        assert_eq!((a.file.as_str(), a.out.as_str(), a.scale.scale), ("Landing", "a.png", 2.0));
+        let Command::Files { command: FilesCommand::Export(a) } = ok(&["files", "export", "id1", "-o", "out/", "--format", "svg"]) else {
+            panic!("files export")
+        };
+        assert_eq!((a.file.as_str(), a.format.as_deref()), ("id1", Some("svg")));
+        let Command::Files { command: FilesCommand::Run(a) } = ok(&["files", "run", "Landing", "s.json", "--out", "copy.figcraft"]) else {
+            panic!("files run")
+        };
+        assert_eq!((a.file.as_str(), a.script.as_str(), a.out.as_deref()), ("Landing", "s.json", Some("copy.figcraft")));
     }
 
     #[test]
     fn mcp_and_plugin_publish() {
+        let Command::Mcp(a) = ok(&["mcp", "--server"]) else { panic!("mcp") };
+        assert!(a.server);
+        for clash in [["--headless"], ["--attach=7979"], ["--automation-read-root=in"]] {
+            assert!(try_parse(&["mcp", "--server", clash[0]]).is_err(), "{clash:?}");
+        }
         let Command::Mcp(a) = ok(&["mcp"]) else { panic!("mcp") };
         assert_eq!(a.attach, None);
         let Command::Mcp(a) = ok(&["mcp", "--attach", "7979"]) else { panic!("mcp") };
