@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use crate::backend::Backend;
 use crate::prompts;
 use crate::resources;
-use crate::tools::{ToolResult, call_tool, tool_definitions};
+use crate::tools::{DOCUMENT_TOOLS, ToolResult, call_tool, tool_definitions};
 
 /// The MCP revision we implement.
 pub const PROTOCOL_VERSION: &str = "2025-06-18";
@@ -77,6 +77,18 @@ pub trait Extension {
 
     /// What `initialize` tells the agent about this host, in place of the note on automation roots.
     fn instructions(&self) -> String;
+
+    /// The schema of a `file` argument this host adds to every tool that takes `document`
+    /// (`None`: the host has no such argument).
+    fn file_schema(&self) -> Option<Value> {
+        None
+    }
+
+    /// The engine `document` a tool's `file` names, opening the file when it isn't open yet.
+    /// Only called when [`Extension::file_schema`] is `Some`.
+    fn document_of(&mut self, _backend: &mut dyn Backend, _file: &str) -> Result<Value, String> {
+        Err("this server has no files to name".into())
+    }
 }
 
 /// An MCP server bound to one backend.
@@ -298,6 +310,14 @@ impl Server {
         if let Some((x, own)) = &self.extension {
             let removed = x.removed();
             tools.retain(|t| t.get("name").and_then(Value::as_str).is_some_and(|n| !own.iter().any(|o| o == n) && !removed.contains(&n)));
+            if let Some(file) = x.file_schema() {
+                for t in &mut tools {
+                    let takes_document = t.get("name").and_then(Value::as_str).is_some_and(|n| DOCUMENT_TOOLS.contains(&n));
+                    if takes_document && let Some(props) = t.pointer_mut("/inputSchema/properties").and_then(Value::as_object_mut) {
+                        props.insert("file".into(), file.clone());
+                    }
+                }
+            }
             tools.extend(x.tools());
         }
         tools
@@ -306,6 +326,24 @@ impl Server {
     /// The backend, acting as the client's agent.
     fn as_agent(&mut self) -> AsAgent<'_> {
         AsAgent { inner: self.backend.as_mut(), agent: &self.agent }
+    }
+
+    /// A tool's `file` argument (when the host offers one) turned into the `document` it names.
+    fn name_document(&mut self, tool: &str, mut args: Value) -> Result<Value, String> {
+        let Some((x, _)) = self.extension.as_mut() else { return Ok(args) };
+        let Some(o) = args.as_object_mut() else { return Ok(args) };
+        if x.file_schema().is_none() || !DOCUMENT_TOOLS.contains(&tool) {
+            return Ok(args);
+        }
+        let Some(file) = o.remove("file").filter(|f| !f.is_null()) else { return Ok(args) };
+        let file = file.as_str().ok_or("`file` must be a file id (a string, from list_files)")?;
+        if o.get("document").is_some_and(|d| !d.is_null()) {
+            return Err("give `file` or `document`, not both".into());
+        }
+        let mut agent = AsAgent { inner: self.backend.as_mut(), agent: &self.agent };
+        let document = x.document_of(&mut agent, file)?;
+        o.insert("document".into(), document);
+        Ok(args)
     }
 
     fn request(&mut self, method: &str, params: &Value) -> Result<Value, (i64, String)> {
@@ -345,6 +383,10 @@ impl Server {
                 if !crate::tools::TOOL_NAMES.contains(&name) {
                     return Err((INVALID_PARAMS, format!("unknown tool `{name}`")));
                 }
+                let args = match self.name_document(name, args) {
+                    Ok(a) => a,
+                    Err(e) => return Ok(ToolResult::error(e).to_value()),
+                };
                 Ok(call_tool(&mut self.as_agent(), name, &args).to_value())
             }
             "resources/list" => Ok(resources::list()),

@@ -153,13 +153,13 @@ fn a_token_without_the_scope_mcp_is_refused() {
     assert_eq!(r.status, 403);
     let challenge = r.header("www-authenticate").unwrap();
     assert!(challenge.contains("error=\"insufficient_scope\"") && challenge.contains("scope=\"mcp\""), "{challenge}");
-    // The same token does reach what its scope is for: a session is not one of them.
+    // A token with the scope reaches it, with no `initialize` before.
     let (t, _, _) = connect(addr, "mcp");
-    assert_eq!(post(addr, &access(&t), None, &json!({"jsonrpc": "2.0", "id": 1, "method": "ping"})).status, 400, "no session yet");
+    assert_eq!(post(addr, &access(&t), None, &json!({"jsonrpc": "2.0", "id": 1, "method": "ping"})).status, 200);
 }
 
 #[test]
-fn a_session_starts_with_initialize_and_ends_when_asked_or_replaced() {
+fn a_session_starts_with_initialize_and_its_id_is_not_needed_again() {
     let (_dir, server, _cfg, _files) = start("mcp-session");
     let addr = server.addr();
     let (t, _, _) = connect(addr, "files mcp");
@@ -182,23 +182,103 @@ fn a_session_starts_with_initialize_and_ends_when_asked_or_replaced() {
     }
     assert!(!tools.contains(&"save_file".to_string()) && !tools.contains(&"sync_mappings".to_string()), "{tools:?}");
     assert_eq!(tools.iter().filter(|t| *t == "open_file").count(), 1);
-    // A request needs its session; an unknown one is not found; GET has no stream.
+    // The id isn't needed: a request without one, or with one the server never made, is answered
+    // (many clients send neither). GET has no stream.
     let ping = json!({"jsonrpc": "2.0", "id": 9, "method": "ping"});
-    assert_eq!(post(addr, &token, None, &ping).status, 400);
-    assert_eq!(post(addr, &token, Some("made-up"), &ping).status, 404);
+    assert_eq!(post(addr, &token, None, &ping).status, 200);
+    let r = post(addr, &token, Some("made-up"), &ping);
+    assert_eq!((r.status, r.header("mcp-session-id")), (200, Some("made-up")));
     let get = request(addr, "GET", "/mcp", &[("Authorization", &format!("Bearer {token}"))], b"");
     assert_eq!((get.status, get.header("allow")), (405, Some("POST, DELETE")));
-    // Ended by its client, it is gone.
+    // Ending the session is taken, and the app still reaches its workspace afterwards.
     let del = request(addr, "DELETE", "/mcp", &[("Authorization", &format!("Bearer {token}")), ("Mcp-Session-Id", &session)], b"");
     assert_eq!(del.status, 204);
-    assert_eq!(post(addr, &token, Some(&session), &ping).status, 404);
-    assert_eq!(request(addr, "DELETE", "/mcp", &[("Authorization", &format!("Bearer {token}")), ("Mcp-Session-Id", &session)], b"").status, 404);
-    // An account keeps four; a fifth takes the oldest one's place.
-    let sessions: Vec<Agent> = (0..5).map(|_| Agent::start(addr, &token)).collect();
-    assert_eq!(post(addr, &token, Some(&sessions[0].session), &ping).status, 404, "the oldest went");
-    for s in &sessions[1..] {
-        assert_eq!(post(addr, &token, Some(&s.session), &ping).status, 200);
+    assert_eq!(post(addr, &token, Some(&session), &ping).status, 200);
+    // Without a token nothing is answered, whatever the id says.
+    assert_eq!(post(addr, "", Some(&session), &ping).status, 401);
+}
+
+/// What `workspace_status` lists: the files this workspace has open, as `(file id, front)`.
+fn open_files(agent: &mut Agent) -> Vec<(String, bool)> {
+    let r = agent.tool("workspace_status", json!({}));
+    assert_eq!(r["isError"], false, "{r}");
+    let v: Value = serde_json::from_str(&text(&r)).unwrap();
+    v["open"].as_array().unwrap().iter().map(|f| (f["file"].as_str().unwrap().to_string(), f["front"].as_bool().unwrap())).collect()
+}
+
+#[test]
+fn a_client_that_starts_over_on_every_call_finds_its_open_file() {
+    let (_dir, server, cfg, files) = start("mcp-stateless");
+    let addr = server.addr();
+    let (ada, _) = ids(&cfg);
+    let mut human = session("Ada in the browser");
+    let p = publish(&mut human, &cfg.data, addr);
+    files.add(&ada, "Landing", &p);
+    let (t, _, _) = connect(addr, "files mcp");
+    let token = access(&t);
+    let opened = Agent::start(addr, &token).tool("open_file", json!({"file": p.file}));
+    assert_eq!(opened["isError"], false, "{opened}");
+    // More new sessions than an account may hold at once: each starts over and still has the file.
+    for _ in 0..6 {
+        let mut again = Agent::start(addr, &token);
+        assert_eq!(open_files(&mut again), [(p.file.clone(), true)]);
     }
+    let mut agent = Agent::start(addr, &token);
+    let made = agent.tool("create_node", json!({"file": p.file, "type": "rectangle", "name": "Box", "x": 0, "y": 0, "width": 20, "height": 20}));
+    assert_eq!(made["isError"], false, "{made}");
+    let shot = agent.tool("screenshot", json!({"file": p.file}));
+    assert_eq!(shot["isError"], false, "a screenshot of the file named in the call: {shot}");
+    // The file in front, with no `file` at all, is the one that was opened.
+    assert_eq!(Agent::start(addr, &token).tool("inspect_document", json!({}))["isError"], false);
+    // Opening it again joins nothing new.
+    let again = serde_json::from_str::<Value>(&text(&agent.tool("open_file", json!({"file": p.file})))).unwrap();
+    assert_eq!(again["reused"], true);
+    assert_eq!(files.links.lock().unwrap().len(), 1, "one join for all those calls");
+}
+
+#[test]
+fn a_call_without_a_session_header_reaches_the_workspace_and_a_file_named_in_it_opens() {
+    let (_dir, server, cfg, files) = start("mcp-headerless");
+    let addr = server.addr();
+    let (ada, _) = ids(&cfg);
+    let mut human = session("Ada in the browser");
+    let p = publish(&mut human, &cfg.data, addr);
+    files.add(&ada, "Landing", &p);
+    let (t, _, _) = connect(addr, "files mcp");
+    let token = access(&t);
+    let call = |name: &str, args: Value| {
+        let r = post(addr, &token, None, &json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}}));
+        assert_eq!(r.status, 200, "{}", r.text());
+        r.json()["result"].clone()
+    };
+    // No initialize, no id, and the file is not open yet: naming it opens it.
+    let made = call("create_node", json!({"file": p.file, "type": "rectangle", "name": "NoHeaderBox", "x": 0, "y": 0, "width": 20, "height": 20}));
+    assert_eq!(made["isError"], false, "{made}");
+    let seen = call("inspect_document", json!({"file": p.file}));
+    assert!(text(&seen).contains("NoHeaderBox"), "{seen}");
+    assert_eq!(call("close_file", json!({"file": p.file}))["isError"], false);
+    let status: Value = serde_json::from_str(&text(&call("workspace_status", json!({})))).unwrap();
+    assert_eq!(status["open"], json!([]));
+    // A tool that names a file and a document at once is refused, not guessed.
+    let both = call("inspect_document", json!({"file": p.file, "document": 1}));
+    assert_eq!(both["isError"], true, "{both}");
+}
+
+#[test]
+fn what_one_app_has_open_is_not_another_apps() {
+    let (_dir, server, cfg, files) = start("mcp-apps");
+    let addr = server.addr();
+    let (ada, _) = ids(&cfg);
+    let mut human = session("Ada in the browser");
+    let p = publish(&mut human, &cfg.data, addr);
+    files.add(&ada, "Landing", &p);
+    // Two apps of one person: each has a workspace of its own.
+    let (t1, _, _) = connect(addr, "files mcp");
+    let (t2, _, _) = connect(addr, "files mcp");
+    let (mut one, mut two) = (Agent::start(addr, &access(&t1)), Agent::start(addr, &access(&t2)));
+    assert_eq!(one.tool("open_file", json!({"file": p.file}))["isError"], false);
+    assert_eq!(open_files(&mut one).len(), 1);
+    assert!(open_files(&mut two).is_empty());
 }
 
 #[test]
@@ -334,9 +414,15 @@ fn an_agent_reaches_its_own_accounts_files_and_nobody_elses() {
     assert_eq!((theirs["isError"].clone(), nothing["isError"].clone()), (json!(true), json!(true)));
     assert!(text(&theirs).contains("no file") && text(&nothing).contains("no file"));
     assert!(files.links.lock().unwrap().is_empty(), "the other account's file never got as far as a link");
-    // A session id is its account's: Bo can't speak into Ada's.
-    let r = post(addr, &access(&tb), Some(&agent_a.session), &json!({"jsonrpc": "2.0", "id": 5, "method": "tools/list"}));
-    assert_eq!(r.status, 404);
+    // A session id is no way in: Bo with Ada's id is in Bo's own workspace, which has nothing open.
+    let r = post(
+        addr,
+        &access(&tb),
+        Some(&agent_a.session),
+        &json!({"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "workspace_status", "arguments": {}}}),
+    );
+    assert_eq!(r.status, 200);
+    assert_eq!(serde_json::from_str::<Value>(r.json()["result"]["content"][0]["text"].as_str().unwrap()).unwrap()["open"], json!([]));
     // Each opens its own.
     assert_eq!(agent_a.tool("open_file", json!({"file": a.file}))["isError"], false);
     assert_eq!(files.links.lock().unwrap().clone(), [(ada, a.file.clone())]);

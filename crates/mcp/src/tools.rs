@@ -131,7 +131,7 @@ pub const TOOL_NAMES: &[&str] = &[
 ];
 
 /// The tools that take `document`: they act on the file it names instead of the one in front.
-const DOCUMENT_TOOLS: &[&str] = &[
+pub const DOCUMENT_TOOLS: &[&str] = &[
     "run_command",
     "batch",
     "create_node",
