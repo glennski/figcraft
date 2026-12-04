@@ -15,6 +15,14 @@ pub(crate) fn plain(text: &str) -> String {
     text.chars().map(|c| if c.is_control() { c.escape_default().to_string() } else { c.to_string() }).collect()
 }
 
+/// Say on stderr when `doc` names fonts this machine lacks: the run goes on, laying out and drawing
+/// their text in a stand-in font (RSB-113). `font.replace` in a script settles it.
+fn warn_missing_fonts(doc: &Document, io: &mut Io) {
+    if let Some((_, hint)) = reissbrett_engine::fonts::missing_note(doc) {
+        errln!(io, "warning: {}", plain(&hint));
+    }
+}
+
 pub fn load(path: &str, io: &mut Io) -> CliResult<Document> {
     let (doc, notes) = load_noted(path)?;
     if ext(path) == "penpot" {
@@ -314,6 +322,7 @@ pub fn export(file: &str, out: &str, t: &Target, io: &mut Io) -> CliResult<i32> 
 
 /// [`export`] of a document that is already loaded (a file of the account, open live).
 pub fn export_doc(doc: &Document, out: &str, t: &Target, io: &mut Io) -> CliResult<i32> {
+    warn_missing_fonts(doc, io);
     let layout = t.layout.as_deref().filter(|l| *l != "flat");
     // A layout writes a folder: an image, `.fig` or `.penpot` name would write something else.
     if let Some(layout) = layout
@@ -484,6 +493,7 @@ pub fn render(file: &str, out: &str, scale: f64, page: Option<&str>, io: &mut Io
 
 /// [`render`] of a document that is already loaded (a file of the account, open live).
 pub fn render_doc(doc: &Document, out: &str, scale: f64, page: Option<&str>, io: &mut Io) -> CliResult<i32> {
+    warn_missing_fonts(doc, io);
     let page = page_named(doc, page)?;
     let e = ext(out);
     if !matches!(e.as_str(), "png" | "jpg" | "jpeg" | "webp") {
@@ -588,8 +598,21 @@ pub(crate) fn run_steps(
         errln!(io, "the script's document changes were rolled back");
         return Ok(1);
     }
+    // A document that still names a font this machine lacks was laid out in a stand-in font: the
+    // last line says which, and so does stderr.
+    let fonts = s.ds().ok().and_then(|ds| reissbrett_engine::fonts::missing_note(&ds.doc));
     for (i, (step, v)) in steps.iter().zip(scope.results()).enumerate() {
-        outln!(io, "{}", json!({"step": i, "command": step.command, "ok": true, "result": v}));
+        let mut line = json!({"step": i, "command": step.command, "ok": true, "result": v});
+        if i + 1 == steps.len()
+            && let Some((families, hint)) = &fonts
+        {
+            line["missingFonts"] = json!(families);
+            line["fontWarning"] = json!(hint);
+        }
+        outln!(io, "{line}");
+    }
+    if let Some((_, hint)) = &fonts {
+        errln!(io, "warning: {}", plain(hint));
     }
     if let Some(out) = out {
         let ds = s.ds().map_err(|e| CliError::Failed(e.to_string()))?;

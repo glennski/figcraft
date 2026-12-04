@@ -119,6 +119,11 @@ pub(super) fn export(s: &mut Session, p: &Value) -> Result<Value> {
     if format == ExportFormat::VectorDrawable {
         out["warnings"] = json!(warnings);
     }
+    // Text in a font this machine lacks is drawn in a stand-in font: the caller is told (RSB-113).
+    if let Some((families, hint)) = crate::fonts::missing_note(doc) {
+        out["missingFonts"] = json!(families);
+        out["fontWarning"] = json!(hint);
+    }
     Ok(out)
 }
 

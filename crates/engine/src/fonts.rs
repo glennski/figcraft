@@ -220,6 +220,7 @@ pub fn specs() -> Vec<CommandSpec> {
             font_manager
         ),
     ];
+    list.extend(replace::specs());
     #[cfg(not(target_arch = "wasm32"))]
     {
         list.extend(download::specs());
@@ -228,10 +229,15 @@ pub fn specs() -> Vec<CommandSpec> {
     list
 }
 
+pub mod replace;
+pub use replace::{missing_hint, missing_note};
+
 #[cfg(not(target_arch = "wasm32"))]
 pub mod download;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod manager;
 
+#[cfg(test)]
+mod replace_tests;
 #[cfg(test)]
 mod tests;

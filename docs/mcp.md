@@ -475,6 +475,17 @@ may be 1 MiB.
   them, as the user's own fonts: they are not copied, the path is kept in a list the font scan
   reads (read through the automation roots like any file); `font.forget {path}` takes it off the
   list and never deletes the user's file.
+  `font.replace {family, with, ids?}` uses the installed family `with` wherever the text names
+  `family` (layers and their styled ranges; for the whole document also its text styles and font
+  family variables; with `ids` only those layers). It is undoable and returns the changed `layers`,
+  `styles`, `variables` and what the document still `missing`. A headless run (CLI, MCP) that opens or
+  exports a file with a font this machine lacks does not stop: the text is laid out and drawn in a
+  stand-in font, and the result of `file.open` and `file.export` carries `missingFonts` and a
+  `fontWarning` (the same text as `reissbrett-cli` prints as `warning:` on stderr; its `run` also
+  adds both to its last result line). Start such a script with `font.replace` steps to settle them:
+  `[{"command": "font.replace", "params": {"family": "Roboto", "with": "Inter"}}, …]`, run as
+  `reissbrett-cli run script.json --in file.figcraft --out file.figcraft --in-place`. With a
+  connection and downloads allowed (see `font.download`) the real font can be fetched instead.
   OpenType features: `features {"liga": false, "tnum": true}`.
   Decorations: `textDecorationStyle` (`solid`, `dotted`, `wavy`), `textDecorationThickness` and
   `textDecorationOffset` (`auto`, px, or `"10%"` of the font size; the offset runs from the baseline
