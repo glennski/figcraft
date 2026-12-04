@@ -373,10 +373,13 @@ pub(super) fn export_layers(s: &mut Session, p: &Value) -> Result<Value> {
     if assets && layout.is_some() {
         return Err(bad(cmd, "assets and layout don't go together: pick the layers to export with ids"));
     }
-    let (jobs, extra) = match layout {
-        Some(l) => super::app_layout::layout_jobs(doc, &ids, l, MAX_EXPORT_FILES),
-        None if assets => (crate::devinspect::asset_jobs(doc, &ids), Vec::new()),
-        None => (export_jobs(doc, &ids), Vec::new()),
+    let (jobs, extra, renamed) = match layout {
+        Some(l) => {
+            let plan = super::app_layout::layout_jobs(doc, &ids, l, MAX_EXPORT_FILES);
+            (plan.jobs, plan.extra, plan.renamed)
+        }
+        None if assets => (crate::devinspect::asset_jobs(doc, &ids), Vec::new(), Vec::new()),
+        None => (export_jobs(doc, &ids), Vec::new(), Vec::new()),
     };
     if jobs.is_empty() {
         return Err(EngineError::Disabled(cmd.into(), "no export settings (add one with export.add)".into()));
@@ -416,6 +419,10 @@ pub(super) fn export_layers(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let with_settings: std::collections::BTreeSet<NodeId> = jobs.iter().map(|j| j.id).collect();
     let mut r = json!({"files": files, "skipped": ids.len().saturating_sub(with_settings.len())});
+    // Layers that share an asset name are numbered (`home_icon_2`): say which.
+    if !renamed.is_empty() {
+        r["renamed"] = json!(renamed);
+    }
     if zip {
         let archive = reissbrett_format::zip_files(members.iter().map(|(n, b)| (*n, b.as_slice()))).map_err(|e| EngineError::Other(e.to_string()))?;
         r["data"] = json!(base64::engine::general_purpose::STANDARD.encode(&archive));

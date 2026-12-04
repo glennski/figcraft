@@ -112,3 +112,21 @@ fn an_ios_image_sets_contents_list_counts_toward_the_file_limit() {
     assert!(skipped > 0 && files <= 1000, "{files} files, {skipped} layers left out");
     assert_eq!(files, 4 * (ids.len() - skipped), "every image set written is whole");
 }
+
+#[test]
+fn layers_that_share_an_asset_name_are_reported_with_the_name_they_got() {
+    let mut s = Session::new();
+    let a = layer(&mut s, "Home Icon");
+    let b = layer(&mut s, "home-icon");
+    let c = layer(&mut s, "Other");
+    let r = ex(&mut s, "file.exportLayers", json!({"ids": [a, b, c], "layout": "android"}));
+    let renamed = r["renamed"].as_array().expect("the clash is reported");
+    assert_eq!(renamed.len(), 1, "only the second layer was renumbered: {renamed:?}");
+    assert_eq!(renamed[0]["id"], json!(b));
+    let given = renamed[0]["as"].as_str().unwrap();
+    assert_ne!(given, renamed[0]["asset"].as_str().unwrap());
+    assert!(names(&r).iter().any(|n| n.ends_with(&format!("/{given}.png"))), "the file carries the reported name");
+    // No clash, nothing to report.
+    let r = ex(&mut s, "file.exportLayers", json!({"ids": [a, c], "layout": "android"}));
+    assert!(r.get("renamed").is_none());
+}

@@ -83,19 +83,25 @@ pub(super) fn asset_name(layer: &str, folders: bool) -> String {
 }
 
 /// The PNGs exporting `ids` in `layout` makes (one per scale, at most `limit` files with the extra), and the extra
-/// files it needs: each iOS image set's `Contents.json`. Repeated names get `_2`, `_3`….
-pub(super) fn layout_jobs(doc: &Document, ids: &[NodeId], layout: AppLayout, limit: usize) -> (Vec<ExportJob>, Vec<(String, Vec<u8>)>) {
+/// files it needs: each iOS image set's `Contents.json`. Repeated names get `_2`, `_3`…, and
+/// each such layer is listed in the third part, so the result can say which names changed.
+pub(super) fn layout_jobs(doc: &Document, ids: &[NodeId], layout: AppLayout, limit: usize) -> LayoutPlan {
     let mut used = BTreeSet::new();
-    let (mut jobs, mut extra) = (Vec::new(), Vec::new());
+    let (mut jobs, mut extra, mut renamed) = (Vec::new(), Vec::new(), Vec::new());
     for &id in ids {
         let Some(n) = doc.node(id) else { continue };
         let base = asset_name(&n.name, layout == AppLayout::Flutter);
         let Some(name) = (1..).map(|k| if k == 1 { base.clone() } else { format!("{base}_{k}") }).find(|f| used.insert(f.clone())) else { continue };
         let files = layout.files(&name);
+        // A layer whose name another layer already took keeps its place in the list, numbered.
+        let numbered = name != base;
         // An iOS image set's Contents.json counts toward the limit too.
         let written = jobs.len() + extra.len() + files.len() + usize::from(layout == AppLayout::Ios);
         if written > limit {
             break;
+        }
+        if numbered {
+            renamed.push(json!({"id": id, "layer": n.name, "asset": base, "as": name}));
         }
         if layout == AppLayout::Ios {
             let images: Vec<Value> =
@@ -108,5 +114,14 @@ pub(super) fn layout_jobs(doc: &Document, ids: &[NodeId], layout: AppLayout, lim
             jobs.push(ExportJob { id, setting, file });
         }
     }
-    (jobs, extra)
+    LayoutPlan { jobs, extra, renamed }
+}
+
+/// What exporting layers in an app layout writes.
+pub(super) struct LayoutPlan {
+    pub(super) jobs: Vec<ExportJob>,
+    /// Files beside the images: each iOS image set's `Contents.json`.
+    pub(super) extra: Vec<(String, Vec<u8>)>,
+    /// Layers whose asset name was taken by an earlier layer, so they got a number.
+    pub(super) renamed: Vec<Value>,
 }

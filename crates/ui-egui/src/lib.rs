@@ -37,6 +37,7 @@ pub mod i18n;
 pub mod icons;
 pub mod live;
 pub mod menus;
+pub mod notices;
 mod packed;
 pub mod palette;
 pub mod pending_open;
@@ -96,6 +97,8 @@ mod async_dialog_tests;
 mod blend_preview_tests;
 #[cfg(test)]
 mod bool_menu_icon_tests;
+#[cfg(test)]
+mod bound_paint_chip_tests;
 #[cfg(test)]
 mod branch_ui_tests;
 #[cfg(test)]
@@ -161,6 +164,8 @@ mod drop_position_tests;
 #[cfg(test)]
 mod duplicate_paint_tests;
 #[cfg(test)]
+mod export_layout_ui_tests;
+#[cfg(test)]
 mod export_name_tests;
 #[cfg(test)]
 mod export_preview_tests;
@@ -223,6 +228,8 @@ mod layers_rename_tests;
 #[cfg(test)]
 mod layers_wide_names_tests;
 #[cfg(test)]
+mod layout_settings_tests;
+#[cfg(test)]
 mod library_beacon_tests;
 #[cfg(test)]
 mod link_paste_tests;
@@ -268,6 +275,8 @@ mod missing_fonts_tests;
 mod naming_tests;
 #[cfg(test)]
 mod nav_bar_tests;
+#[cfg(test)]
+mod notices_tests;
 #[cfg(test)]
 mod online_tests;
 #[cfg(test)]
@@ -613,6 +622,8 @@ pub struct UiState {
     pub icon_gallery: bool,
     /// A message at the bottom of the window and how long it has been showing.
     pub toast: Option<(String, ToastClock)>,
+    /// Every message shown as a toast this session, and the bell's list.
+    pub notices: notices::Notices,
     pub present: Option<present::Presenter>,
     pub presents: Vec<present::PresentTab>,
     /// The tab shown last. It is on screen while `present` has a value.
@@ -698,6 +709,10 @@ pub struct UiState {
     pub style_picker_popover: Option<popover::Popover>,
     /// The Edit property window of a component set's variant property, while it is open.
     pub prop_edit: Option<component_panel::PropEdit>,
+    /// The auto layout section's settings popover (strokes, stacking, baselines) and the gap row's
+    /// button that toggles it (its rect as drawn this frame; none while the panel is not shown).
+    pub layout_settings: Option<layout_panel::Settings>,
+    pub layout_settings_button: Option<egui::Rect>,
     /// The style picker shows colour styles as a grid of swatches.
     pub style_grid: bool,
     /// Style folders closed in the style picker.
@@ -843,6 +858,7 @@ impl Default for UiState {
             title_bar: TitleBar::Native,
             icon_gallery: false,
             toast: None,
+            notices: notices::Notices::default(),
             present: None,
             presents: Vec::new(),
             present_active: None,
@@ -888,6 +904,8 @@ impl Default for UiState {
             style_picker: None,
             style_picker_popover: None,
             prop_edit: None,
+            layout_settings: None,
+            layout_settings_button: None,
             style_grid: false,
             style_folds: BTreeSet::new(),
             text_preview: None,

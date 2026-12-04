@@ -526,7 +526,20 @@ fn paint_row(app: &mut FigApp, ui: &mut Ui, ids: &[NodeId], i: usize, p: &Paint,
             match &p.kind {
                 PaintKind::Solid { .. } if bound.is_some() => {
                     let (key, name) = bound.clone().unwrap_or_default();
-                    crate::variable_ui::paint_chip(app, child, &ids, &key, &name, text_r, Id::unique(("bound_paint", fills, i)));
+                    let open = crate::variable_ui::picker_open(child.ctx()) || app.ui.style_picker.is_some();
+                    if crate::variable_ui::paint_chip(app, child, &ids, &key, &name, text_r, Id::unique(("bound_paint", fills, i)), open) {
+                        // The only paint opens the style picker the section's Styles button does (styles
+                        // and colour variables); one of several opens the variable picker for itself, since
+                        // the style picker acts on the whole list.
+                        let only = app.session.doc().ok().is_some_and(|d| {
+                            ids.iter().all(|id| d.node(*id).is_some_and(|n| if fills { n.fills.len() } else { n.strokes.len() } == 1))
+                        });
+                        if only {
+                            style_picker::open(app, child, &ids, if fills { StyleSlot::Fill } else { StyleSlot::Stroke });
+                        } else {
+                            crate::variable_ui::open(child, &ids, &key, VariableType::Color, text_r.left_bottom());
+                        }
+                    }
                 }
                 PaintKind::Solid { color } => {
                     if let Some(h) = widgets::text_field_inline(
