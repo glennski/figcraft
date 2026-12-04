@@ -1,5 +1,5 @@
-//! File > Export frames to PDF: the menu asks where to save and writes the frames' PDF there,
-//! one visible top-level frame per page.
+//! File > Export frames to PDF and Export prototype as HTML: the menu asks where to save and writes
+//! the file there; the PDF has one visible top-level frame per page.
 
 use std::path::PathBuf;
 
@@ -76,4 +76,17 @@ fn frames_pdf_menu_one_page_per_visible_frame() {
     let bytes = std::fs::read(&path).expect("the menu writes the PDF where the user chose");
     let _ = std::fs::remove_file(&path);
     assert_eq!(page_count(&bytes), 2);
+}
+
+#[test]
+fn prototype_html_menu_saves_the_page_where_the_user_chose() {
+    let path = std::env::temp_dir().join(format!("reissbrett-{}-proto.html", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let mut app = FigApp::new(Session::new(), Box::new(SaveTo(path.clone())));
+    frame(&mut app, 0, 0);
+    invoke(&mut app, "file.exportPrototypeHtml");
+    assert!(app.ui.last_error.is_none(), "{:?}", app.ui.last_error);
+    let html = std::fs::read_to_string(&path).expect("the menu writes the HTML where the user chose");
+    let _ = std::fs::remove_file(&path);
+    assert!(html.contains("data:image/png;base64,"), "the screen's image is inside the file");
 }
