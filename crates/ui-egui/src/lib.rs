@@ -756,6 +756,10 @@ pub struct UiState {
     pub held: egui::Modifiers,
     /// When (monotonic [`FrameClock`], seconds) open documents next get an autosave checkpoint.
     pub next_autosave: f64,
+    /// When (monotonic [`FrameClock`], seconds) the open files are next looked at for saves made by
+    /// another window or app, and when a file that couldn't be read again is tried once more.
+    pub next_refresh: f64,
+    pub next_refresh_retry: f64,
     /// With auto-save on: when (monotonic [`FrameClock`], seconds) files with unsaved changes are next saved, and
     /// the revisions of those files it waits on (a change restarts the wait).
     pub auto_save_at: Option<(f64, u64)>,
@@ -911,6 +915,8 @@ impl Default for UiState {
             after_field: None,
             held: egui::Modifiers::NONE,
             next_autosave: 0.0,
+            next_refresh: 0.0,
+            next_refresh_retry: 0.0,
             auto_save_at: None,
             auto_saving: Vec::new(),
             libraries: false,

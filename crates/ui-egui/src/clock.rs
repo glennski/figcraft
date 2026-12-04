@@ -10,6 +10,11 @@ pub const AUTO_SAVE_SECS: f64 = 3.0;
 
 pub(crate) const AUTO_SAVE_RETRY_SECS: f64 = 60.0;
 
+/// How often the open files are looked at for another window's or app's saves, and how often a file
+/// that couldn't be read again, or is gone, is tried again whether or not it changed (seconds).
+pub(crate) const REFRESH_POLL_SECS: f64 = 2.0;
+pub(crate) const REFRESH_RETRY_SECS: f64 = 30.0;
+
 /// How long a toast shows (seconds).
 pub(crate) const TOAST_SECS: f64 = 3.0;
 

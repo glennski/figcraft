@@ -115,7 +115,7 @@ Each may be given more than once, as `--flag DIR` or `--flag=DIR`:
   `variables` file it may name), `save_file`, `export {path}`, and through `run_command` / `batch`
   every command that names a file: `file.open`, `file.openRecent` (recent files outside the roots
   are never listed, opened, removed or named: `index` counts the files listed), `file.import`,
-  `file.placeImage`, `image.place`, `file.save`, `file.saveAs`, `file.revert`, `file.recover`,
+  `file.placeImage`, `image.place`, `file.save`, `file.saveAs`, `file.revert`, `file.refresh`, `file.recover`,
   `file.export`, `file.exportSvg`, `file.exportLayers` (and the folders it makes), `file.exportFramesPdf`, the images and variables JSON read next to an imported REST API
   file, `library.add` and the library files open documents link to, `variable.import` /
   `variable.export`, `codeConnect.import` / `codeConnect.export`, `component.playground {path}`,
@@ -2606,6 +2606,14 @@ turned off 0°.
   corner's bisector sets `cornerRadius` (stopping where the corners meet); `alt: true` sets only that
   corner of a rectangle or frame (`topLeftRadius`…). Dragging the ratio handle sets `innerRadius`.
   One undo step per drag; `tool.overlay.shape` holds the readout (`{handle, value, at}`).
+- **Text size handle**: a single selected text that is unlocked (and not in a locked layer),
+  visible and at least 16 px tall on screen has a handle on the middle of its bottom edge with the
+  Move tool (`tool.shapeHandles`: `{handle: {kind: fontSize}, at}`). Dragging it scales the text about its
+  top-left corner like the Scale tool (font size, pixel line height and letter spacing together);
+  only the vertical travel counts, the font size lands on whole pixels from 1 to 5000, and a press
+  that moves less than 3 screen px changes nothing and records no undo step. One undo step per
+  drag; `tool.overlay.shape` holds the readout. Without a pointer, `transform.scale` and
+  `node.set {fontSize}` do the same.
   `node.set {pointCount}` keeps stars to 3–60 points; `miterAngle` (degrees, the Design panel's
   Miter angle) sets the miter limit (`limit = 1 / sin(angle / 2)`); `get_node` reports a join
   other than miter (`strokeJoin`) or a miter angle other than the default ~28.96° (`miterAngle`).
