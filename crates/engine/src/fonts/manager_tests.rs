@@ -1,7 +1,8 @@
 //! The font manager without the network: this crate's tests use a font store folder of their own
-//! (see `download::store_dir`), and the fonts they add are copies of a font the machine has.
+//! (see `download::store_dir`), and the fonts they add are copies of a font the machine has, put
+//! in a scratch folder: adding lists the file where it is.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use serde_json::{Value, json};
@@ -9,8 +10,8 @@ use serde_json::{Value, json};
 use super::*;
 use crate::file_access::{Roots, confined};
 
-/// The tests that add fonts share one own-fonts folder and one stand-in font, and removing a family
-/// removes every file of it: they run one at a time.
+/// The tests that add fonts share one list of the user's fonts and one stand-in font: they run one
+/// at a time.
 static ADDING: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn one_at_a_time() -> std::sync::MutexGuard<'static, ()> {
@@ -59,7 +60,7 @@ fn own_listed(s: &mut Session, family: &str) -> bool {
 }
 
 #[test]
-fn an_added_font_file_is_the_users_own_and_goes_with_its_files() {
+fn an_added_font_file_is_the_users_own_and_stays_where_it_is() {
     let _one = one_at_a_time();
     let Some((bytes, ext)) = stand_in() else { return eprintln!("skipped: no font file on this machine") };
     let d = Dir::new("add");
@@ -70,12 +71,19 @@ fn an_added_font_file_is_the_users_own_and_goes_with_its_files() {
     let r = run(&mut s, "font.add", json!({"path": d.p(&name)}));
     let family = r["families"][0].as_str().unwrap().to_string();
     assert_eq!(r["files"][0]["state"], "added");
-    assert!(own_dir().unwrap().join(&name).exists(), "copied into the folder every Craft app scans");
+    assert!(d.0.join(&name).exists());
+    let cache = store_dir().unwrap();
+    let copies =
+        |dir: &Path| std::fs::read_dir(dir).map(|rd| rd.flatten().any(|e| e.file_name().to_string_lossy() == name.as_str())).unwrap_or(false);
+    assert!(!copies(&cache) && !copies(&cache.join("own-fonts")), "the user's font isn't copied into the cache");
     assert!(reissbrett_text::has_family(&family));
     assert!(own_listed(&mut s, &family));
     let listed = run(&mut s, "font.installed", json!({"query": &family}));
     let row = listed["families"].as_array().unwrap().iter().find(|f| f["family"] == family).unwrap().clone();
-    assert!(row["removable"].as_bool().unwrap() && row["sources"].as_array().unwrap().contains(&json!("own")));
+    assert!(row["sources"].as_array().unwrap().contains(&json!("own")));
+    assert_eq!(row["forgettable"], true);
+    assert_eq!(row["removable"], false, "removing deletes downloaded files, and these aren't");
+    assert_eq!(row["paths"], json!([std::path::absolute(d.p(&name)).unwrap().to_string_lossy()]));
 
     // The same file again changes nothing.
     assert_eq!(run(&mut s, "font.add", json!({"path": d.p(&name)}))["files"][0]["state"], "unchanged");
@@ -88,12 +96,21 @@ fn an_added_font_file_is_the_users_own_and_goes_with_its_files() {
     assert!(["allowed", "preview-print", "restricted", "unflagged"].contains(&embedding), "{info}");
     assert!(info["embedding"]["note"].as_str().is_some_and(|n| n.contains("font")));
 
-    let removed = run(&mut s, "font.remove", json!({"family": &family}));
-    assert!(removed["removed"].as_array().unwrap().contains(&json!(family)));
-    assert!(!own_dir().unwrap().join(&name).exists(), "its file is gone");
+    // Remove deletes what the store downloaded: a font of the user's is refused, and kept.
+    let refused = s.execute("font.remove", &json!({"family": &family})).unwrap_err().to_string();
+    assert!(refused.contains("font.forget"), "{refused}");
+    assert!(d.0.join(&name).exists());
+
+    let forgotten = run(&mut s, "font.forget", json!({"path": d.p(&name)}));
+    assert!(
+        forgotten["forgotten"].as_array().is_some_and(|gone| !gone.contains(&json!(family))),
+        "the system's copy of the stand-in stays: {forgotten}"
+    );
+    assert!(reissbrett_text::has_family(&family));
+    assert!(d.0.join(&name).exists(), "the user's file is never deleted");
     assert!(!own_listed(&mut s, &family));
-    // Nothing of the user's own is left to remove.
-    assert!(s.execute("font.remove", &json!({"family": &family})).is_err());
+    // Nothing is left to forget.
+    assert!(s.execute("font.forget", &json!({"path": d.p(&name)})).is_err());
 }
 
 #[test]
@@ -112,15 +129,18 @@ fn a_folder_adds_its_fonts_and_says_what_it_skipped() {
     assert_eq!(state(&good), Some(json!("added")));
     assert_eq!(state("rsb112-broken.ttf"), Some(json!("skipped")));
     assert_eq!(state("notes.txt"), None, "other files aren't even looked at");
-    assert!(!own_dir().unwrap().join("rsb112-broken.ttf").exists(), "a broken file is never copied");
 
-    // A file named on its own that isn't a font is an error, not a quiet skip.
+    // A file named on its own that isn't a font is an error, not a quiet skip, and isn't listed.
     let e = s.execute("font.add", &json!({"path": d.p("rsb112-broken.ttf")})).unwrap_err().to_string();
     assert!(e.contains("not a usable font file"), "{e}");
     assert!(s.execute("font.add", &json!({"path": d.p("missing.ttf")})).is_err());
+    assert_eq!(reissbrett_text::userfonts::user_font_paths().len(), 1, "only the folder is listed");
 
-    let family = r["families"][0].as_str().unwrap();
-    run(&mut s, "font.remove", json!({"family": family}));
+    // A file of a listed folder is already used; the folder is what is forgotten.
+    assert_eq!(run(&mut s, "font.add", json!({"path": d.p(&good)}))["files"][0]["state"], "unchanged");
+    assert!(s.execute("font.forget", &json!({"path": d.p(&good)})).is_err(), "only what was added is forgotten");
+    run(&mut s, "font.forget", json!({"path": d.p("")}));
+    assert!(reissbrett_text::userfonts::user_font_paths().is_empty());
 }
 
 #[test]
@@ -136,17 +156,16 @@ fn adding_reads_only_inside_the_automation_roots() {
 
     let refused = confined(Some(&roots), || s.execute("font.add", &json!({"path": outside.p(&name)})));
     assert!(refused.is_err(), "a font outside the roots is not read");
-    assert!(!own_dir().unwrap().join(&name).exists());
+    assert!(reissbrett_text::userfonts::user_font_paths().is_empty(), "and not listed");
 
-    // Inside the roots it is added, though the folder it goes to is not.
+    // Inside the roots it is added, though the app's own list is outside them.
     let added = confined(Some(&roots), || s.execute("font.add", &json!({"path": inside.p(&name)}))).unwrap();
     assert_eq!(added["files"][0]["state"], "added");
-    let family = added["families"][0].as_str().unwrap().to_string();
-    run(&mut s, "font.remove", json!({"family": family}));
+    run(&mut s, "font.forget", json!({"path": inside.p(&name)}));
 }
 
 #[test]
-fn only_fonts_the_app_installed_or_added_are_removed() {
+fn only_fonts_the_store_downloaded_are_removed() {
     let _one = one_at_a_time();
     let mut s = Session::new();
     let e = s.execute("font.remove", &json!({"family": "Reissbrett Not Installed"})).unwrap_err().to_string();

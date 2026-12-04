@@ -1,15 +1,18 @@
 //! The font manager (RSB-112): which families are installed and where they come from, searching
-//! the font store, adding the user's own font files, removing the fonts the store installed or the
-//! user added, and what a font's licence says about embedding it in exports. Desktop only.
+//! the font store, adding the user's own font files, removing the fonts the store downloaded, and
+//! what a font's licence says about embedding it in exports. Desktop only.
 //!
-//! The commands (`font.installed`, `font.search`, `font.info`, `font.add`, `font.remove`,
-//! `font.manager`) are what the Fonts window drives, and what the CLI and MCP get. Downloading
-//! stays in [`super::download`]: it needs the user's consent, which only the window can give.
+//! The commands (`font.installed`, `font.search`, `font.info`, `font.add`, `font.forget`,
+//! `font.remove`, `font.manager`) are what the Fonts window drives, and what the CLI and MCP get.
+//! Downloading stays in [`super::download`]: it needs the user's consent, which only the window
+//! can give.
 //!
-//! The user's own fonts are copied into a folder of their own inside the suite's font store folder
-//! ([`own_dir`]), which every Craft app's font scan reads; the store's own files and its manifest
-//! stay the store's. Reading the files to add goes through the automation roots like any command's
-//! files; the app's own folders and the installed font files it lists are the app's to read and write.
+//! Two kinds of fonts are the app's, and they are kept apart. The fonts the store downloaded live
+//! in Reißbrett's font cache (`reissbrett/Fonts` in the system's cache folder); `font.remove`
+//! deletes them from there. The user's own fonts are **not copied** anywhere: `font.add` lists the
+//! file or folder where it is (`reissbrett_text::userfonts`) and the font scan reads it; `font.forget`
+//! takes it off the list and never deletes the user's file. Reading the file to add goes through the
+//! automation roots like any command's files; the app's own folders are the app's to read and write.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -24,26 +27,19 @@ use crate::file_access::{self, app_owned};
 use crate::params::{num, req_string, string};
 use crate::{EngineError, Result, Session, bad, spec};
 
-/// The folder of the user's own fonts, inside the font store folder.
-const OWN_DIR: &str = "own-fonts";
 /// The most font files one `font.add` takes from a folder.
 pub const MAX_ADD_FILES: usize = 200;
 /// The most files of one family whose licence flags are read for [`info`].
 const MAX_INFO_FILES: usize = 8;
 const FONT_EXTENSIONS: [&str; 4] = ["ttf", "otf", "ttc", "otc"];
 
-/// The folder the user's own fonts are copied into; `None` where there is no font store folder.
-pub fn own_dir() -> Option<PathBuf> {
-    store_dir().map(|d| d.join(OWN_DIR))
-}
-
 /// Where a family's faces come from, in the order a family is described by (a family with an
 /// own copy and a system one counts as own).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Origin {
-    /// Files the user added ([`add`]).
+    /// Files the user added ([`add`]), where they are.
     Own,
-    /// Files the font store installed (Google Fonts, Noto).
+    /// Files the font store downloaded into the font cache (Google Fonts, Noto).
     Store,
     /// The operating system's or the user's font folders.
     System,
@@ -64,16 +60,21 @@ impl Origin {
         }
     }
 
-    /// The Fonts window can remove fonts from here.
+    /// [`remove`] deletes the files from here.
     pub fn removable(self) -> bool {
-        matches!(self, Self::Own | Self::Store)
+        self == Self::Store
+    }
+
+    /// [`forget`] can take the files from here off the list.
+    pub fn forgettable(self) -> bool {
+        self == Self::Own
     }
 }
 
-fn origins(files: &reissbrett_text::FamilyFiles, store: Option<&Path>, own: Option<&Path>) -> Vec<Origin> {
+fn origins(files: &reissbrett_text::FamilyFiles, store: Option<&Path>) -> Vec<Origin> {
     let mut found = BTreeSet::new();
     for f in &files.files {
-        found.insert(if own.is_some_and(|o| f.starts_with(o)) {
+        found.insert(if reissbrett_text::userfonts::is_user_font(f) {
             Origin::Own
         } else if store.is_some_and(|s| f.starts_with(s)) {
             Origin::Store
@@ -95,30 +96,24 @@ fn origins(files: &reissbrett_text::FamilyFiles, store: Option<&Path>, own: Opti
 pub struct Installed {
     pub family: String,
     pub origins: Vec<Origin>,
-    /// The font store source it was installed from (`Google Fonts`, `Noto`), for a store font.
+    /// The font store source it was downloaded from (`Google Fonts`, `Noto`), for a store font.
     pub store_source: Option<String>,
     /// `OFL`, `APACHE2` or `UFL`, for a store font.
     pub license: Option<String>,
+    /// The files and folders the user added that hold the family's files ([`forget`] takes one off).
+    pub user_paths: Vec<PathBuf>,
 }
 
 impl Installed {
-    /// Whether [`remove`] takes the family away.
+    /// Whether [`remove`] deletes the family's downloaded files from the font cache.
     pub fn removable(&self) -> bool {
-        self.origins.first().is_some_and(|o| o.removable())
+        self.origins.iter().any(|o| o.removable())
     }
-}
 
-/// The families the user added: those of the font files in [`own_dir`].
-fn own_families() -> BTreeSet<String> {
-    let Some(own) = own_dir() else { return BTreeSet::new() };
-    let entries = app_owned(|| file_access::read_dir(&own)).unwrap_or_default();
-    let mut found = BTreeSet::new();
-    for path in entries.into_iter().filter(|p| font_extension(p)) {
-        if let Ok(bytes) = app_owned(|| file_access::read_capped(&path, reissbrett_text::fontdb::MAX_FONT_FILE)) {
-            found.extend(read_faces(&bytes).into_iter().map(|f| f.family.to_lowercase()));
-        }
+    /// Whether the family has files the user added, which [`forget`] stops using.
+    pub fn forgettable(&self) -> bool {
+        !self.user_paths.is_empty()
     }
-    found
 }
 
 /// The installed families with `query` in their name (any case), sorted by name, each with where
@@ -126,25 +121,25 @@ fn own_families() -> BTreeSet<String> {
 /// `reissbrett_text::installed_fonts_known` is true, or the system's fonts are missing.
 pub fn installed(query: &str) -> Vec<Installed> {
     let q = query.trim().to_lowercase();
-    let (store_dir, own_dir) = (store_dir(), own_dir());
+    let store_dir = store_dir();
     let in_store = store(Caller::Agent).map(|s| s.installed()).unwrap_or_default();
-    let own = own_families();
     reissbrett_text::family_origins()
         .into_iter()
         .filter(|(family, _)| family.to_lowercase().contains(&q))
         .map(|(family, files)| {
-            let mut found = origins(&files, store_dir.as_deref(), own_dir.as_deref());
+            let mut found = origins(&files, store_dir.as_deref());
             // What the font folders hold may not be scanned yet (or at all, with system fonts
-            // opted out): the own folder and the store's manifest say it too.
+            // opted out): the store's manifest says it too.
             let record = in_store.iter().find(|r| r.family.eq_ignore_ascii_case(&family));
-            for (is, origin) in [(own.contains(&family.to_lowercase()), Origin::Own), (record.is_some(), Origin::Store)] {
-                if is && !found.contains(&origin) {
-                    found.push(origin);
-                }
+            if record.is_some() && !found.contains(&Origin::Store) {
+                found.push(Origin::Store);
             }
             found.sort();
+            let mut user_paths: Vec<PathBuf> = files.files.iter().filter_map(|f| reissbrett_text::userfonts::user_entry_of(f)).collect();
+            user_paths.sort();
+            user_paths.dedup();
             let store_source = record.and_then(|r| index().source(&r.source)).map(|s| s.name.clone());
-            Installed { license: record.map(|r| r.license.clone()), store_source, origins: found, family }
+            Installed { license: record.map(|r| r.license.clone()), store_source, origins: found, user_paths, family }
         })
         .collect()
 }
@@ -278,6 +273,12 @@ fn names(origins: &[Origin]) -> Vec<&'static str> {
     origins.iter().map(|o| o.name()).collect()
 }
 
+/// Settles where the app's own folders are before its list of the user's fonts is written
+/// (tests have folders of their own, see [`store_dir`]).
+fn app_folders() {
+    let _ = store_dir();
+}
+
 fn font_extension(path: &Path) -> bool {
     path.extension().and_then(std::ffi::OsStr::to_str).is_some_and(|e| FONT_EXTENSIONS.iter().any(|x| e.eq_ignore_ascii_case(x)))
 }
@@ -289,11 +290,11 @@ fn file_name(path: &Path) -> String {
 /// What [`add`] did with one file.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Added {
-    /// Copied into the own fonts folder: its file name, its families and licence flags.
+    /// Listed as the user's own font (where it is): its file name, its families and licence flags.
     New { file: String, families: Vec<String>, rights: Option<EmbeddingRights> },
-    /// The same file was there already.
+    /// The file was listed already, or is in a listed folder.
     Unchanged { file: String, families: Vec<String> },
-    /// Not added, and why.
+    /// Not used, and why.
     Skipped { file: String, why: String },
 }
 
@@ -319,24 +320,24 @@ fn dedup_families(files: &[Added]) -> Vec<String> {
     families
 }
 
-/// Copy font file `path`, or the font files of folder `path` (not its subfolders; at most
-/// [`MAX_ADD_FILES`]), into [`own_dir`] and offer their families to the font scan. The files are read
-/// like any command's: inside the automation roots, when there are some.
+/// Use font file `path`, or the font files of folder `path` (the folder's subfolders too, as the
+/// scan reads them; the result lists the folder's own files, at most [`MAX_ADD_FILES`]), as the
+/// user's own fonts: the file or folder is listed where it is, not copied, and the font scan reads
+/// it. The files are read like any command's: inside the automation roots, when there are some.
 pub fn add(path: &str) -> Result<AddResult> {
     const CMD: &str = "font.add";
-    let own = own_dir().ok_or_else(|| EngineError::Other("this system has no font store folder".into()))?;
-    let from = Path::new(path);
-    let folder = file_access::is_dir(from);
+    let from = std::path::absolute(path).map_err(|e| bad(CMD, format!("{path}: {e}")))?;
+    let folder = file_access::is_dir(&from);
     let candidates: Vec<PathBuf> = if folder {
-        let mut v: Vec<PathBuf> = file_access::read_dir(from)?.into_iter().filter(|p| font_extension(p)).collect();
+        let mut v: Vec<PathBuf> = file_access::read_dir(&from)?.into_iter().filter(|p| font_extension(p)).collect();
         v.sort();
         v.truncate(MAX_ADD_FILES);
         v
     } else {
-        vec![from.to_path_buf()]
+        vec![from.clone()]
     };
     let mut files = Vec::new();
-    let mut bytes_added: Vec<Vec<u8>> = Vec::new();
+    let mut new_files: Vec<PathBuf> = Vec::new();
     for source in candidates {
         let name = file_name(&source);
         let skip = |why: &str| Added::Skipped { file: name.clone(), why: why.to_string() };
@@ -368,20 +369,12 @@ pub fn add(path: &str) -> Result<AddResult> {
                 families.push(f.family.clone());
             }
         }
-        let dest = own.join(&name);
-        let there = app_owned(|| file_access::read_capped(&dest, reissbrett_text::fontdb::MAX_FONT_FILE)).ok();
-        match there {
-            Some(old) if old == bytes => files.push(Added::Unchanged { file: name, families }),
-            Some(_) => files.push(skip("a different font file with this name is added already; remove its family first")),
-            None => {
-                app_owned(|| {
-                    file_access::create_dir_all(&own)?;
-                    file_access::write(&dest, &bytes)
-                })?;
-                let rights = faces.iter().filter_map(|f| embedding_rights(&bytes, f.index)).reduce(EmbeddingRights::strictest);
-                files.push(Added::New { file: name, families, rights });
-                bytes_added.push(bytes);
-            }
+        if reissbrett_text::userfonts::is_user_font(&source) {
+            files.push(Added::Unchanged { file: name, families });
+        } else {
+            let rights = faces.iter().filter_map(|f| embedding_rights(&bytes, f.index)).reduce(EmbeddingRights::strictest);
+            files.push(Added::New { file: name, families, rights });
+            new_files.push(source);
         }
     }
     let families = dedup_families(&files);
@@ -389,16 +382,52 @@ pub fn add(path: &str) -> Result<AddResult> {
         let why = files.iter().find_map(|f| if let Added::Skipped { why, .. } = f { Some(why.clone()) } else { None });
         return Err(bad(CMD, why.unwrap_or_else(|| format!("{path} has no .ttf, .otf, .ttc or .otc files"))));
     }
-    if !bytes_added.is_empty() {
+    // Only the app's own list is written, never the user's folder.
+    app_folders();
+    let listed = reissbrett_text::userfonts::add_user_font_path(&from).map_err(|e| EngineError::Other(format!("{CMD}: {e}")))?;
+    if listed || !new_files.is_empty() {
         reissbrett_text::rescan_system_fonts();
         // The scan is off (system fonts opted out): the fonts still work in this session.
         if families.iter().any(|f| !reissbrett_text::has_family(f)) {
-            for bytes in bytes_added {
-                reissbrett_text::load_font_bytes(bytes);
+            for path in new_files {
+                if let Ok(bytes) = file_access::read_capped(&path, reissbrett_text::fontdb::MAX_FONT_FILE) {
+                    reissbrett_text::load_font_bytes(bytes);
+                }
             }
         }
     }
     Ok(AddResult { files, families })
+}
+
+/// What [`forget`] took off the list.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Forgotten {
+    /// The families whose files were only the user's: they are gone from the font lists.
+    pub families: Vec<String>,
+}
+
+/// Stop using the font file or folder `path` that [`add`] listed. The file or folder itself stays
+/// where it is: nothing the user owns is deleted. A family that is installed otherwise stays.
+pub fn forget(path: &str) -> Result<Forgotten> {
+    const CMD: &str = "font.forget";
+    let from = std::path::absolute(path).map_err(|e| bad(CMD, format!("{path}: {e}")))?;
+    let listed = reissbrett_text::userfonts::user_font_paths();
+    if !listed.contains(&from) {
+        let known = listed.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(", ");
+        return Err(bad(CMD, format!("{path} wasn't added with font.add (added: {})", if known.is_empty() { "nothing".into() } else { known })));
+    }
+    let held: Vec<(String, Vec<PathBuf>)> = reissbrett_text::family_origins()
+        .into_iter()
+        .map(|(family, files)| (family, files.files.into_iter().filter(|f| f.starts_with(&from)).collect::<Vec<_>>()))
+        .filter(|(_, files)| !files.is_empty())
+        .collect();
+    app_folders();
+    reissbrett_text::userfonts::remove_user_font_path(&from).map_err(|e| EngineError::Other(format!("{CMD}: {e}")))?;
+    let paths: Vec<PathBuf> = held.iter().flat_map(|(_, files)| files.clone()).collect();
+    reissbrett_text::forget_font_files(&paths);
+    reissbrett_text::rescan_system_fonts();
+    let families = held.into_iter().map(|(family, _)| family).filter(|f| !reissbrett_text::has_family(f)).collect();
+    Ok(Forgotten { families })
 }
 
 /// What [`remove`] took away.
@@ -409,8 +438,9 @@ pub struct Removed {
     pub files: usize,
 }
 
-/// Remove an installed family the font store installed or the user added: its files, from every
-/// Craft app's font list. A system or built-in font isn't the app's to remove.
+/// Remove an installed family the font store downloaded: its files leave the font cache. The user's
+/// own fonts are only listed, never deleted ([`forget`]); a system or built-in font isn't the
+/// app's to remove.
 pub fn remove(family: &str) -> Result<Removed> {
     const CMD: &str = "font.remove";
     let family = family.trim();
@@ -432,26 +462,15 @@ pub fn remove(family: &str) -> Result<Removed> {
         gone.extend(paths);
         families.push(record.family.clone());
     }
-    // Files the user added: those whose faces include the family (a collection may hold others).
-    if let Some(own) = own_dir() {
-        let entries = app_owned(|| file_access::read_dir(&own)).unwrap_or_default();
-        for path in entries.into_iter().filter(|p| font_extension(p)) {
-            let Ok(bytes) = app_owned(|| file_access::read_capped(&path, reissbrett_text::fontdb::MAX_FONT_FILE)) else { continue };
-            let held: Vec<String> = read_faces(&bytes).into_iter().map(|f| f.family).collect();
-            if held.iter().any(|f| f.eq_ignore_ascii_case(family)) {
-                app_owned(|| file_access::remove_file(&path))?;
-                for f in held {
-                    if !families.iter().any(|x| x.eq_ignore_ascii_case(&f)) {
-                        families.push(f);
-                    }
-                }
-                gone.push(path);
-            }
-        }
-    }
     if gone.is_empty() {
-        return Err(if reissbrett_text::has_family(family) {
-            bad(CMD, format!("{family} is a system or built-in font: only fonts from the font store, or added with font.add, are removed here"))
+        let own = installed(family).into_iter().find(|f| f.family.eq_ignore_ascii_case(family)).is_some_and(|f| f.forgettable());
+        return Err(if own {
+            bad(
+                CMD,
+                format!("{family} was added with font.add: its files are the user's own, and font.forget stops using them without deleting them"),
+            )
+        } else if reissbrett_text::has_family(family) {
+            bad(CMD, format!("{family} is a system or built-in font: only fonts the font store downloaded are removed here"))
         } else {
             bad(CMD, format!("{family} isn't installed"))
         });
@@ -470,7 +489,12 @@ fn installed_cmd(_: &mut Session, p: &Value) -> Result<Value> {
     }
     let families: Vec<Value> = list
         .iter()
-        .map(|f| json!({"family": f.family, "sources": names(&f.origins), "removable": f.removable(), "storeSource": f.store_source, "license": f.license}))
+        .map(|f| {
+            json!({
+                "family": f.family, "sources": names(&f.origins), "removable": f.removable(), "forgettable": f.forgettable(),
+                "paths": f.user_paths.iter().map(|p| p.to_string_lossy()).collect::<Vec<_>>(), "storeSource": f.store_source, "license": f.license,
+            })
+        })
         .collect();
     Ok(json!({"count": families.len(), "indexing": !reissbrett_text::installed_fonts_known(), "families": families}))
 }
@@ -512,6 +536,12 @@ fn add_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"families": r.families, "files": files, "refitted": refitted}))
 }
 
+fn forget_cmd(s: &mut Session, p: &Value) -> Result<Value> {
+    let r = forget(&req_string("font.forget", p, "path")?)?;
+    let refitted = crate::fonts::refit_open(s, None, Some(&r.families));
+    Ok(json!({"forgotten": r.families, "refitted": refitted}))
+}
+
 fn remove_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     let r = remove(&req_string("font.remove", p, "family")?)?;
     // Auto-sizing text measured in the family now measures in the font it falls back to.
@@ -525,7 +555,7 @@ pub fn specs() -> Vec<CommandSpec> {
         spec!(
             "font.installed",
             "Installed fonts",
-            "{query? (in the name), source? (own|store|system|built-in|session)}  the installed font families and where each comes from; `removable` ones came from the font store or were added with font.add → {count, indexing (the system's fonts are still being indexed), families: [{family, sources, removable, storeSource?, license?}]}",
+            "{query? (in the name), source? (own|store|system|built-in|session)}  the installed font families and where each comes from; `removable` ones were downloaded by the font store (font.remove), `forgettable` ones were added with font.add (font.forget, with their `paths`) → {count, indexing (the system's fonts are still being indexed), families: [{family, sources, removable, forgettable, paths, storeSource?, license?}]}",
             false,
             installed_cmd
         ),
@@ -546,14 +576,21 @@ pub fn specs() -> Vec<CommandSpec> {
         spec!(
             "font.add",
             "Add font file",
-            "{path}  copies a font file (.ttf, .otf, .ttc, .otc), or the font files of a folder (not its subfolders), into the Craft apps' shared folder of the user's own fonts and offers their families to every font list; the open document's auto-sizing text in those families fits them (text.refit). A file outside the automation roots is refused. A restricted embedding licence is reported in each file's `licence` → {families, files: [{file, state: added|unchanged|skipped, families?, licence?, reason?}], refitted: [ids]}",
+            "{path}  uses a font file (.ttf, .otf, .ttc, .otc), or the font files of a folder (and its subfolders), as the user's own fonts, where they are: nothing is copied. The path is kept in a list and the font scan reads it, so the families are in every font list, in this session and the next ones; the open document's auto-sizing text in those families fits them (text.refit). A file outside the automation roots is refused. A restricted embedding licence is reported in each file's `licence` → {families, files: [{file, state: added|unchanged|skipped, families?, licence?, reason?}], refitted: [ids]}",
             true,
             add_cmd
         ),
         spec!(
+            "font.forget",
+            "Stop using added fonts",
+            "{path}  takes a font file or folder that font.add listed off the list, as it was given to font.add (font.installed shows `paths`). The file or folder stays where it is: nothing of the user's is deleted. A family that is installed otherwise stays; text in one that is gone falls back to another font → {forgotten: [families gone], refitted: [ids]}",
+            true,
+            forget_cmd
+        ),
+        spec!(
             "font.remove",
             "Remove font",
-            "{family}  removes an installed family that the font store installed or font.add added: its files leave every Craft app's font list, and text in it falls back to another font (undo doesn't bring the files back). System and built-in fonts are refused → {removed: [families], files, refitted: [ids]}",
+            "{family}  deletes the files of a family the font store downloaded from the font cache (Reißbrett's folder in the system's cache folder; downloading it again is font.download), and text in it falls back to another font (undo doesn't bring the files back). Fonts added with font.add are the user's own: font.forget stops using them. System and built-in fonts are refused → {removed: [families], files, refitted: [ids]}",
             true,
             remove_cmd
         ),

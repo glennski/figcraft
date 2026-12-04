@@ -451,9 +451,10 @@ may be 1 MiB.
   `text.missingFonts` lists the families the document names that aren't installed
   (`{families: [{family, layers, source}]}`); their text draws in a fallback font. On the desktop,
   `font.download {family}` installs a family whose `source` isn't null (Google Fonts, Noto) from
-  the font store, in the background: pinned, checksum-verified files into the Craft apps' shared
-  font folder. It works only while the user has allowed downloading fonts, which only the user can
-  do, in the app's Missing fonts window; otherwise it is refused. Call it again for its progress
+  the font store, in the background: pinned, checksum-verified files into Reißbrett's font cache (a
+  `reissbrett/Fonts` folder in the system's cache folder). It works only while the user has allowed
+  downloading fonts, which only the user can do, in the app's Missing fonts or Fonts window;
+  otherwise it is refused. Call it again for its progress
   (`{state: downloading, done, total}`); once installed, the call fits the open document's text to
   the font (`{state: installed, refitted}`). `font.downloads` lists the downloads and whether
   downloading is allowed (`{allowed, downloads: [{family, state, error?}]}`), and
@@ -464,6 +465,16 @@ may be 1 MiB.
   Text boxes keep the size they were measured at: both refit the open document's auto-sizing text
   in the new families (`refitted: [ids]`), and `text.refit {ids?}` does it for any text, e.g. a
   file saved while its fonts were missing.
+  The font manager (desktop; the Fonts window, Text ▸ Fonts, opens with `font.manager {tab?}`):
+  `font.installed {query?, source?}` lists the installed families and where each comes from
+  (`own`, `store`, `system`, `built-in`, `session`; `removable` for downloaded ones, `forgettable`
+  with their `paths` for added ones), `font.search {query?, limit?}` the font store's families
+  without a request, and `font.info {family}` a family's files, styles and what its licence flags
+  (OS/2 `fsType`) say about embedding it in PDF and SVG exports. `font.remove {family}` deletes a
+  downloaded family's files from the font cache. `font.add {path}` uses a font file, or a folder of
+  them, as the user's own fonts: they are not copied, the path is kept in a list the font scan
+  reads (read through the automation roots like any file); `font.forget {path}` takes it off the
+  list and never deletes the user's file.
   OpenType features: `features {"liga": false, "tnum": true}`.
   Decorations: `textDecorationStyle` (`solid`, `dotted`, `wavy`), `textDecorationThickness` and
   `textDecorationOffset` (`auto`, px, or `"10%"` of the font size; the offset runs from the baseline
