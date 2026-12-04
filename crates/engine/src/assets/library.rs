@@ -547,11 +547,15 @@ pub fn publish(doc: &Document, prev: Option<&PublishedLibrary>, sel: &Selection,
     Ok(PublishedLibrary { manifest, doc: Arc::new(snap) })
 }
 
-/// When a file was last read: its length and modification time (also a document's own file, #1330).
+/// When a file was last read: its length, modification time and, where the file system has one,
+/// which file it is (also a document's own file, #1330). The identity tells an atomic replacement
+/// (a new file renamed over the old name) from the old file even when length and modification
+/// time happen to match.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Stamp {
     len: u64,
     modified: Option<std::time::SystemTime>,
+    identity: Option<(u64, u64)>,
 }
 
 #[derive(Clone, Debug)]
@@ -658,7 +662,26 @@ pub(crate) fn stat(path: &str) -> std::result::Result<Stamp, String> {
     if !m.is_file() {
         return Err(format!("{path} is not a file"));
     }
-    Ok(Stamp { len: m.len(), modified: m.modified().ok() })
+    Ok(Stamp { len: m.len(), modified: m.modified().ok(), identity: identity(&m) })
+}
+
+/// Device and inode: a file written in place keeps them, one renamed over its name has new ones.
+#[cfg(all(not(target_arch = "wasm32"), unix))]
+fn identity(m: &std::fs::Metadata) -> Option<(u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+    Some((m.dev(), m.ino()))
+}
+
+/// The creation time of the file: a file renamed over a name has its own.
+#[cfg(all(not(target_arch = "wasm32"), windows))]
+fn identity(m: &std::fs::Metadata) -> Option<(u64, u64)> {
+    use std::os::windows::fs::MetadataExt;
+    Some((0, m.creation_time()))
+}
+
+#[cfg(all(not(target_arch = "wasm32"), not(unix), not(windows)))]
+fn identity(_: &std::fs::Metadata) -> Option<(u64, u64)> {
+    None
 }
 
 #[cfg(target_arch = "wasm32")]

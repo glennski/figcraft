@@ -357,6 +357,7 @@ impl FigApp {
         let now = self.clock.now();
         self.autosave_tick(ctx, now);
         self.auto_save_tick(ctx, now);
+        self.file_refresh_tick(ctx, now);
         updates_ui::tick(self, ctx);
         crate::unified::tick(self, ctx, now);
         crate::assets_panel::refresh_libraries(self, ctx);
