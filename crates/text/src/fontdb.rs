@@ -1410,6 +1410,9 @@ fn system_font_dirs() -> Vec<std::path::PathBuf> {
     // `.part` file, which the walk skips).
     #[cfg(not(target_arch = "wasm32"))]
     v.extend(craft_font_catalog::font_store_dir(&craft_font_catalog::FontEnv::from_process()));
+    // The fonts Reißbrett's own font store downloaded.
+    #[cfg(not(target_arch = "wasm32"))]
+    v.extend(crate::userfonts::font_cache_dir());
     // Fontconfig usually lists folders already here (`/usr/share/fonts`): walk each once.
     let mut seen = std::collections::HashSet::new();
     v.retain(|d| seen.insert(d.clone()));
@@ -1485,6 +1488,15 @@ fn scan_installed_fonts(out: &mut BTreeMap<String, (String, Vec<Pending>)>) {
     for path in files_outside_dirs(font_manager_files(), &dirs) {
         if let Ok(meta) = std::fs::metadata(&path) {
             index_font_file(&path, &meta, out);
+        }
+    }
+    // The font files and folders the user added (RSB-112): where they are, not copies.
+    #[cfg(not(target_arch = "wasm32"))]
+    for path in crate::userfonts::user_font_paths() {
+        match std::fs::metadata(&path) {
+            Ok(meta) if meta.is_dir() => scan_dir(&path, 0, out),
+            Ok(meta) => index_font_file(&path, &meta, out),
+            Err(_) => {}
         }
     }
 }

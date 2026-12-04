@@ -15,6 +15,8 @@ pub mod fontdb;
 pub mod fontfile;
 mod layout;
 mod onpath;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod userfonts;
 
 pub use breaks::{backspace_step, grapheme_step};
 pub use color::{ColorBitmap, ColorInk, ColorLayer};
