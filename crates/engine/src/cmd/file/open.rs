@@ -68,7 +68,10 @@ pub(crate) fn open(s: &mut Session, p: &Value) -> Result<Value> {
     let path = req_string("file.open", p, "path")?;
     // Already open: switch to it, and say when the file changed on disk since this tab read or
     // saved it (`stale`), or read it again (`reload`).
-    if let Some(i) = s.docs.iter().position(|d| d.path.as_deref() == Some(path.as_str())) {
+    // A path that names the same file another way (a link, another spelling) is the same tab.
+    let exists = crate::file_access::exists(&path);
+    let tab = s.docs.iter().position(|d| d.path.as_deref().is_some_and(|own| own == path || (exists && crate::file_access::same_file(own, &path))));
+    if let Some(i) = tab {
         s.active = i;
         remember(s, &path);
         let stale = s.ds()?.on_disk.as_ref().is_some_and(|read| crate::library::stat(&path).ok().as_ref() != Some(read));

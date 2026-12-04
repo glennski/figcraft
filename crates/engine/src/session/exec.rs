@@ -97,7 +97,9 @@ impl Session {
         {
             ds.end_preview();
         }
-        let before = self.ds().ok().map(|d| (d.doc.clone(), d.selection.clone(), d.page, d.uid));
+        // Refreshing reads files again into their tabs, the active one too, under the same `uid`:
+        // that is no edit of the document, so it has nothing to normalise, undo or roll back.
+        let before = self.ds().ok().filter(|_| id != "file.refresh").map(|d| (d.doc.clone(), d.selection.clone(), d.page, d.uid));
         // Cut and copy write the clipboard before a later check can refuse the command.
         let clipboard_before = self.clipboard.clone();
         // A failed command must not count a document selection made by a nested batch.

@@ -19,6 +19,7 @@ mod export;
 mod import_ids;
 mod load;
 mod open;
+mod refresh;
 mod save;
 mod version;
 
@@ -100,14 +101,14 @@ pub fn specs() -> Vec<CommandSpec> {
         spec!(
             "file.save",
             "Save",
-            "{path?, overwrite? (replace what another app wrote to the file since it was opened or saved: without it that save is refused)} (programmatic saves need a path the first time); a .fig path writes an experimental export copy of the shown document with `warnings`, keeping the native path, unsaved changes and version preview",
+            "{path?, overwrite? (replace what another app wrote to the file since it was opened or saved: without it that save is refused, also when `path` names the open file; a path that another open tab holds is always refused)} (programmatic saves need a path the first time); a .fig path writes an experimental export copy of the shown document with `warnings`, keeping the native path, unsaved changes and version preview",
             false,
             save
         ),
         spec!(
             "file.saveAs",
             "Save as",
-            "{path | data: true (no path: returns the file as base64 `data` with its `name`, for a download)} (no extension adds .figcraft); a .fig path writes an experimental export copy of the shown document with `warnings`, keeping the native path, unsaved changes and version preview",
+            "{path | data: true (no path: returns the file as base64 `data` with its `name`, for a download), overwrite? (as for `file.save`: needed to replace a changed open file)} (no extension adds .figcraft); a .fig path writes an experimental export copy of the shown document with `warnings`, keeping the native path, unsaved changes and version preview",
             false,
             save_as
         ),
@@ -229,6 +230,13 @@ pub fn specs() -> Vec<CommandSpec> {
             revert(s)?;
             ok()
         }),
+        spec!(
+            "file.refresh",
+            "Refresh from disk",
+            "{all? (every open file), path? (the open file at that path), auto? (the app's own polling: reports only what changed since last told), default: the active file}  read the file again into its tab when another window or app saved it since this tab read or wrote it. The tab keeps its place, view and the selection that still exists; a tab with unsaved changes, a shown version, a live session or an open branch keeps what it has and is reported as `conflict` (Save with `overwrite`, or Revert to saved, settles it); a file that can't be read or is gone is reported as `failed` or `missing` and the tab is left alone, and the next call tries again. Returns {refreshed, tabs: [{index, path, status: refreshed|unchanged|conflict|failed|missing|busy, new, error?}]}",
+            false,
+            refresh::refresh
+        ),
         spec!(
             "file.saveVersion",
             "Save to version history",

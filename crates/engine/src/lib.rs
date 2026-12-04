@@ -641,6 +641,8 @@ mod proto_tail_tests;
 #[cfg(test)]
 mod raw_tests;
 #[cfg(test)]
+mod refresh_tests;
+#[cfg(test)]
 mod reopen_tests;
 #[cfg(test)]
 mod responsive_tests;

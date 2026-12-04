@@ -167,6 +167,25 @@ fn refuse_overwriting_changes(ds: &DocState, path: &str) -> Result<()> {
     }
 }
 
+/// Saving tab `i` to `path` must not replace the file another open tab holds: that tab would go on
+/// showing, and saving, a file that is no longer its own.
+fn refuse_replacing_open_file(s: &Session, i: usize, path: &str) -> Result<()> {
+    let Some(me) = s.docs.get(i) else { return Ok(()) };
+    let other = s.docs.iter().find(|d| {
+        d.uid != me.uid
+            && d.branch_of.as_ref().is_none_or(|(main, _)| *main != me.uid)
+            && d.path.as_deref().is_some_and(|p| crate::file_access::same_file(p, path))
+    });
+    match other {
+        Some(d) => Err(EngineError::Other(format!(
+            "{} wasn't saved: another open file ({}) is that file. Close it first, or save under another name.",
+            file_stem(path),
+            d.doc.name
+        ))),
+        None => Ok(()),
+    }
+}
+
 /// The branch tabs of the file in tab `uid` were saved with it.
 fn branch_tabs_saved(s: &mut Session, uid: u64) {
     for tab in s.docs.iter_mut().filter(|d| d.branch_of.as_ref().is_some_and(|(m, _)| *m == uid)) {
@@ -203,15 +222,23 @@ fn wants_data(p: &Value) -> bool {
 /// the active document as an experimental `.fig` copy without changing its native save state.
 /// Without a path the file comes back as base64 `data` for the caller to deliver (#969). Saved
 /// to another file, the document takes that file's name, as its tab does.
-fn save_to(s: &mut Session, path: Option<String>) -> Result<Value> {
+fn save_to(s: &mut Session, path: Option<String>, overwrite: bool) -> Result<Value> {
     if let Some(path) = path.as_deref().filter(|p| ext(p) == "fig") {
         return export_fig(s, &json!({"path": path}));
     }
     let i = crate::branches::file_tab(s);
+    if let Some(path) = path.as_deref() {
+        refuse_replacing_open_file(s, i, path)?;
+    }
     let ds = s.docs.get_mut(i).ok_or(EngineError::NoDocument)?;
     // A download (no path) writes over no file.
     if let Some(path) = path.as_deref() {
         refuse_dropping_images(ds, path)?;
+        // Every path that names the tab's own file is checked, however it is spelled (`file.save`
+        // with a `path`, Save as to the same file), not only a plain Save.
+        if !overwrite && ds.path.as_deref().is_some_and(|own| crate::file_access::same_file(own, path)) {
+            refuse_overwriting_changes(ds, path)?;
+        }
     }
     let mut snapshot = FileSnapshot::of(ds);
     if let Some(path) = path.as_deref()
@@ -259,9 +286,15 @@ pub(super) fn mark_saved(s: &mut Session, _: &Value) -> Result<Value> {
     Ok(json!({"saved": true}))
 }
 
+/// `overwrite: true`: replace what another app wrote to the file since this tab read or saved it.
+fn overwrite(p: &Value) -> bool {
+    p.get("overwrite").and_then(Value::as_bool) == Some(true)
+}
+
 pub(super) fn save(s: &mut Session, p: &Value) -> Result<Value> {
+    let overwrite = overwrite(p);
     if let Some(path) = string(p, "path") {
-        return save_to(s, Some(path));
+        return save_to(s, Some(path), overwrite);
     }
     let ds = s.docs.get(crate::branches::file_tab(s)).ok_or(EngineError::NoDocument)?;
     match ds.path.clone() {
@@ -270,12 +303,7 @@ pub(super) fn save(s: &mut Session, p: &Value) -> Result<Value> {
             s.request_ui("dialog.saveAs", json!({}));
             Err(EngineError::Disabled("file.save".into(), "the saved path ends in .fig: choose Save as or pass `path`".into()))
         }
-        Some(path) => {
-            if p.get("overwrite").and_then(Value::as_bool) != Some(true) {
-                refuse_overwriting_changes(ds, &path)?;
-            }
-            save_to(s, Some(path))
-        }
+        Some(path) => save_to(s, Some(path), overwrite),
         None => {
             s.request_ui("dialog.saveAs", json!({}));
             Err(EngineError::Disabled("file.save".into(), "the file has no path yet: pass `path`".into()))
@@ -289,9 +317,9 @@ pub(super) fn save_as(s: &mut Session, p: &Value) -> Result<Value> {
             if ext(&path).is_empty() {
                 path.push_str(".figcraft");
             }
-            save_to(s, Some(path))
+            save_to(s, Some(path), overwrite(p))
         }
-        None if wants_data(p) => save_to(s, None),
+        None if wants_data(p) => save_to(s, None, false),
         None => {
             s.request_ui("dialog.saveAs", json!({}));
             Err(EngineError::Disabled("file.saveAs".into(), "pass `path`".into()))
