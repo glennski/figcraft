@@ -31,6 +31,8 @@ pub use menu_input::MenuInput;
 use menu_input::menu_input_dialog;
 pub mod branch_ui;
 pub mod credits;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod fonts;
 pub mod import_report;
 pub mod missing_fonts;
 pub mod plugins_ui;
@@ -191,6 +193,10 @@ pub fn keys(app: &mut FigApp, ctx: &Context) {
     {
         return;
     }
+    #[cfg(not(target_arch = "wasm32"))]
+    if u.fonts.take().is_some() {
+        return;
+    }
     if matches!(u.close_tab, Some(crate::windows::TabClose::Ask(_))) {
         u.close_tab = None;
         return;
@@ -204,7 +210,12 @@ pub fn keys(app: &mut FigApp, ctx: &Context) {
 
 /// Whether one of the dialogs Escape closes ([`keys`]) is open.
 pub(crate) fn open(u: &crate::UiState) -> bool {
-    u.color_profile.is_some()
+    #[cfg(not(target_arch = "wasm32"))]
+    let fonts = u.fonts.is_some();
+    #[cfg(target_arch = "wasm32")]
+    let fonts = false;
+    fonts
+        || u.color_profile.is_some()
         || u.menu_input.is_some()
         || u.find.is_some()
         || u.batch_rename.is_some()
@@ -228,6 +239,8 @@ pub fn show(app: &mut FigApp, ctx: &Context) {
     crate::pending_open::pending_opens(app, ctx);
     crate::import_report::show(app, ctx);
     crate::missing_fonts::show(app, ctx);
+    #[cfg(not(target_arch = "wasm32"))]
+    crate::dialogs::fonts::show(app, ctx);
     crate::sampled_color::show(app, ctx);
     let t = Tokens::get(ctx);
     if app.ui.about {

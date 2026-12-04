@@ -159,6 +159,8 @@ impl FigApp {
                     self.ui.account.requested(r.data.get("url").and_then(Value::as_str).unwrap_or_default());
                 }
                 "dialog.missingFonts" => missing_fonts::request(self),
+                #[cfg(not(target_arch = "wasm32"))]
+                "dialog.fonts" => dialogs::fonts::request(self, r.data.get("tab").and_then(Value::as_str).unwrap_or_default()),
                 "dialog.createFromColor" => crate::sampled_color::request(self, &r.data),
                 "panel.shortcuts" => self.ui.shortcuts_panel = !self.ui.shortcuts_panel,
                 "palette.actions" => menus::toggle_palette(&mut self.ui),
