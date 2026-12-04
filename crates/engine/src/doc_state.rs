@@ -116,6 +116,9 @@ pub struct DocState {
     /// The file on disk as this tab last read or wrote it: a save refuses to replace what another
     /// app (reissbrett-cli, say) wrote to it since (#1330).
     pub(crate) on_disk: Option<library::Stamp>,
+    /// What `file.refresh` last told about the file's present state when it could not read it
+    /// again: its stamp, or `Some(None)` for a file gone from its path. Not told twice.
+    pub(crate) refresh_noted: Option<Option<library::Stamp>>,
     /// Where each page's view was left in this session (its centre and zoom; see
     /// [`Self::open_page`]; not saved).
     page_views: BTreeMap<NodeId, (f64, f64, f64)>,
@@ -186,11 +189,28 @@ impl DocState {
             last_duplicate: None,
             images_left_in_file: None,
             on_disk: None,
+            refresh_noted: None,
             page_views: BTreeMap::new(),
             fit_when_sized: true,
         };
         st.zoom_to_fit();
         st
+    }
+
+    /// This tab, read again from its file, takes the place of `old`: the same tab to everything
+    /// that knows it by its `uid`, with its view, its page and what is still selected.
+    pub(crate) fn adopt_view_of(&mut self, old: &DocState) {
+        self.uid = old.uid;
+        self.revision = old.revision.wrapping_add(1);
+        self.view = old.view.clone();
+        self.view_from_prefs = old.view_from_prefs;
+        self.fit_when_sized = old.fit_when_sized;
+        self.page_views = old.page_views.clone();
+        if self.doc.pages.contains(&old.page) {
+            self.page = old.page;
+        }
+        let page = self.page;
+        self.selection = old.selection.iter().copied().filter(|&id| self.doc.node(id).is_some() && self.doc.page_of(id) == Some(page)).collect();
     }
 
     pub fn with_images_left_in_file(mut self, path: &str, count: usize) -> Self {
