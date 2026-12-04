@@ -43,7 +43,7 @@ pub fn use_store_dir(dir: PathBuf) {
     let _ = STORE_DIR.set(dir);
 }
 
-fn store_dir() -> Option<PathBuf> {
+pub(super) fn store_dir() -> Option<PathBuf> {
     if let Some(dir) = STORE_DIR.get() {
         return Some(dir.clone());
     }
@@ -54,13 +54,13 @@ fn store_dir() -> Option<PathBuf> {
     font_store_dir(&FontEnv::from_process())
 }
 
-fn store(caller: Caller) -> Option<FontStore> {
+pub(super) fn store(caller: Caller) -> Option<FontStore> {
     Some(FontStore::new(store_dir()?, caller))
 }
 
 /// The indexes, read once: the built-in ones compiled in and the sources the user added as last
 /// fetched. No request.
-fn index() -> &'static Index {
+pub(super) fn index() -> &'static Index {
     static INDEX: OnceLock<Index> = OnceLock::new();
     INDEX.get_or_init(|| store(Caller::Agent).map(|s| s.offline_indexes()).unwrap_or_else(|| Index::bundled().unwrap_or_default()))
 }
