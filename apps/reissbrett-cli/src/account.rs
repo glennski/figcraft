@@ -101,6 +101,7 @@ pub(crate) fn files(command: &FilesCommand, io: &mut Io) -> CliResult<i32> {
                 page: a.page.clone(),
                 node: a.node.clone(),
                 strict: a.strict,
+                layout: a.layout.clone(),
             };
             let remote = open_remote(&a.file, io)?;
             let doc = remote.doc().map_err(CliError::Failed)?;

@@ -224,6 +224,43 @@ fn export_file_names_keep_what_the_app_keeps() {
     std::fs::remove_dir_all(&d).ok();
 }
 
+/// `export --layout` writes the folders an app project reads (#1689), and only into a folder.
+#[test]
+fn export_layout_writes_an_app_projects_folders() {
+    let d = tmp("layout");
+    let script = d.join("s.json");
+    let frame =
+        |x: u32, name: &str| serde_json::json!({"command": "frame.create", "params": {"x": x, "y": 0, "width": 24, "height": 24, "name": name}});
+    let steps = [frame(0, "Home Icon"), frame(100, "home-icon")];
+    std::fs::write(&script, serde_json::to_string(&steps).unwrap()).unwrap();
+    let file = d.join("doc.figcraft");
+    assert!(bin().arg("run").arg(&script).arg("--out").arg(&file).output().unwrap().status.success());
+    let dir = d.join("res");
+    let out = bin().arg("export").arg(&file).arg("-o").arg(&dir).args(["--layout", "android"]).output().unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let densities = ["mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"];
+    for density in densities {
+        for name in ["home_icon.png", "home_icon_2.png"] {
+            let png = dir.join(format!("drawable-{density}")).join(name);
+            assert!(png.is_file(), "{png:?}");
+        }
+    }
+    assert_eq!(String::from_utf8_lossy(&out.stdout).lines().count(), 2 * densities.len(), "one line per file written");
+    // Two layers share one asset name: the second is numbered, and the command says so.
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("home_icon_2"), "{err}");
+    // iOS writes the image set with the list that names its files.
+    let ios = d.join("ios");
+    assert!(bin().arg("export").arg(&file).arg("-o").arg(&ios).args(["--layout", "iOS", "--node", "Home Icon"]).output().unwrap().status.success());
+    let contents = std::fs::read_to_string(ios.join("home_icon.imageset").join("Contents.json")).unwrap();
+    assert!(contents.contains("home_icon@2x.png") && ios.join("home_icon.imageset").join("home_icon@3x.png").is_file(), "{contents}");
+    for one in ["icon.png", "icons.fig", "icons.penpot"] {
+        let r = bin().arg("export").arg(&file).arg("-o").arg(d.join(one)).args(["--layout", "ios"]).output().unwrap();
+        assert!(!r.status.success() && !d.join(one).exists(), "{one} is no folder for an image set");
+    }
+    std::fs::remove_dir_all(&d).ok();
+}
+
 #[test]
 fn run_takes_the_documented_gradient_shorthand() {
     // #252: only MCP used to accept it; `run` said "`fills` must be paints or colours".

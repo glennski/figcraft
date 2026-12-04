@@ -293,6 +293,18 @@ pub struct Target {
     pub vd_compat: VdCompat,
     /// Fail, writing nothing, when the export would leave something out (`.fig`, `.penpot` and XML).
     pub strict: bool,
+    /// An app project's folder layout (`file.exportLayers {layout}`): flat, flutter, ios or android.
+    pub layout: Option<String>,
+}
+
+/// What a folder export writes: `target`, else the page's top-level frames, else its top-level layers.
+fn folder_ids(doc: &Document, page: NodeId, target: Option<NodeId>) -> Vec<NodeId> {
+    if let Some(t) = target {
+        return vec![t];
+    }
+    let kids = children(doc, page);
+    let frames: Vec<NodeId> = kids.iter().copied().filter(|i| doc.node(*i).is_some_and(|n| n.kind.is_frame_like())).collect();
+    if frames.is_empty() { kids } else { frames }
 }
 
 pub fn export(file: &str, out: &str, t: &Target, io: &mut Io) -> CliResult<i32> {
@@ -302,6 +314,13 @@ pub fn export(file: &str, out: &str, t: &Target, io: &mut Io) -> CliResult<i32> 
 
 /// [`export`] of a document that is already loaded (a file of the account, open live).
 pub fn export_doc(doc: &Document, out: &str, t: &Target, io: &mut Io) -> CliResult<i32> {
+    let layout = t.layout.as_deref().filter(|l| *l != "flat");
+    // A layout writes a folder: an image, `.fig` or `.penpot` name would write something else.
+    if let Some(layout) = layout
+        && (image_format(&ext(out)).is_some() || matches!(ext(out).as_str(), "fig" | "penpot"))
+    {
+        return Err(CliError::Usage(format!("--layout {layout} writes a folder: give --out a folder, not {out}")));
+    }
     // `.fig`: the whole file.
     if t.format.as_deref().map_or(ext(out) == "fig", |f| f.eq_ignore_ascii_case("fig")) {
         write(out, &fig_bytes(doc, out, t.strict, io)?)?;
@@ -322,6 +341,9 @@ pub fn export_doc(doc: &Document, out: &str, t: &Target, io: &mut Io) -> CliResu
     };
     let target = node.map(|q| find_node(doc, page, q)).transpose()?;
     let single = image_format(&ext(out)).is_some();
+    if let Some(layout) = layout {
+        return export_layout(doc, folder_ids(doc, page, target), layout, out, io);
+    }
     // The bytes and what an Android Vector Drawable changed or left out, like the .fig notes.
     let bytes_of = |ids: &[NodeId]| {
         let setting = ExportSetting { format: fmt, print: *print, vd_compat: t.vd_compat, ..Default::default() };
@@ -342,14 +364,7 @@ pub fn export_doc(doc: &Document, out: &str, t: &Target, io: &mut Io) -> CliResu
     if !t.strict {
         reissbrett_engine::file_access::create_dir_all(out).map_err(|e| CliError::Failed(e.to_string()))?;
     }
-    let ids = match target {
-        Some(t) => vec![t],
-        None => {
-            let kids = children(doc, page);
-            let frames: Vec<NodeId> = kids.iter().copied().filter(|i| doc.node(*i).is_some_and(|n| n.kind.is_frame_like())).collect();
-            if frames.is_empty() { kids } else { frames }
-        }
-    };
+    let ids = folder_ids(doc, page, target);
     if ids.is_empty() {
         return Err(CliError::Failed("the page is empty: nothing to export".into()));
     }
@@ -390,6 +405,36 @@ pub fn export_doc(doc: &Document, out: &str, t: &Target, io: &mut Io) -> CliResu
             write(&path, &bytes)?;
             outln!(io, "{path}");
         }
+    }
+    Ok(0)
+}
+
+/// `ids` in the app project `layout` (flutter, ios or android), through the engine's
+/// `file.exportLayers`: one line per file written, a note per renamed layer, and a failure when the
+/// engine's file limit left layers out.
+fn export_layout(doc: &Document, ids: Vec<NodeId>, layout: &str, out: &str, io: &mut Io) -> CliResult<i32> {
+    if ids.is_empty() {
+        return Err(CliError::Failed("the page is empty: nothing to export".into()));
+    }
+    let total = ids.len();
+    let mut s = Session::with_document(doc.clone());
+    let r = s.execute("file.exportLayers", &json!({"ids": ids, "layout": layout, "dir": out})).map_err(|e| CliError::Failed(e.to_string()))?;
+    for f in r["files"].as_array().into_iter().flatten() {
+        outln!(io, "{}", f["path"].as_str().unwrap_or_default());
+    }
+    for n in r["renamed"].as_array().into_iter().flatten() {
+        errln!(
+            io,
+            "note: layer `{}` shares its asset name `{}` with another layer: written as `{}`",
+            plain(n["layer"].as_str().unwrap_or("")),
+            n["asset"].as_str().unwrap_or(""),
+            n["as"].as_str().unwrap_or("")
+        );
+    }
+    // The engine stops at its file limit; the layers past it were not written.
+    let skipped = r["skipped"].as_u64().unwrap_or(0);
+    if skipped > 0 {
+        return Err(CliError::Failed(format!("{skipped} of {total} layers weren't written: too many files for one export (pick fewer with --node)")));
     }
     Ok(0)
 }

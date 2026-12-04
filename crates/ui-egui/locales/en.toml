@@ -267,6 +267,11 @@ name = "English"
 "Anchor" = "Anchor"
 "Android" = "Android"
 "Android Vector Drawable" = "Android Vector Drawable"
+"Android: mdpi to xxxhdpi" = "Android: mdpi to xxxhdpi"
+"Flutter: 1x, 2x and 3x" = "Flutter: 1x, 2x and 3x"
+"drawable-mdpi/ to drawable-xxxhdpi/, at 1x, 1.5x, 2x, 3x and 4x" = "drawable-mdpi/ to drawable-xxxhdpi/, at 1x, 1.5x, 2x, 3x and 4x"
+"name.imageset/ with name.png, name@2x.png, name@3x.png and Contents.json" = "name.imageset/ with name.png, name@2x.png, name@3x.png and Contents.json"
+"name.png, 2.0x/name.png and 3.0x/name.png" = "name.png, 2.0x/name.png and 3.0x/name.png"
 "Angular" = "Angular"
 "Animation" = "Animation"
 "Annotation" = "Annotation"
@@ -2078,6 +2083,7 @@ name = "English"
 "grid track sizing list exceeds 1000 entries; the tracks use the default equal sizing" = "grid track sizing list exceeds 1000 entries; the tracks use the default equal sizing"
 "hidden" = "hidden"
 "iOS" = "iOS"
+"iOS image set: 1x, 2x and 3x" = "iOS image set: 1x, 2x and 3x"
 "image fills whose image isn't in the file show a missing-image placeholder and keep its name" = "image fills whose image isn't in the file show a missing-image placeholder and keep its name"
 "image filters are ambiguous because both filter containers are present; filter conversion was skipped" = "image filters are ambiguous because both filter containers are present; filter conversion was skipped"
 "image filters use Reißbrett's approximate renderer" = "image filters use Reißbrett's approximate renderer"
@@ -2231,6 +2237,9 @@ name = "English"
 "{n} instances" = { one = "{n} instance", other = "{n} instances" }
 "{n} layers" = { one = "{n} layer", other = "{n} layers" }
 "{n} layers as one file" = { one = "{n} layer as one file", other = "{n} layers as one file" }
+"{n} layers as PNGs in an app project's folders" = { one = "{n} layer as PNGs in an app project's folders", other = "{n} layers as PNGs in an app project's folders" }
+"{n} layers were left out: too many files for one export" = { one = "{n} layer was left out: too many files for one export", other = "{n} layers were left out: too many files for one export" }
+"{n} layers share an asset name with another layer: their files were numbered" = { one = "{n} layer shares an asset name with another layer: its files were numbered", other = "{n} layers share an asset name with another layer: their files were numbered" }
 "{n} layers selected" = { one = "{n} layer selected", other = "{n} layers selected" }
 "{n} layers · {parts}" = { one = "{n} layer · {parts}", other = "{n} layers · {parts}" }
 "{n} matches" = { one = "{n} match", other = "{n} matches" }
