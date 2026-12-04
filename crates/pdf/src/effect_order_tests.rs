@@ -66,3 +66,31 @@ fn progressive_layer_blur_is_rasterised() {
 fn count_images(pdf: &[u8]) -> usize {
     String::from_utf8_lossy(pdf).matches("/Subtype/Image").count()
 }
+
+/// Where the frame's green stroke and its red child start in the content stream, the frame
+/// clipping its content or not.
+fn stroke_and_child(clip: bool) -> (usize, usize) {
+    let mut d = Document::new("pdf stroke order");
+    let p = d.first_page().unwrap();
+    let r = d.create(p, NodeKind::Frame, "R", 0.0, 0.0, 100.0, 100.0).unwrap();
+    let n = d.get_mut(r).unwrap();
+    (n.clip, n.fills) = (clip, vec![]);
+    n.strokes = vec![Paint::solid(Color::from_hex("00FF00").unwrap())];
+    (n.stroke.weight, n.stroke.align) = (10.0, StrokeAlign::Inside);
+    let c = d.create(r, NodeKind::Rectangle, "C", 20.0, -10.0, 40.0, 40.0).unwrap();
+    d.get_mut(c).unwrap().fills = vec![Paint::solid(Color::from_hex("FF0000").unwrap())];
+    let s = inflated(&export_pdf(&d, &[r], &PdfOptions::default()).unwrap());
+    (s.find(STROKE).expect(&s), s.find(CHILD).expect(&s))
+}
+
+#[test]
+fn an_unclipped_frames_stroke_goes_under_its_children() {
+    let (stroke, child) = stroke_and_child(false);
+    assert!(stroke < child);
+}
+
+#[test]
+fn a_clipping_frames_stroke_goes_over_its_children() {
+    let (stroke, child) = stroke_and_child(true);
+    assert!(child < stroke);
+}
