@@ -658,7 +658,6 @@ status = "draft — reviewed by a native speaker, awaiting a maintainer's approv
 "Frame selection" = "მონიშნულის ჩარჩოში მოქცევა"
 "Frame tools" = "ჩარჩოს ხელსაწყოები"
 "Frames" = "ჩარჩოები"
-"Free fonts come from Google Fonts and Noto, through jsDelivr and GitHub. Each file is checked against the font index before it is installed into the font folder the Craft apps share. Nothing is downloaded until you allow it." = "უფასო შრიფტები Google Fonts-იდან და Noto-დან მოდის, jsDelivr-ისა და GitHub-ის გავლით. თითოეული ფაილი შრიფტების ინდექსთან მოწმდება, სანამ Craft-აპების საერთო შრიფტების საქაღალდეში დაინსტალირდება. სანამ არ დაუშვებთ, არაფერი ჩამოიტვირთება."
 "From the library \"{name}\": read-only" = "ბიბლიოთეკიდან „{name}“: მხოლოდ წასაკითხად"
 "From {name}" = "წყარო: {name}"
 "From {server}" = "წყარო: {server}"

@@ -181,9 +181,10 @@ fn a_family_the_font_store_has_offers_download_and_asks_before_any_download() {
     u.app.run_user("file.open", json!({"path": path}));
     std::fs::remove_file(&path).unwrap();
     u.frame(vec![]);
+    // By name, whatever the case: the store's family comes before the made-up one.
     assert_eq!(
         listed(&u)["families"],
-        json!([{"family": "Reissbrett Missing Download", "layers": 2, "source": null}, {"family": store, "layers": 1, "source": "Google Fonts"}])
+        json!([{"family": store, "layers": 1, "source": "Google Fonts"}, {"family": "Reissbrett Missing Download", "layers": 2, "source": null}])
     );
     let shown = crate::import_report_tests::shown_texts(u.frame_output(vec![]).shapes);
     assert_eq!(shown.iter().filter(|t| *t == "Download").count(), 1, "only the family the store has: {shown:?}");
@@ -221,4 +222,83 @@ fn picking_a_font_the_store_has_opens_the_window_on_its_download() {
     assert_eq!(listed(&u)["consent"], store, "downloading is off: the user is asked first");
     assert!(listed(&u)["families"].as_array().unwrap().iter().any(|f| f["family"] == store));
     assert!(reissbrett_engine::fonts::downloads().is_empty(), "nothing downloads before the user allows it");
+}
+
+/// The family of the first text layer of the open file.
+fn first_text_family(u: &Ui) -> String {
+    use reissbrett_doc::NodeKind;
+    let doc = &u.app.session.ds().unwrap().doc;
+    doc.nodes()
+        .find_map(|n| match &n.kind {
+            NodeKind::Text(t) => Some(t.style.font_family.clone()),
+            _ => None,
+        })
+        .unwrap_or_default()
+}
+
+#[test]
+fn replace_runs_font_replace_and_the_family_stays_listed_as_missing() {
+    if !fonts_indexed() {
+        eprintln!("skipped: system fonts opted out");
+        return;
+    }
+    let Some(with) = reissbrett_text::family_names().into_iter().next() else {
+        eprintln!("skipped: no fonts on this machine");
+        return;
+    };
+    let path = saved("replace", &["Reissbrett Missing Replace"]);
+    let mut u = Ui::new(Session::new());
+    u.app.run_user("file.open", json!({"path": path}));
+    std::fs::remove_file(&path).unwrap();
+    u.frame(vec![]);
+    assert_eq!(listed(&u)["families"][0]["family"], "Reissbrett Missing Replace");
+
+    // Nothing is chosen yet: Replace does nothing.
+    click_button(&mut u, "Replace");
+    assert_eq!(first_text_family(&u), "Reissbrett Missing Replace");
+
+    u.app.ui.missing_fonts.as_mut().unwrap().choice.insert("reissbrett missing replace".into(), with.clone());
+    click_button(&mut u, "Replace");
+    assert_eq!(first_text_family(&u), with, "the file's text uses the replacement");
+    let shown = listed(&u);
+    assert_eq!(shown["families"][0]["family"], "Reissbrett Missing Replace", "it stays listed as missing: {shown}");
+    assert_eq!(shown["replaced"][0]["with"], json!(with));
+    assert_eq!(shown["choice"], Value::Null, "the choice was used");
+
+    // One undo step takes it back; the window can simply be closed.
+    u.app.run("edit.undo", json!({}));
+    assert_eq!(first_text_family(&u), "Reissbrett Missing Replace");
+    click_button(&mut u, "Close");
+    assert_eq!(listed(&u), Value::Null);
+    assert_eq!(first_text_family(&u), "Reissbrett Missing Replace", "closing changes nothing");
+}
+
+#[test]
+fn a_replaced_family_that_is_installed_now_can_be_used_again_on_its_layers() {
+    if !fonts_indexed() {
+        eprintln!("skipped: system fonts opted out");
+        return;
+    }
+    let names = reissbrett_text::family_names();
+    let [original, stand_in, ..] = names.as_slice() else {
+        eprintln!("skipped: fewer than two fonts on this machine");
+        return;
+    };
+    let path = saved("again", &[stand_in]);
+    let mut u = Ui::new(Session::new());
+    u.app.run("file.open", json!({"path": path}));
+    std::fs::remove_file(&path).unwrap();
+    let uid = u.app.session.ds().unwrap().uid;
+    let layers = u.app.session.ds().unwrap().doc.nodes().filter(|n| matches!(n.kind, reissbrett_doc::NodeKind::Text(_))).map(|n| n.id).collect();
+    // As if `original` was missing and replaced by `stand_in`, and has been downloaded since.
+    let mut shown = crate::missing_fonts::Shown::new(uid, Vec::new(), false);
+    shown.replaced.push(crate::missing_fonts::Replacement { family: original.clone(), with: stand_in.clone(), layers });
+    u.app.ui.missing_fonts = Some(shown);
+    u.app.run("text.missingFonts", json!({}));
+    u.frame(vec![]);
+    assert_eq!(listed(&u)["families"][0]["family"], json!(original), "still listed");
+
+    click_button(&mut u, &format!("Use {original} again"));
+    assert_eq!(first_text_family(&u), *original, "its layers use it again");
+    assert_eq!(listed(&u)["replaced"], Value::Null);
 }
