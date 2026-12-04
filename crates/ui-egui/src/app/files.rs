@@ -307,7 +307,7 @@ impl FigApp {
         repaint_in(ctx, AUTOSAVE_SECS);
     }
 
-    /// Every [`REFRESH_POLL_SECS`], the open files are looked at for saves made by another window
+    /// At most every [`REFRESH_POLL_SECS`], on a frame that is drawn anyway, the open files are looked at for saves made by another window
     /// or app: a tab without unsaved changes reads its file again (`file.refresh`), one with them
     /// keeps its edits and says so once. A file that couldn't be read is tried again every
     /// [`REFRESH_RETRY_SECS`] even if it didn't change again.
@@ -315,8 +315,10 @@ impl FigApp {
         if cfg!(target_arch = "wasm32") {
             return;
         }
+        // No wake-up of its own: the UI draws no frames while idle, so this looks at the files on
+        // the next frame at least `REFRESH_POLL_SECS` after the last look (any input, a window
+        // gaining focus), which is when a stale tab matters.
         if now < self.ui.next_refresh {
-            repaint_in(ctx, self.ui.next_refresh - now);
             return;
         }
         self.ui.next_refresh = now + REFRESH_POLL_SECS;
@@ -334,7 +336,6 @@ impl FigApp {
                 ctx.request_repaint();
             }
         }
-        repaint_in(ctx, REFRESH_POLL_SECS);
     }
 
     /// With auto-save on, files that have a path are saved [`AUTO_SAVE_SECS`] after they last
