@@ -160,3 +160,29 @@ pub(super) fn parse_path(s: &str) -> reissbrett_geom::BezPath {
     flush(cmd, &mut pts, &mut p);
     p
 }
+
+/// The index of the frame's stroke (an inside stroke is written as a filled area) among the paths
+/// written for a stroked frame with a child, the frame clipping its content or not.
+fn stroke_index(clip: bool) -> usize {
+    let (mut d, p) = doc();
+    let f = d.create(p, NodeKind::Frame, "F", 0.0, 0.0, 100.0, 100.0).unwrap();
+    rect(&mut d, f, "C", 20.0, 20.0, 40.0, 40.0, "ff0000");
+    let n = d.get_mut(f).unwrap();
+    (n.clip, n.fills) = (clip, vec![]);
+    n.strokes = vec![Paint::solid(hex("00aa00"))];
+    (n.stroke.weight, n.stroke.align) = (4.0, StrokeAlign::Inside);
+    let out = export(&d, &[f], Compat::BestEffort);
+    let paths = paths_of(&out.xml);
+    assert_eq!(paths.len(), 2, "{}", out.xml);
+    paths.iter().position(|s| s.get("fillColor") == Some("#00AA00")).expect(&out.xml)
+}
+
+#[test]
+fn an_unclipped_frames_stroke_is_written_before_its_children() {
+    assert_eq!(stroke_index(false), 0);
+}
+
+#[test]
+fn a_clipping_frames_stroke_is_written_after_its_children() {
+    assert_eq!(stroke_index(true), 1);
+}

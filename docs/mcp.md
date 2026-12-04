@@ -2606,6 +2606,14 @@ turned off 0°.
   corner's bisector sets `cornerRadius` (stopping where the corners meet); `alt: true` sets only that
   corner of a rectangle or frame (`topLeftRadius`…). Dragging the ratio handle sets `innerRadius`.
   One undo step per drag; `tool.overlay.shape` holds the readout (`{handle, value, at}`).
+- **Text size handle**: a single selected text that is unlocked (and not in a locked layer),
+  visible and at least 16 px tall on screen has a handle on the middle of its bottom edge with the
+  Move tool (`tool.shapeHandles`: `{handle: {kind: fontSize}, at}`). Dragging it scales the text about its
+  top-left corner like the Scale tool (font size, pixel line height and letter spacing together);
+  only the vertical travel counts, the font size lands on whole pixels from 1 to 5000, and a press
+  that moves less than 3 screen px changes nothing and records no undo step. One undo step per
+  drag; `tool.overlay.shape` holds the readout. Without a pointer, `transform.scale` and
+  `node.set {fontSize}` do the same.
   `node.set {pointCount}` keeps stars to 3–60 points; `miterAngle` (degrees, the Design panel's
   Miter angle) sets the miter limit (`limit = 1 / sin(angle / 2)`); `get_node` reports a join
   other than miter (`strokeJoin`) or a miter angle other than the default ~28.96° (`miterAngle`).
