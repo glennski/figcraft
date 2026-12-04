@@ -113,13 +113,13 @@ impl crate::Services for Saved {
     }
 }
 
-fn centre(n: &egui::accesskit::Node) -> Pos2 {
+pub(crate) fn centre(n: &egui::accesskit::Node) -> Pos2 {
     let b = n.bounds().unwrap();
     Pos2::new(((b.x0 + b.x1) / 2.0) as f32, ((b.y0 + b.y1) / 2.0) as f32)
 }
 
 /// Every node labelled `label`, in tree order.
-fn named(u: &mut Ui, label: &str) -> Vec<egui::accesskit::Node> {
+pub(crate) fn named(u: &mut Ui, label: &str) -> Vec<egui::accesskit::Node> {
     let tree = u.frame_output(vec![]).platform_output.accesskit_update.unwrap().nodes;
     tree.into_iter().map(|(_, n)| n).filter(|n| n.label() == Some(label)).collect()
 }
@@ -130,7 +130,7 @@ fn shows(u: &mut Ui, text: &str) -> bool {
     tree.iter().any(|(_, n)| n.label().or(n.value()).is_some_and(|l| l.contains(text)))
 }
 
-fn click(u: &mut Ui, at: Pos2) {
+pub(crate) fn click(u: &mut Ui, at: Pos2) {
     u.button(at, true);
     u.button(at, false);
 }
