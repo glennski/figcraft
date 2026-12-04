@@ -5,7 +5,10 @@ author, source and licence. `cargo xtask assets` fails if a file under `assets/`
 `docs/images/` is missing from this list.
 
 Reißbrett's user-interface icons are drawn in code (`crates/ui-egui/src/icons.rs`): original work,
-MIT OR Apache-2.0. No third-party icon sets are used.
+MIT OR Apache-2.0. No third-party icon sets are used or shipped. The Icons tab can download Phosphor Icons
+(`@phosphor-icons/core` 2.1.1) and Bootstrap Icons (`bootstrap-icons` 1.13.2), both MIT, from the npm
+registry when the user asks; each library's licence file is unpacked beside its icons and nothing of
+them is in this repository or its builds.
 
 ## Assets in this repository
 
