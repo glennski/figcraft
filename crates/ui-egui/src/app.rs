@@ -383,6 +383,8 @@ impl FigApp {
                 });
         }
         self.ui.right_panel_rect = None;
+        // Set again only by a Design panel that draws the button, so another tab or mode dismisses.
+        self.ui.layout_settings_button = None;
         if right_open {
             if !narrow {
                 let (x, grows) = edge(ui, false, right_w);
@@ -458,6 +460,7 @@ impl FigApp {
         variable_ui::picker(self, &ctx);
         style_picker::show(self, &ctx);
         crate::component_panel::prop_edit_window(self, &ctx);
+        crate::layout_panel::show(self, &ctx);
         self.end_unwanted_text_preview(&ctx);
         self.end_pen_outside_design();
         dialogs::show(self, &ctx);
