@@ -694,6 +694,7 @@ fn command_reason(cmd: &str) -> Option<String> {
         "file.exportSvg",
         "file.exportLayers",
         "file.exportFramesPdf",
+        "file.exportPrototypeHtml",
         "file.openRecent",
     ];
     if file.iter().any(|p| cmd.starts_with(p)) {
