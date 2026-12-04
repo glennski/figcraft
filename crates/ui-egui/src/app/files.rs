@@ -1,6 +1,6 @@
 use super::{
     AUTO_SAVE_RETRY_SECS, AUTO_SAVE_SECS, AUTOSAVE_SECS, Arc, DialogFuture, FigApp, OsStr, Path, PathBuf, PendingDialog, PickFuture, Picked, Poll,
-    RepaintWaker, Services, TaskContext, Value, Waker, dialogs, i18n, json, repaint_in, windows,
+    REFRESH_POLL_SECS, REFRESH_RETRY_SECS, RepaintWaker, Services, TaskContext, Value, Waker, dialogs, i18n, json, repaint_in, windows,
 };
 use crate::Delivery;
 use reissbrett_engine::cmd::file::FileSnapshot;
@@ -305,6 +305,36 @@ impl FigApp {
         }
         self.ui.next_autosave = now + AUTOSAVE_SECS;
         repaint_in(ctx, AUTOSAVE_SECS);
+    }
+
+    /// Every [`REFRESH_POLL_SECS`], the open files are looked at for saves made by another window
+    /// or app: a tab without unsaved changes reads its file again (`file.refresh`), one with them
+    /// keeps its edits and says so once. A file that couldn't be read is tried again every
+    /// [`REFRESH_RETRY_SECS`] even if it didn't change again.
+    pub(super) fn file_refresh_tick(&mut self, ctx: &egui::Context, now: f64) {
+        if cfg!(target_arch = "wasm32") {
+            return;
+        }
+        if now < self.ui.next_refresh {
+            repaint_in(ctx, self.ui.next_refresh - now);
+            return;
+        }
+        self.ui.next_refresh = now + REFRESH_POLL_SECS;
+        let retry = now >= self.ui.next_refresh_retry;
+        if retry {
+            self.ui.next_refresh_retry = now + REFRESH_RETRY_SECS;
+        }
+        if let Ok(result) = self.session.execute("file.refresh", &json!({"all": true, "auto": !retry})) {
+            let tabs = result["tabs"].as_array().into_iter().flatten();
+            let news = tabs.filter(|t| t["new"] == json!(true) && t["status"] != json!("refreshed"));
+            if let Some(error) = news.filter_map(|t| t["error"].as_str()).next() {
+                self.toast(error.to_string());
+            }
+            if result["refreshed"].as_u64().unwrap_or(0) > 0 {
+                ctx.request_repaint();
+            }
+        }
+        repaint_in(ctx, REFRESH_POLL_SECS);
     }
 
     /// With auto-save on, files that have a path are saved [`AUTO_SAVE_SECS`] after they last
