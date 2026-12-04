@@ -104,6 +104,7 @@ pub(crate) fn open(s: &mut Session, p: &Value) -> Result<Value> {
         });
     }
     let summary = import_summary(&loaded.doc);
+    let fonts = crate::fonts::missing_note(&loaded.doc);
     let images_left_out = if native { loaded.images_past_budget } else { 0 };
     let mut ds = DocState::new(loaded.doc, native.then(|| path.clone()))
         .with_versions(loaded.versions)
@@ -115,10 +116,20 @@ pub(crate) fn open(s: &mut Session, p: &Value) -> Result<Value> {
     s.restore_view();
     let mut out = json!({"index": s.active, "summary": summary});
     out[if warnings { "warnings" } else { "repairs" }] = json!(loaded.issues);
+    add_font_note(&mut out, fonts);
     if retryable {
         out["retryWithHigherFigLimits"] = json!(true);
     }
     Ok(out)
+}
+
+/// A file that names fonts this machine lacks says so in its result (`missingFonts`, `fontWarning`):
+/// a headless run goes on in a stand-in font and the caller should know (RSB-113).
+fn add_font_note(out: &mut Value, note: Option<(Vec<Value>, String)>) {
+    if let Some((families, hint)) = note {
+        out["missingFonts"] = json!(families);
+        out["fontWarning"] = json!(hint);
+    }
 }
 
 /// Replace the active tab's document with its file as saved (`file.revert`, `file.open {reload}`).
@@ -151,10 +162,12 @@ fn open_data(s: &mut Session, data: &str, p: &Value, variables: Option<&Value>) 
         load_with(&bytes, &name, variables, &reissbrett_format::rest::no_images, boolean(p, "higherFigLimits").unwrap_or(false))?;
     let warnings = rest || matches!(ext(&name).as_str(), "svg" | "penpot");
     let summary = import_summary(&loaded.doc);
+    let fonts = crate::fonts::missing_note(&loaded.doc);
     s.docs.push(DocState::new(loaded.doc, None).with_versions(loaded.versions).with_branches(loaded.branches));
     s.active = s.docs.len() - 1;
     let mut out = json!({"index": s.active, "summary": summary});
     out[if warnings { "warnings" } else { "repairs" }] = json!(loaded.issues);
+    add_font_note(&mut out, fonts);
     if retryable {
         out["retryWithHigherFigLimits"] = json!(true);
     }

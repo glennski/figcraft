@@ -81,6 +81,14 @@ Every subcommand takes `--no-system-fonts` (or set `REISSBRETT_NO_SYSTEM_FONTS=1
 app honours too) to use only the built-in fonts, for renders that come out the same on every
 machine, e.g. in CI.
 
+A file that uses a font this machine doesn't have does not stop a run: its text is laid out and
+drawn in a stand-in font, and `run`, `export` and `render` print a `warning:` line on stderr naming
+the families (`run` also puts `missingFonts` and `fontWarning` on its last result line). Start a
+script with `{"command": "font.replace", "params": {"family": "Roboto", "with": "Inter"}}` to use an
+installed family instead (undoable in the app, saved with `--out`); `reissbrett-cli info` lists the
+missing families. Downloading a font (`font.download`) needs the user's consent in the app and is
+refused here.
+
 On Linux and other Unix systems except macOS, user fonts are read from
 `$XDG_DATA_HOME/fonts`, or `$HOME/.local/share/fonts` when `XDG_DATA_HOME` is unset,
 empty or relative. The legacy `$HOME/.fonts` directory is also scanned.

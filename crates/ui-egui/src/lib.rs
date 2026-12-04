@@ -178,6 +178,9 @@ mod field_wheel_tests;
 #[cfg(test)]
 mod font_menu_regrow_tests;
 #[cfg(test)]
+#[cfg(not(target_arch = "wasm32"))]
+mod fonts_window_tests;
+#[cfg(test)]
 mod frame_label_tests;
 #[cfg(test)]
 mod frame_new_from_selection_tests;
@@ -454,6 +457,8 @@ use canvas::selection_spacing;
 pub use canvas::widget_bar;
 pub use dialogs::branch_ui;
 pub use dialogs::credits;
+#[cfg(not(target_arch = "wasm32"))]
+pub use dialogs::fonts;
 pub use dialogs::import_report;
 pub use dialogs::missing_fonts;
 pub use dialogs::plugins_ui;
@@ -693,6 +698,9 @@ pub struct UiState {
     /// Files the user opened whose fonts are yet to be checked (by document uid).
     pub font_checks: Vec<u64>,
     pub missing_fonts: Option<missing_fonts::Shown>,
+    /// The Fonts window (Text ▸ Fonts, `font.manager`).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fonts: Option<fonts::Shown>,
     /// The eyedropper's Cmd/Ctrl+Shift pick, to make a colour style or variable of.
     pub sampled_color: Option<sampled_color::SampledColor>,
     pub screenshot_requests: Vec<(u64, String)>,
@@ -895,6 +903,8 @@ impl Default for UiState {
             fig_import_retries: Default::default(),
             font_checks: Vec::new(),
             missing_fonts: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            fonts: None,
             sampled_color: None,
             screenshot_requests: Vec::new(),
             frame_ms: 0.0,

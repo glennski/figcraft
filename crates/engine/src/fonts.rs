@@ -174,6 +174,20 @@ fn refit_text(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"refitted": refit_open(s, under.as_deref(), None)}))
 }
 
+/// `font.manager`: the Fonts window. The browser has only its built-in fonts, so there is nothing
+/// to manage there, and it says so.
+fn font_manager(s: &mut Session, p: &Value) -> Result<Value> {
+    if cfg!(target_arch = "wasm32") {
+        return Err(crate::EngineError::Other("the browser has only its built-in fonts: there are no fonts to manage here".into()));
+    }
+    let tab = crate::params::string(p, "tab").unwrap_or_else(|| "installed".into());
+    if !["installed", "store", "add"].contains(&tab.as_str()) {
+        return Err(crate::bad("font.manager", "`tab` is installed, store or add"));
+    }
+    s.request_ui("dialog.fonts", json!({"tab": tab}));
+    Ok(json!({"tab": tab}))
+}
+
 fn missing_fonts(s: &mut Session, _: &Value) -> Result<Value> {
     let families: Vec<Value> = missing(s.doc()?).into_iter().map(|m| json!({"family": m.family, "layers": m.layers, "source": m.source})).collect();
     s.request_ui("dialog.missingFonts", json!({}));
@@ -198,14 +212,32 @@ pub fn specs() -> Vec<CommandSpec> {
             true,
             refit_text
         ),
+        spec!(
+            "font.manager",
+            "Fonts",
+            "{tab? (installed|store|add)}  opens the Fonts window (desktop): the installed families and where they come from, the font store to search and download from, and adding the user's own font files. The same is done by font.installed, font.search, font.info, font.download, font.add and font.remove",
+            false,
+            font_manager
+        ),
     ];
+    list.extend(replace::specs());
     #[cfg(not(target_arch = "wasm32"))]
-    list.extend(download::specs());
+    {
+        list.extend(download::specs());
+        list.extend(manager::specs());
+    }
     list
 }
 
+pub mod replace;
+pub use replace::{missing_hint, missing_note};
+
 #[cfg(not(target_arch = "wasm32"))]
 pub mod download;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod manager;
 
+#[cfg(test)]
+mod replace_tests;
 #[cfg(test)]
 mod tests;

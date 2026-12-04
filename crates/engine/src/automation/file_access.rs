@@ -649,6 +649,12 @@ pub fn create_dir_all(path: impl AsRef<Path>) -> Result<()> {
     std::fs::create_dir_all(allow(path, Access::Write)?).map_err(io(path))
 }
 
+/// Remove file `path`.
+pub fn remove_file(path: impl AsRef<Path>) -> Result<()> {
+    let path = path.as_ref();
+    std::fs::remove_file(allow(path, Access::Write)?).map_err(io(path))
+}
+
 /// Remove folder `path` and everything in it.
 pub fn remove_dir_all(path: impl AsRef<Path>) -> Result<()> {
     let path = path.as_ref();

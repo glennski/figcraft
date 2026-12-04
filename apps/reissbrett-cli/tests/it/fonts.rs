@@ -111,3 +111,37 @@ fn sketch_imports_keep_to_no_system_fonts() {
     let fonts: Vec<String> = serde_json::from_value(lines[1]["result"].clone()).unwrap();
     assert_eq!(fonts, families(&["--no-system-fonts"], false), "the import didn't scan the system fonts");
 }
+
+/// RSB-113: a run on text in a font this machine lacks goes on in a stand-in font and says so, on
+/// its last result line and on stderr; `font.replace` in the script settles it.
+#[test]
+fn a_run_goes_on_without_a_missing_font_and_says_so_until_font_replace_settles_it() {
+    let d = std::env::temp_dir().join(format!("reissbrett-cli-replace-{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    let run = |name: &str, steps: Value| {
+        let script = d.join(name);
+        std::fs::write(&script, steps.to_string()).unwrap();
+        let out = Command::new(env!("CARGO_BIN_EXE_reissbrett-cli")).arg("run").arg(&script).output().unwrap();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        let lines: Vec<Value> = String::from_utf8_lossy(&out.stdout).lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+        (lines, String::from_utf8_lossy(&out.stderr).into_owned())
+    };
+    let make =
+        json!({"command": "text.create", "params": {"text": "Hamburgefonstiv", "x": 0, "y": 0, "props": {"fontFamily": "Reissbrett Replace CLI"}}});
+    let (lines, err) = run("missing.json", json!([make.clone()]));
+    assert_eq!(lines[0]["ok"], json!(true), "the run went on: {lines:?}");
+    assert_eq!(lines[0]["missingFonts"][0]["family"], json!("Reissbrett Replace CLI"), "{lines:?}");
+    assert!(lines[0]["fontWarning"].as_str().is_some_and(|w| w.contains("Reissbrett Replace CLI") && w.contains("font.replace")));
+    assert!(err.contains("warning: fonts not installed here") && err.contains("Reissbrett Replace CLI"), "{err}");
+
+    reissbrett_text::scan_system_fonts();
+    let Some(with) = reissbrett_text::family_names().into_iter().next() else {
+        eprintln!("skipped: no installed fonts");
+        return;
+    };
+    let replace = json!({"command": "font.replace", "params": {"family": "Reissbrett Replace CLI", "with": with}});
+    let (lines, err) = run("replaced.json", json!([make, replace]));
+    assert_eq!(lines[1]["result"]["layers"].as_array().map(Vec::len), Some(1), "{lines:?}");
+    assert!(lines[1].get("missingFonts").is_none(), "{lines:?}");
+    assert!(!err.contains("warning"), "{err}");
+}

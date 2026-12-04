@@ -113,6 +113,10 @@ impl FigApp {
         state["account"] = crate::home::account::inspect(self);
         state["pendingOpens"] = json!(self.ui.pending_opens.len());
         state["missingFonts"] = json!(self.ui.missing_fonts.as_ref().map(missing_fonts::Shown::inspect));
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            state["fonts"] = json!(self.ui.fonts.as_ref().map(crate::fonts::Shown::inspect));
+        }
         state["presentTabs"] = tabs::present_tabs_inspect(self);
         state["viewOnly"] = json!(self.ui.view_only.as_ref().map(crate::view_only::ViewOnly::inspect));
         state["frameTimes"] = self.frame_stats.times();
