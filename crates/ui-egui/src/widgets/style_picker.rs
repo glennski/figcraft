@@ -203,6 +203,8 @@ pub fn open(app: &mut FigApp, ui: &Ui, ids: &[NodeId], slot: StyleSlot) {
     // Opening the style picker closes the colour picker (it would linger beside it).
     crate::colorpicker::close(app);
     app.ui.style_picker_popover = None;
+    // The colour variable in use (a paint slot) is scrolled into view when the list shows.
+    crate::variable_ui::ask_reveal(ui.ctx());
     app.ui.style_picker = Some(Picker { slot, ids: ids.to_vec(), y, query: String::new(), edit: None, source: Source::All, colors: None });
 }
 
@@ -696,6 +698,12 @@ fn listing(app: &FigApp, ui: &mut Ui, doc: &Document, p: &mut Picker, out: &mut 
     // A Selection colors row takes a colour variable only where every paint is solid.
     let solid =
         p.colors.as_ref().is_none_or(|targets| targets.iter().all(|t| t.paint(doc).is_some_and(|pt| matches!(pt.kind, PaintKind::Solid { .. }))));
+    // The colour variable the paint (or the Selection colors row) uses now, marked in the list.
+    let current: Option<String> = match &p.colors {
+        Some(targets) => selection_colors::collect(doc, &p.ids).into_iter().find(|c| c.targets == *targets).and_then(|c| c.variable),
+        None if slot.paints() => crate::variable_ui::bound_id(doc, &p.ids, slot.key()),
+        None => None,
+    };
     let colors = if slot.paints() && solid {
         // Variables scoped to every selected layer's fill (or stroke), as the Design panel's pickers offer.
         let scopes: Vec<_> = match &p.colors {
@@ -777,11 +785,13 @@ fn listing(app: &FigApp, ui: &mut Ui, doc: &Document, p: &mut Picker, out: &mut 
             crate::variable_ui::group_caption(ui, *lib, c);
             let all = lib.map_or(&doc.variables, |l| &l.doc.variables);
             for v in vars {
-                if crate::variable_ui::variable_row(ui, all, v, W) {
+                let on = crate::variable_ui::is_current(doc, current.as_deref(), *lib, v);
+                if crate::variable_ui::variable_row(ui, all, v, W, on) {
                     out.act = Some(Act::Bind(crate::variable_ui::Pick { library: lib.map(|l| l.manifest.id.clone()), id: v.id.clone() }));
                 }
             }
         }
+        crate::variable_ui::end_reveal(ui);
     });
 }
 

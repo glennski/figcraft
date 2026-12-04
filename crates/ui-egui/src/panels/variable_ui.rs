@@ -43,6 +43,12 @@ struct Picker {
     at: Pos2,
 }
 
+/// Open `p` (one picker at a time), its row in use scrolled into view.
+fn open_picker(ui: &Ui, p: Picker) {
+    ask_reveal(ui.ctx());
+    ui.data_mut(|d| d.insert_temp(picker_id(), p));
+}
+
 /// Stable egui id for the variable picker.
 fn picker_id() -> Id {
     Id::unique("variable_picker")
@@ -50,12 +56,63 @@ fn picker_id() -> Id {
 
 /// The variable `field` is bound to on every one of `ids` (its name), if they agree.
 pub fn bound_name(doc: &Document, ids: &[NodeId], field: &str) -> Option<String> {
-    let mut it = ids.iter().map(|i| doc.node(*i).and_then(|n| n.bound.get(field)).cloned());
+    bound_id(doc, ids, field).and_then(|id| doc.variables.get_by_id(&id).map(|v| v.name.clone()))
+}
+
+/// The variable `field` is bound to on every one of `ids` (its id in this document), if they agree.
+pub fn bound_id(doc: &Document, ids: &[NodeId], field: &str) -> Option<VariableId> {
+    use reissbrett_engine::cmd::lists::{BoundList, list_binding, paint_binding_key};
+    // `fill` and `fills/0/color` name the same paint colour, whichever key the layer holds it under.
+    let paint = match list_binding(field) {
+        Some((l @ (BoundList::Fills | BoundList::Strokes), i, "color")) => Some((l == BoundList::Fills, i)),
+        _ => None,
+    };
+    let mut it = ids.iter().map(|i| {
+        let n = doc.node(*i)?;
+        match paint {
+            Some((fills, idx)) => paint_binding_key(n, fills, idx).and_then(|k| n.bound.get(k)).cloned(),
+            None => n.bound.get(field).cloned(),
+        }
+    });
     let first = it.next().flatten()?;
-    if !it.all(|v| v.as_ref() == Some(&first)) {
-        return None;
+    it.all(|v| v.as_ref() == Some(&first)).then_some(first)
+}
+
+fn reveal_id() -> Id {
+    Id::unique("picker_reveal_current")
+}
+
+/// A picker opening now: the first frame it is shown scrolls the row in use into view
+/// ([`reveal_if_asked`]); [`end_reveal`] then lets the list be scrolled freely.
+pub fn ask_reveal(ctx: &egui::Context) {
+    ctx.data_mut(|d| d.insert_temp(reveal_id(), true));
+}
+
+/// Scroll `rect` (the row in use) to the middle of its list when the picker has just opened, at
+/// once rather than animated, so the list opens there. A popup's first pass only measures it, so
+/// the request waits for the pass that is shown.
+pub fn reveal_if_asked(ui: &Ui, rect: Rect) {
+    if ui.data(|d| d.get_temp::<bool>(reveal_id())).unwrap_or(false) {
+        ui.scroll_to_rect_animation(rect, Some(egui::Align::Center), egui::style::ScrollAnimation::none());
+        end_reveal(ui);
     }
-    doc.variables.get_by_id(&first).map(|v| v.name.clone())
+}
+
+/// The picker's first shown frame is over (`ui` its list's): nothing more scrolls by itself.
+pub fn end_reveal(ui: &Ui) {
+    if !ui.is_sizing_pass() {
+        ui.data_mut(|d| d.remove_temp::<bool>(reveal_id()));
+    }
+}
+
+/// Whether `v`, listed from `lib` (None: this file), is the variable `current` (an id in this
+/// document): itself, or for a library variable the copy this document made of it.
+pub fn is_current(doc: &Document, current: Option<&str>, lib: Option<&PublishedLibrary>, v: &Variable) -> bool {
+    let Some(current) = current else { return false };
+    match lib {
+        None => v.id == current,
+        Some(l) => doc.libraries.variables.iter().any(|r| r.library == l.manifest.id && r.key == v.id && r.local == current),
+    }
 }
 
 /// A variable a picker offers: one of this file's, or a published one of an enabled library.
@@ -151,11 +208,12 @@ pub fn mode_rows<'a>(doc: &'a Document, libs: &'a [Arc<PublishedLibrary>]) -> Ve
     out
 }
 
-/// A picker row: the variable's swatch (colours) or icon, its name and (other types) its value in
-/// the default modes; true when clicked.
-pub fn variable_row(ui: &mut Ui, vars: &Variables, v: &Variable, width: f32) -> bool {
+/// A picker row: the variable's swatch (colours) or icon, its name, (other types) its value in
+/// the default modes and a check when it is `current` (what the field uses now); true when clicked.
+pub fn variable_row(ui: &mut Ui, vars: &Variables, v: &Variable, width: f32, current: bool) -> bool {
     let t = Tokens::get(ui.ctx());
     let (r, resp) = ui.allocate_exact_size(vec2(width, 26.0), Sense::click());
+    crate::a11y::radio(&resp, &v.name, current);
     if resp.hovered() {
         ui.painter().rect_filled(r, CornerRadius::same(5), t.menu_hover);
     }
@@ -165,9 +223,17 @@ pub fn variable_row(ui: &mut Ui, vars: &Variables, v: &Variable, width: f32) -> 
         Some(VariableValue::Color(c)) => widgets::paint_swatch(ui.painter(), lead, &reissbrett_color::Paint::solid(*c)),
         _ => icons::paint(ui.painter(), lead.shrink(1.0), Icon::Variable, t.menu_text),
     }
-    let name_r = Rect::from_min_max(pos2(r.min.x + 26.0, r.min.y), pos2(r.max.x - 6.0, r.max.y));
+    let end = if current {
+        reveal_if_asked(ui, r);
+        let check = Rect::from_center_size(pos2(r.max.x - 14.0, r.center().y), vec2(12.0, 12.0));
+        icons::paint(ui.painter(), check, Icon::Check, t.menu_text);
+        check.min.x - 4.0
+    } else {
+        r.max.x - 6.0
+    };
+    let name_r = Rect::from_min_max(pos2(r.min.x + 26.0, r.min.y), pos2(end, r.max.y));
     if let Some(val) = value.filter(|v| !matches!(v, VariableValue::Color(_))) {
-        ui.painter().text(pos2(r.max.x - 6.0, r.center().y), Align2::RIGHT_CENTER, val.display(), regular(11.0), t.menu_dim);
+        ui.painter().text(pos2(end, r.center().y), Align2::RIGHT_CENTER, val.display(), regular(11.0), t.menu_dim);
     }
     ui.painter().with_clip_rect(name_r).text(name_r.left_center(), Align2::LEFT_CENTER, &v.name, regular(11.0), t.menu_text);
     resp.clicked()
@@ -186,25 +252,25 @@ pub fn group_caption(ui: &mut Ui, lib: Option<&PublishedLibrary>, coll: &Collect
 /// Open the picker for `field` of `ids` at `at`.
 pub fn open(ui: &Ui, ids: &[NodeId], field: &str, kind: VariableType, at: Pos2) {
     let target = Target::Bind { ids: ids.to_vec(), field: field.to_string() };
-    ui.data_mut(|d| d.insert_temp(picker_id(), Picker { target, kind: Some(kind), at }));
+    open_picker(ui, Picker { target, kind: Some(kind), at });
 }
 
 /// Open the picker at `at` to pick a variable (of `kind`, or any) for a prototype action.
 pub fn open_proto(ui: &Ui, slot: crate::proto_editor::VarSlot, kind: Option<VariableType>, at: Pos2) {
-    ui.data_mut(|d| d.insert_temp(picker_id(), Picker { target: Target::Proto(slot), kind, at }));
+    open_picker(ui, Picker { target: Target::Proto(slot), kind, at });
 }
 
 /// Open the picker at `at` to bind a variable of `kind` to `field` of the shared style `style`.
 pub fn open_style(ui: &Ui, style: &str, field: &str, kind: VariableType, at: Pos2) {
     let target = Target::Style { style: style.to_string(), field: field.to_string() };
-    ui.data_mut(|d| d.insert_temp(picker_id(), Picker { target, kind: Some(kind), at }));
+    open_picker(ui, Picker { target, kind: Some(kind), at });
 }
 
 /// Open the picker at `at` to bind a string (face name) or number (weight) variable to the weight of
 /// the shared text style `style`.
 pub fn open_style_weight(ui: &Ui, style: &str, at: Pos2) {
     let target = Target::StyleWeight { style: style.to_string() };
-    ui.data_mut(|d| d.insert_temp(picker_id(), Picker { target, kind: None, at }));
+    open_picker(ui, Picker { target, kind: None, at });
 }
 
 /// Where the open picker is on screen (clicks in it don't close what opened it).
@@ -220,7 +286,7 @@ pub fn picker_open(ctx: &egui::Context) -> bool {
 /// Open the picker at `at` to alias `variable`'s value in `mode` to another variable.
 pub fn open_alias(ui: &Ui, variable: &str, mode: &str, kind: VariableType, at: Pos2) {
     let target = Target::Alias { variable: variable.to_string(), mode: mode.to_string() };
-    ui.data_mut(|d| d.insert_temp(picker_id(), Picker { target, kind: Some(kind), at }));
+    open_picker(ui, Picker { target, kind: Some(kind), at });
 }
 
 /// Open the picker for `field` of `ids` under the pointer (from a section header button).
@@ -355,13 +421,19 @@ pub fn bindable(
 
 /// In a paint field's text area `text_r`: the chip of the colour variable `name` that `key` of
 /// `ids` is bound to (its last path part, the whole name on hover) and a button that detaches it.
-pub fn paint_chip(app: &mut FigApp, ui: &mut Ui, ids: &[NodeId], key: &str, name: &str, text_r: Rect, id: Id) {
+/// The chip is a button (a combo box for assistive technology, by mouse or keyboard): true when it
+/// was clicked, for the caller to open the picker that changes the variable; `open` says whether
+/// one is open for it now.
+pub fn paint_chip(app: &mut FigApp, ui: &mut Ui, ids: &[NodeId], key: &str, name: &str, text_r: Rect, id: Id, open: bool) -> bool {
     let t = Tokens::get(ui.ctx());
     let r = ui.max_rect();
     let chip = Rect::from_min_max(pos2(text_r.min.x - 2.0, r.min.y + 3.0), pos2(text_r.max.x - 20.0, r.max.y - 3.0));
-    ui.painter().rect_filled(chip, CornerRadius::same(4), t.hover);
-    ui.painter().rect_stroke(chip, CornerRadius::same(4), Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
     let short = name.rsplit('/').next().unwrap_or(name).to_string();
+    let cresp = ui.interact(chip, id, Sense::click()).on_hover_text(name).on_hover_cursor(egui::CursorIcon::PointingHand);
+    crate::a11y::combo(&cresp, &short, name, open);
+    ui.painter().rect_filled(chip, CornerRadius::same(4), t.hover);
+    let edge = if cresp.hovered() { t.icon_secondary } else { t.border };
+    ui.painter().rect_stroke(chip, CornerRadius::same(4), Stroke::new(1.0, edge), egui::StrokeKind::Inside);
     ui.painter().with_clip_rect(chip.shrink2(vec2(5.0, 0.0))).text(
         pos2(chip.min.x + 5.0, r.center().y),
         Align2::LEFT_CENTER,
@@ -369,13 +441,14 @@ pub fn paint_chip(app: &mut FigApp, ui: &mut Ui, ids: &[NodeId], key: &str, name
         regular(11.0),
         t.text,
     );
-    let _ = ui.interact(chip, id, Sense::hover()).on_hover_text(name);
     let dr = Rect::from_center_size(pos2(text_r.max.x - 9.0, r.center().y), vec2(18.0, 18.0));
     let dresp = ui.interact(dr, id.with("detach"), Sense::click()).tip(tr("Detach variable"));
     icons::paint(ui.painter(), dr.shrink(3.0), Icon::Detach, t.icon_secondary);
     if dresp.clicked() {
         app.run("variable.bind", json!({"ids": ids, "field": key, "variable": null}));
+        return false;
     }
+    cresp.clicked()
 }
 
 /// A variable button at the right end of `rect` while the pointer is over it: opens the picker
@@ -462,6 +535,11 @@ pub fn picker(app: &mut FigApp, ctx: &egui::Context) {
             && (lib.is_some() || own.is_none_or(|o| reissbrett_engine::cmd::variables::alias_target(&doc.variables, o, &v.id).is_ok()))
     };
     let groups = groups(&doc, &libs, keep);
+    // The variable the field uses now, marked in the list.
+    let current = match &p.target {
+        Target::Bind { ids, field } => bound_id(&doc, ids, field),
+        _ => None,
+    };
     let mut chosen: Option<Pick> = None;
     let mut close = false;
     let area = egui::Area::new(Id::unique("variable_picker_area")).order(egui::Order::Foreground).fixed_pos(p.at + vec2(0.0, 4.0)).show(ctx, |ui| {
@@ -485,11 +563,12 @@ pub fn picker(app: &mut FigApp, ctx: &egui::Context) {
                     group_caption(ui, *lib, c);
                     let all = lib.map_or(&doc.variables, |l| &l.doc.variables);
                     for v in vars {
-                        if variable_row(ui, all, v, 224.0) {
+                        if variable_row(ui, all, v, 224.0, is_current(&doc, current.as_deref(), *lib, v)) {
                             chosen = Some(Pick { library: lib.map(|l| l.manifest.id.clone()), id: v.id.clone() });
                         }
                     }
                 }
+                end_reveal(ui);
             });
             if groups.is_empty() {
                 // Whole sentences per type: languages place the type differently.
